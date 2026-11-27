@@ -11,6 +11,9 @@ const THIRD_PARTY_LICENSES_FILE_NAME = "third-party-licenses.json";
 const SPDX_LICENSE_LIST_VERSION = "v3.28.0";
 const SPDX_LICENSE_LIST_REVISION = "c4a7237ec8f4654e867546f9f409749300f1bf4c";
 const SPDX_TEMPLATE_DIRECTORY = "third-party-licenses/spdx";
+// SPDX templates sit beside the config file, but config `noticeFile` entries are
+// repo-root-relative (for example "apps/web/src/terminal/ghostty/fonts/LICENSE").
+const REPO_ROOT_DIRECTORY = NodePath.resolve(import.meta.dirname, "../..");
 
 export interface ThirdPartyLicenseEntry {
   readonly bundles: ReadonlyArray<string>;
@@ -869,7 +872,7 @@ async function packageEntry(
     ? await generatedNoticeText(override.generatedNotices, configDirectory)
     : override?.noticeFile
       ? (
-          await NodeFSP.readFile(NodePath.resolve(configDirectory, override.noticeFile), "utf8")
+          await NodeFSP.readFile(NodePath.resolve(REPO_ROOT_DIRECTORY, override.noticeFile), "utf8")
         ).trim()
       : ((await packageNoticeText(collected.packageRoot, packageNotices)) ??
         (repositoryKey ? repositoryNotices.get(repositoryKey) : undefined));
@@ -918,7 +921,10 @@ async function customEntries(
               await Promise.all(
                 notice.noticeFiles!.map(async (noticeFile) => {
                   const contents = (
-                    await NodeFSP.readFile(NodePath.resolve(configDirectory, noticeFile), "utf8")
+                    await NodeFSP.readFile(
+                      NodePath.resolve(REPO_ROOT_DIRECTORY, noticeFile),
+                      "utf8",
+                    )
                   ).trim();
                   if (contents.length === 0) {
                     throw new Error(`Custom third-party notice "${notice.name}" is empty.`);
