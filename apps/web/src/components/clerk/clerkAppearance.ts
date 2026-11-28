@@ -34,7 +34,7 @@ export const clerkAppearance = {
     card: "border-0 bg-transparent shadow-none",
     footer: "bg-transparent bg-none",
     header: "items-start text-start",
-    headerTitle: "text-xl font-semibold",
+    headerTitle: "text-xl font-medium",
     headerSubtitle: "text-sm text-muted-foreground",
     buttonArrowIcon: "hidden",
     formFieldErrorText: { color: "var(--error-foreground)" },

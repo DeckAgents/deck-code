@@ -138,7 +138,7 @@ export function GuideStop({
         </Collapsible>
 
         <div className="flex max-w-[60rem] flex-col gap-2">
-          <h2 className="text-lg font-semibold text-foreground">{stop.title}</h2>
+          <h2 className="text-lg font-medium text-foreground">{stop.title}</h2>
           {stop.summary.trim() !== "" ? (
             <div className="text-sm text-muted-foreground">
               <GuideProse text={stop.summary} />

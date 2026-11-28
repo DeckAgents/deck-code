@@ -746,9 +746,7 @@ export function IssueDetailPanel({
             </form>
           ) : (
             <PullRequestDetailTitleRow className="group mt-1 gap-1">
-              <h2 className="min-w-0 flex-1 text-base font-semibold leading-snug">
-                {detail.title}
-              </h2>
+              <h2 className="min-w-0 flex-1 text-base font-medium leading-snug">{detail.title}</h2>
               {canEdit ? (
                 <PullRequestEditButton
                   aria-label={gt("Edit title")}

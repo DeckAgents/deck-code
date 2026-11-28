@@ -893,7 +893,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                   <span className="grid size-8 place-items-center rounded-full bg-success/15 text-success">
                     <CheckIcon className="size-4" aria-hidden />
                   </span>
-                  <h3 className="text-sm font-semibold text-foreground">
+                  <h3 className="text-sm font-medium text-foreground">
                     {publishResult.status === "pushed"
                       ? gt("Repository published")
                       : gt("Repository created")}

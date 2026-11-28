@@ -118,7 +118,7 @@ function TimelineBody({
 }
 
 function ActorName({ actor }: { actor: PullRequestActor | null }) {
-  return <span className="font-semibold text-foreground">{actor?.login ?? "ghost"}</span>;
+  return <span className="font-medium text-foreground">{actor?.login ?? "ghost"}</span>;
 }
 
 function TimelineMarker({
@@ -437,7 +437,7 @@ function ConversationGroup({
             )}
           >
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold">
+              <span className="block text-xs font-medium">
                 {gt("{count, plural, one {{formatted} comment} other {{formatted} comments}}", {
                   count: events.length,
                   formatted: events.length.toLocaleString(),
@@ -642,7 +642,7 @@ function CommitEvent({
       />
       <div className="flex min-w-0 items-center gap-2.5 py-1.5">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">
+          <div className="truncate text-xs font-medium text-foreground transition-colors group-hover:text-primary">
             {event.body ?? gt("Untitled commit")}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-3xs text-muted-foreground">
@@ -703,7 +703,7 @@ function LifecycleEvent({
       <div className="py-1.5 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           {event.actor ? <ActorName actor={event.actor} /> : null}
-          <span className="font-semibold text-foreground">{presentation.label}</span>
+          <span className="font-medium text-foreground">{presentation.label}</span>
         </div>
         <div className="mt-0.5 text-2xs text-muted-foreground">
           <RelativeTime timestamp={event.at} />

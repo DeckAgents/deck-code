@@ -120,7 +120,7 @@ export function SidebarUpdateReleaseNotes({
                   </h3>
                 )
               ) : (
-                <h3 className="mb-2 text-foreground text-xs leading-4 font-semibold">
+                <h3 className="mb-2 text-foreground text-xs leading-4 font-medium">
                   {index === 0 ? (
                     <T>What's changed</T>
                   ) : (
@@ -153,7 +153,7 @@ export function SidebarUpdateReleaseNotes({
                 </ul>
               ) : null}
               {releaseNote.footer && (
-                <p className="mt-2 text-xs leading-5 font-semibold">{releaseNote.footer}</p>
+                <p className="mt-2 text-xs leading-5 font-medium">{releaseNote.footer}</p>
               )}
               {releaseUrl && (
                 <ReleaseLink releaseUrl={releaseUrl} shell={shell}>

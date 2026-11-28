@@ -176,7 +176,7 @@ export function WorkflowReferencePanel({
   // A kind this client does not know yet: what the run knows of it, and where it lives.
   return (
     <div className="space-y-2 p-4">
-      <h3 className="text-base font-semibold break-words">
+      <h3 className="text-base font-medium break-words">
         {reference.title === "" ? workflowReferenceLabel(reference) : reference.title}
       </h3>
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

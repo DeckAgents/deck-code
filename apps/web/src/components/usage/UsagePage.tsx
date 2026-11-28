@@ -691,7 +691,7 @@ function UsageOverview({
           <div className="flex flex-col gap-1">
             <p
               className={cn(
-                "text-4xl font-semibold text-foreground tabular-nums",
+                "text-4xl font-medium text-foreground tabular-nums",
                 figureClass(loadingPartial),
               )}
             >

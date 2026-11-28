@@ -36,7 +36,7 @@ function HighlightedFuzzyText(props: {
   for (const [start, end] of groupMatchRanges(props.indices)) {
     if (cursor < start) parts.push(props.value.slice(cursor, start));
     parts.push(
-      <strong className="font-semibold text-foreground" key={start}>
+      <strong className="font-medium text-foreground" key={start}>
         {props.value.slice(start, end)}
       </strong>,
     );

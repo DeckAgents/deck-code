@@ -6,7 +6,7 @@ const emptySizeClassName = {
   compact:
     "min-h-64 gap-4 p-6 md:p-10 [&_[data-slot=empty-media]]:mb-0 [&_[data-slot=empty-title]]:text-[1.0625rem] [&_[data-slot=empty-title]]:leading-6 [&_[data-slot=empty-description]]:text-[0.8125rem] [&_[data-slot=empty-description]]:leading-[1.125rem]",
   default: "gap-6 p-6 md:p-12",
-  hero: "gap-6 p-6 md:p-12 [&_[data-slot=empty-title]]:text-2xl sm:[&_[data-slot=empty-title]]:text-3xl",
+  hero: "gap-6 p-6 md:p-12 [&_[data-slot=empty-title]]:font-display [&_[data-slot=empty-title]]:font-normal [&_[data-slot=empty-title]]:text-2xl [&_[data-slot=empty-title]]:tracking-display-sm sm:[&_[data-slot=empty-title]]:text-3xl sm:[&_[data-slot=empty-title]]:tracking-display-lg",
 } as const;
 
 function Empty({
@@ -89,7 +89,7 @@ function EmptyMedia({
 
 function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div className={cn("font-semibold text-xl", className)} data-slot="empty-title" {...props} />
+    <div className={cn("font-medium text-xl", className)} data-slot="empty-title" {...props} />
   );
 }
 

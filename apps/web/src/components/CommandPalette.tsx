@@ -1430,7 +1430,7 @@ function OpenCommandPaletteDialog(props: {
         title: (
           <T>
             New thread in{" "}
-            <span className="font-semibold">
+            <span className="font-medium">
               <Var>{activeProjectTitle}</Var>
             </span>
           </T>

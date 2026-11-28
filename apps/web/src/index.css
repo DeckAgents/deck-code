@@ -170,10 +170,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
    the variables and Settings -> Appearance can override them at runtime. The
    default stacks are mirrored in `appearanceFonts.ts`. */
 @theme {
+  --font-display:
+    "Source Serif 4", "Source Serif 4 Variable", "Iowan Old Style", "Palatino Linotype", Palatino,
+    Georgia, serif;
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+    "Inter", "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono:
-    ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    "JetBrains Mono", "JetBrains Mono Variable", ui-monospace, "SF Mono", "SFMono-Regular", Menlo,
+    Consolas, "Liberation Mono", monospace;
+  --tracking-display-sm: -0.01em;
+  --tracking-display-lg: -0.02em;
 }
 
 @theme inline {
@@ -1750,7 +1756,7 @@ code {
 :is(.chat-markdown, .composer-tiptap) h5,
 :is(.chat-markdown, .composer-tiptap) h6 {
   margin: 1.25rem 0 0.5rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   color: var(--contrast-foreground);
 }
@@ -2017,7 +2023,7 @@ code {
   border-radius: 0.25rem;
   text-decoration: none;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .chat-markdown :not(pre) > code {
@@ -2028,6 +2034,7 @@ code {
   background: color-mix(in srgb, var(--contrast-foreground) 10%, transparent);
   padding: 0.1em 0.35em;
   color: var(--contrast-foreground);
+  font-family: var(--font-mono);
   font-size: 0.85em;
 }
 
@@ -2037,7 +2044,7 @@ code {
 }
 
 .chat-markdown strong {
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .chat-markdown pre {
@@ -2047,6 +2054,7 @@ code {
   border-radius: 0.5rem;
   background: var(--muted);
   padding: 0.8rem 0.9rem;
+  font-family: var(--font-mono);
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--contrast-border) 78%, transparent) transparent;
 }
@@ -2179,7 +2187,7 @@ code {
 .chat-markdown thead th {
   border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
   padding-block: 0.55rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .chat-markdown tbody td {

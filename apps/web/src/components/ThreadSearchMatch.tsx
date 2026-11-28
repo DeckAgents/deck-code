@@ -12,7 +12,7 @@ function HighlightedSearchText(props: { text: string; ranges: ReadonlyArray<Sear
   if (props.ranges.length === 0) return props.text;
   return splitSearchText(props.text, props.ranges).map((part) =>
     part.highlighted ? (
-      <mark className="bg-transparent font-semibold text-foreground" key={part.start}>
+      <mark className="bg-transparent font-medium text-foreground" key={part.start}>
         {part.text}
       </mark>
     ) : (

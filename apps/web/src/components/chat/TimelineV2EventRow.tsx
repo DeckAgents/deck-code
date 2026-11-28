@@ -138,7 +138,7 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
             ) : null}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold">{label}</span>
+            <span className="block text-xs font-medium">{label}</span>
             <span
               className={cn(
                 "block truncate text-3xs text-muted-foreground",

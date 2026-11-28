@@ -1,4 +1,8 @@
-import type { PullRequestListEntry, PullRequestSummary, ScopedThreadRef } from "@deckcode/contracts";
+import type {
+  PullRequestListEntry,
+  PullRequestSummary,
+  ScopedThreadRef,
+} from "@deckcode/contracts";
 import {
   ArrowLeftIcon,
   ChevronRightIcon,
@@ -228,7 +232,7 @@ export function PullRequestDetailGhost({
               title={
                 <PullRequestDetailTitleRow>
                   {seed ? (
-                    <h1 className="truncate text-base font-semibold leading-snug">{seed.title}</h1>
+                    <h1 className="truncate text-base font-medium leading-snug">{seed.title}</h1>
                   ) : (
                     <GhostBar className="h-5 w-4/5 max-w-md" />
                   )}

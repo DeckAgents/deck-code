@@ -150,7 +150,7 @@ export function WorkflowChip({ name }: { readonly name: string }) {
     <span
       aria-hidden
       className={cn(
-        "grid size-4 shrink-0 place-items-center rounded-sm text-4xs leading-none font-bold",
+        "grid size-4 shrink-0 place-items-center rounded-sm text-4xs leading-none font-medium",
         CHIP_TONES[chip.tone],
       )}
     >
@@ -481,7 +481,7 @@ export function WorkflowRunFeed({
             </button>
           )}
           <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{run.title}</h2>
+            <h2 className="min-w-0 flex-1 text-base font-medium break-words">{run.title}</h2>
             <WorkflowStateWord node={node} />
             {ended ? null : (
               <Button
@@ -1420,7 +1420,7 @@ function CardHead({
         {mark === null || mark === undefined ? null : (
           <span className="grid h-6 shrink-0 place-items-center">{mark}</span>
         )}
-        <div className="min-w-0 flex-1 truncate text-base leading-6 font-semibold">{name}</div>
+        <div className="min-w-0 flex-1 truncate text-base leading-6 font-medium">{name}</div>
         {action === undefined || action === null ? null : <div className="shrink-0">{action}</div>}
       </div>
       {sub === undefined || sub === null || sub === "" ? null : (
@@ -1493,7 +1493,7 @@ function WorkflowQuickStepsCard({ row }: { readonly row: WorkflowQuickSteps }) {
       <ul className="space-y-1.5 text-sm">
         {row.steps.map((step) => (
           <li key={step.name} className="break-words">
-            <span className="font-semibold">{step.name}</span>
+            <span className="font-medium">{step.name}</span>
             <ResultLines lines={workflowResultLines(step.result)} />
           </li>
         ))}
@@ -1565,7 +1565,7 @@ function WorkflowBeatCard({
             {who !== null && answer.reason === null ? (
               <T>
                 <Var>{who}</Var> said{" "}
-                <span className="font-semibold">
+                <span className="font-medium">
                   <Var>{answer.choice}</Var>
                 </span>
                 .
@@ -1573,7 +1573,7 @@ function WorkflowBeatCard({
             ) : who !== null ? (
               <T>
                 <Var>{who}</Var> said{" "}
-                <span className="font-semibold">
+                <span className="font-medium">
                   <Var>{answer.choice}</Var>
                 </span>
                 : <Var>{answer.reason}</Var>
@@ -1581,7 +1581,7 @@ function WorkflowBeatCard({
             ) : answer.reason === null ? (
               <T>
                 You said{" "}
-                <span className="font-semibold">
+                <span className="font-medium">
                   <Var>{answer.choice}</Var>
                 </span>
                 .
@@ -1589,7 +1589,7 @@ function WorkflowBeatCard({
             ) : (
               <T>
                 You said{" "}
-                <span className="font-semibold">
+                <span className="font-medium">
                   <Var>{answer.choice}</Var>
                 </span>
                 : <Var>{answer.reason}</Var>
@@ -1962,7 +1962,7 @@ function WorkflowQuestionCard({
           </span>
         </p>
       )}
-      <h3 className={cn("text-sm font-semibold break-words", inline ? null : "mt-1")}>
+      <h3 className={cn("text-sm font-medium break-words", inline ? null : "mt-1")}>
         {view.title}
       </h3>
       {view.body ? (
