@@ -19,7 +19,7 @@ env:
 jobs:
   prepare:
     name: Prepare release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
     steps:
@@ -67,7 +67,7 @@ jobs:
             platform: mac
             target: dmg
             arch: arm64
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             platform: linux
             target: AppImage
             arch: x64
@@ -94,7 +94,7 @@ jobs:
           workspaces: native/resource-monitor
 
       - name: Install Linux build prerequisites
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-24.04'
         shell: bash
         run: |
           sudo apt-get update
@@ -111,7 +111,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Force node-pty source build
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-24.04'
         shell: bash
         run: rm -rf node_modules/.pnpm/node-pty*/node_modules/node-pty/prebuilds
 
@@ -164,7 +164,7 @@ jobs:
     needs:
       - prepare
       - build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Publish draft release
         shell: bash
