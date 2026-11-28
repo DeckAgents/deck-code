@@ -1,6 +1,7 @@
 import type { ProjectIconColor } from "@deckcode/contracts";
 import { msg } from "gt-react";
 
+/* Intentional decorative palette for user-selectable project icon color swatches. */
 export const PROJECT_ICON_COLORS: ReadonlyArray<{
   readonly value: ProjectIconColor;
   readonly label: string;

@@ -121,7 +121,7 @@ function categoryLabel(
 function categoryDotClass(category: ResourceTelemetryProcessCategory): string {
   if (category === "resource-monitor") return "bg-warning";
   if (category.startsWith("electron-")) return "bg-info";
-  if (category === "server") return "bg-violet-500";
+  if (category === "server") return "bg-guest";
   return "bg-success";
 }
 

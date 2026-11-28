@@ -136,11 +136,11 @@ export function RelativeLabel({ value }: { readonly value: string }) {
 }
 
 const CHIP_TONES = [
-  "bg-sky-500/15 text-sky-700 dark:text-sky-300",
-  "bg-violet-500/15 text-violet-700 dark:text-violet-300",
-  "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  "bg-rose-500/15 text-rose-700 dark:text-rose-300",
+  "bg-info/15 text-info-foreground",
+  "bg-guest/15 text-guest-foreground",
+  "bg-warning/15 text-warning-foreground",
+  "bg-success/15 text-success-foreground",
+  "bg-error/15 text-error-foreground",
 ] as const;
 
 /** Which workflow a run is of, at a glance: the same letters and colour wherever it shows. */
