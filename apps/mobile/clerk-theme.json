@@ -12,7 +12,7 @@
     "inputForeground": "#141413",
     "neutral": "#f5f0e8",
     "border": "#e6dfd8",
-    "ring": "#cc785c",
+    "ring": "#1b4ed8",
     "muted": "#f5f0e8",
     "shadow": "#000000"
   },
@@ -29,7 +29,7 @@
     "inputForeground": "#faf9f5",
     "neutral": "#252320",
     "border": "rgba(250, 249, 245, 0.12)",
-    "ring": "#cc785c",
+    "ring": "#346bf1",
     "muted": "#252320",
     "shadow": "#000000"
   },

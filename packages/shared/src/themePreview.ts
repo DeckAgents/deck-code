@@ -11,12 +11,12 @@ export const STANDARD_THEME_PREVIEW_COLORS: Readonly<Record<ThemeAppearance, The
     light: {
       canvas: "#faf9f5",
       accent: "#efe9de",
-      messageAction: "#cc785c",
+      messageAction: "#4f46e5",
     },
     dark: {
       canvas: "#181715",
       accent: "#252320",
-      messageAction: "#cc785c",
+      messageAction: "#8b9cff",
     },
   };
 

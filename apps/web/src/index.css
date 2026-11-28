@@ -174,7 +174,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
     "Source Serif 4", "Source Serif 4 Variable", "Iowan Old Style", "Palatino Linotype", Palatino,
     Georgia, serif;
   --font-sans:
-    "Inter", "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    "Source Serif 4 Variable", "Source Serif 4", "Inter Variable", "Inter", -apple-system,
+    BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono:
     "JetBrains Mono", "JetBrains Mono Variable", ui-monospace, "SF Mono", "SFMono-Regular", Menlo,
     Consolas, "Liberation Mono", monospace;
@@ -998,7 +999,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --card-foreground: #141413;
   --popover: #faf9f5;
   --popover-foreground: #141413;
-  --primary: #cc785c;
+  --primary: oklch(0.488 0.217 264);
   --primary-foreground: #ffffff;
   --secondary: #f5f0e8;
   --secondary-foreground: #3d3d3a;
@@ -1012,8 +1013,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --message-action: #3d3d3a;
   --message-action-foreground: #3d3d3a;
   --message-action-hover: #141413;
-  --accent: color-mix(in srgb, #cc785c 10%, #faf9f5);
-  --accent-foreground: #a9583e;
+  --accent: color-mix(in srgb, oklch(0.488 0.217 264) 10%, #faf9f5);
+  --accent-foreground: #1b4ed8;
   --error: #c64545;
   --error-foreground: #a33636;
   --tool-error-icon: var(--error);
@@ -1021,7 +1022,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --destructive: var(--error);
   --border: #e6dfd8;
   --input: #e6dfd8;
-  --ring: #cc785c;
+  --ring: oklch(0.488 0.217 264);
   --destructive-foreground: var(--error-foreground);
   --info: #3f6f8f;
   --info-foreground: #2f5a75;
@@ -1068,7 +1069,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
     --card-foreground: #faf9f5;
     --popover: #252320;
     --popover-foreground: #faf9f5;
-    --primary: #cc785c;
+    --primary: oklch(0.571 0.21 264);
     --primary-foreground: #ffffff;
     --secondary: #252320;
     --secondary-foreground: #faf9f5;
@@ -1077,8 +1078,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
     --placeholder: #8e8b82;
     --secondary-label: #8e8b82;
     --icon-muted: #a09d96;
-    --accent: color-mix(in srgb, #cc785c 18%, #1f1e1b);
-    --accent-foreground: #f0b39d;
+    --accent: color-mix(in srgb, oklch(0.571 0.21 264) 18%, #1f1e1b);
+    --accent-foreground: #93b4ff;
     --message-surface: #252320;
     --message-foreground: #faf9f5;
     --message-action: #a09d96;
@@ -1090,7 +1091,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
     --error-surface: color-mix(in srgb, #c64545 18%, transparent);
     --border: rgba(250, 249, 245, 0.12);
     --input: #3a3733;
-    --ring: #cc785c;
+    --ring: oklch(0.571 0.21 264);
     --info: #7fb0cc;
     --info-foreground: #a9cfe4;
     --guest: #b87aa0;
@@ -1127,8 +1128,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --foreground: #141413;
   --card: #faf9f5;
   --card-foreground: #141413;
-  --accent: color-mix(in srgb, #cc785c 10%, #faf9f5);
-  --accent-foreground: #a9583e;
+  --accent: color-mix(in srgb, oklch(0.488 0.217 264) 10%, #faf9f5);
+  --accent-foreground: #1b4ed8;
   --muted: #f5f0e8;
   --muted-foreground: #6c6a64;
   --border: #e6dfd8;
@@ -1148,8 +1149,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
     --foreground: #faf9f5;
     --card: #1f1e1b;
     --card-foreground: var(--foreground);
-    --accent: color-mix(in srgb, #cc785c 18%, #1f1e1b);
-    --accent-foreground: #f0b39d;
+    --accent: color-mix(in srgb, oklch(0.571 0.21 264) 18%, #1f1e1b);
+    --accent-foreground: #93b4ff;
     --muted: #252320;
     --muted-foreground: #a09d96;
     --border: rgba(250, 249, 245, 0.12);
