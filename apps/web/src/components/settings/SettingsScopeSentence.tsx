@@ -1,5 +1,5 @@
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
-import { fileDisplayName } from "@t3tools/shared/path";
+import { resolveEnvironmentMachineKind } from "@deckcode/contracts";
+import { fileDisplayName } from "@deckcode/shared/path";
 import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -54,9 +54,6 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/chat",
   "/settings/diffs",
   "/settings/snap-shot",
-  "/settings/connections",
-  // Access picks its environment on the page itself.
-  "/settings/access",
   "/settings/about",
 ]);
 

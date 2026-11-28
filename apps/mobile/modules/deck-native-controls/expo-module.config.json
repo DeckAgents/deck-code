@@ -1,0 +1,20 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["DeckNativeControlsModule", "DeckKeyboardCommandsModule"],
+    "appDelegateSubscribers": [
+      "DeckWorkspaceOrientationSubscriber",
+      "DeckMenuDismissTouchGateSubscriber",
+      "DeckBackgroundGraceSubscriber"
+    ]
+  },
+  "android": {
+    "modules": [
+      "expo.modules.decknativecontrols.DeckNativeControlsModule",
+      "expo.modules.decknativecontrols.DeckWorkspaceNavigationModule",
+      "expo.modules.decknativecontrols.DeckKeyboardCommandsModule",
+      "expo.modules.decknativecontrols.DeckFoldPostureModule",
+      "expo.modules.decknativecontrols.DeckSecretInputModule"
+    ]
+  }
+}

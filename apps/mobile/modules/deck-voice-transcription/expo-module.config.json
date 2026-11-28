@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["DeckVoiceTranscriptionModule"],
+    "podspecPath": "ios/DeckVoiceTranscription.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.deckvoicetranscription.DeckVoiceTranscriptionModule"]
+  }
+}

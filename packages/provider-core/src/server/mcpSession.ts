@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProviderInstanceId, ThreadId } from "@deckcode/contracts";
 import type * as Effect from "effect/Effect";
 
 /**
@@ -7,7 +7,7 @@ import type * as Effect from "effect/Effect";
  * keeps a fixed core set plus `tool_search` (with schemas) and `tool_call` (for clients that
  * freeze their toolbox per turn).
  */
-export const MCP_TOOL_EXPOSURE_HEADER = "t3-tool-exposure";
+export const MCP_TOOL_EXPOSURE_HEADER = "deck-tool-exposure";
 
 export type McpToolExposureMode = "deferred" | "deferred-proxy";
 

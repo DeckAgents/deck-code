@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="v1-bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141C2E"/>
+      <stop offset="100%" stop-color="#090D16"/>
+    </linearGradient>
+    <linearGradient id="v1-sail" x1="256" y1="104" x2="256" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60EFFF"/>
+      <stop offset="100%" stop-color="#0088FF"/>
+    </linearGradient>
+    <linearGradient id="v1-hull" x1="128" y1="316" x2="384" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="v1-rim" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+
+  <!-- macOS Squircle -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#v1-bg)"/>
+  <rect x="17" y="17" width="478" height="478" rx="111" stroke="url(#v1-rim)" stroke-width="2"/>
+
+  <!-- Subtle Glow -->
+  <circle cx="256" cy="236" r="130" fill="#0088FF" fill-opacity="0.12"/>
+
+  <!-- Main Sail & Fore Sail (forming a crisp geometric vessel) -->
+  <path d="M264 96L376 292H264V96Z" fill="url(#v1-sail)"/>
+  <path d="M244 136L148 292H244V136Z" fill="url(#v1-sail)" fill-opacity="0.72"/>
+
+  <!-- Ship Hull / Deck -->
+  <path d="M104 316H408L364 384C358 393 348 398 337 398H175C164 398 154 393 148 384L104 316Z" fill="url(#v1-hull)"/>
+  <!-- Deck Accent Stripe -->
+  <path d="M130 338H382" stroke="#0F172A" stroke-width="8" stroke-linecap="round" stroke-opacity="0.35"/>
+
+  <!-- Stylized Ocean Wave -->
+  <path d="M112 422C148 408 184 408 220 422C256 436 292 436 328 422C356 411 378 410 400 418" stroke="#38BDF8" stroke-width="14" stroke-linecap="round" stroke-opacity="0.85"/>
+</svg>

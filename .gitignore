@@ -22,7 +22,7 @@ native/**/target/
 .bun
 .astro
 .tanstack
-.t3
+.deck
 .logs/
 .vitest-*
 __screenshots__/

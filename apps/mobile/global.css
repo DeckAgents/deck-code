@@ -44,17 +44,17 @@
 }
 
 /* ─── Custom utilities ──────────────────────────────────────────────── */
-@utility font-t3-medium {
+@utility font-deck-medium {
   font-family: var(--font-medium);
   font-weight: 500;
 }
 
-@utility font-t3-bold {
+@utility font-deck-bold {
   font-family: var(--font-bold);
   font-weight: 700;
 }
 
-@utility font-t3-extrabold {
+@utility font-deck-extrabold {
   font-family: var(--font-bold);
   font-weight: 800;
 }

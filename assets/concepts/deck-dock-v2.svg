@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="v2-bg" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22252C"/>
+      <stop offset="100%" stop-color="#111317"/>
+    </linearGradient>
+    <linearGradient id="v2-rim" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+    </linearGradient>
+  </defs>
+
+  <!-- macOS Squircle -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#v2-bg)"/>
+  <rect x="17" y="17" width="478" height="478" rx="111" stroke="url(#v2-rim)" stroke-width="2"/>
+
+  <!-- Minimalist Front-Facing / Isometric Ship Prow -->
+  <!-- Bridge / Superstructure -->
+  <rect x="206" y="128" width="100" height="48" rx="12" fill="#FFFFFF" fill-opacity="0.85"/>
+  <rect x="180" y="188" width="152" height="56" rx="14" fill="#FFFFFF"/>
+
+  <!-- Ship Bow / Hull -->
+  <path d="M128 262L256 226L384 262L332 396C328 406 318 412 307 412H205C194 412 184 406 180 396L128 262Z" fill="#FFFFFF"/>
+  <!-- Center Prow Crease -->
+  <path d="M256 226V412" stroke="#181A20" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Minimalist Wake / Horizon Bars -->
+  <path d="M96 364H146" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-opacity="0.45"/>
+  <path d="M366 364H416" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-opacity="0.45"/>
+</svg>

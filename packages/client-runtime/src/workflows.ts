@@ -13,11 +13,11 @@ import {
   type WorkflowRunSubject,
   type WorkflowStep,
   type WorkflowSummary,
-} from "@t3tools/contracts";
+} from "@deckcode/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { formatDuration } from "@t3tools/shared/orchestrationTiming";
-import { parseUrl } from "@t3tools/shared/url";
+import { formatDuration } from "@deckcode/shared/orchestrationTiming";
+import { parseUrl } from "@deckcode/shared/url";
 
 export interface WorkflowQuestionChoice {
   readonly value: string;

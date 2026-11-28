@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="v3-bg" x1="128" y1="16" x2="384" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#172A46"/>
+      <stop offset="100%" stop-color="#0A1322"/>
+    </linearGradient>
+    <linearGradient id="v3-sun" x1="256" y1="112" x2="256" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="55%" stop-color="#FB923C"/>
+      <stop offset="100%" stop-color="#F43F5E"/>
+    </linearGradient>
+    <linearGradient id="v3-rim" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+
+  <!-- macOS Squircle -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#v3-bg)"/>
+  <rect x="17" y="17" width="478" height="478" rx="111" stroke="url(#v3-rim)" stroke-width="2"/>
+
+  <!-- Warm Horizon Sun Disc -->
+  <circle cx="256" cy="232" r="118" fill="url(#v3-sun)"/>
+
+  <!-- Mast & Code Pennant -->
+  <rect x="249" y="108" width="14" height="196" rx="7" fill="#0F172A"/>
+  <path d="M263 116L336 146L263 176V116Z" fill="#0F172A"/>
+
+  <!-- Sleek Ship Silhouette -->
+  <path d="M98 302H414L374 366C368 375 358 380 347 380H165C154 380 144 375 138 366L98 302Z" fill="#0F172A"/>
+  <!-- Cabin / Deckhouse -->
+  <path d="M168 258H324L344 302H150L168 258Z" fill="#1E293B"/>
+  <!-- Portholes -->
+  <circle cx="196" cy="336" r="10" fill="#FDE047"/>
+  <circle cx="256" cy="336" r="10" fill="#FDE047"/>
+  <circle cx="316" cy="336" r="10" fill="#FDE047"/>
+
+  <!-- Ocean Waves -->
+  <path d="M92 406C134 390 176 390 218 406C260 422 302 422 344 406C372 395 398 394 420 402" stroke="#38BDF8" stroke-width="14" stroke-linecap="round"/>
+  <path d="M138 440C174 428 210 428 246 440C282 452 318 452 354 440" stroke="#0284C7" stroke-width="12" stroke-linecap="round"/>
+</svg>

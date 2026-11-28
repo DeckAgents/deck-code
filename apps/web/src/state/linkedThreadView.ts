@@ -1,12 +1,12 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
+import { scopedThreadKey, scopeThreadRef } from "@deckcode/client-runtime/environment";
+import type { SideThreadOpenIntent } from "@deckcode/client-runtime/side-thread";
 import {
   connectLinkedEnvironment,
   type LinkedThreadOpen,
   resolveLinkedThreadOpen,
-} from "@t3tools/client-runtime/linked-thread";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+} from "@deckcode/client-runtime/linked-thread";
+import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@deckcode/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -204,7 +204,6 @@ export function useConnectLinkedEnvironment(
   );
   const addWithCode = (prefill: AddEnvironmentPrefill) => {
     setPrefill(prefill);
-    void navigate({ to: "/settings/connections" });
   };
   const connect = async () => {
     setState({ phase: "connecting" });

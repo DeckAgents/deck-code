@@ -1,0 +1,17 @@
+{
+  "name": "@deckcode/mobile-terminal-native",
+  "version": "0.0.0",
+  "private": true,
+  "expo-module": {
+    "ios": {
+      "modules": [
+        "DeckTerminalModule"
+      ]
+    },
+    "android": {
+      "modules": [
+        "expo.modules.deckterminal.DeckTerminalModule"
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@deckcode/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useRef, type KeyboardEventHandler, type MouseEvent as ReactMouseEvent } from "react";
 
@@ -15,7 +15,7 @@ import {
   type MarkdownFootnotes,
   type MarkdownFootnotesSection,
   prepareMarkdownChunk,
-} from "@t3tools/shared/markdownChunks";
+} from "@deckcode/shared/markdownChunks";
 
 const ESTIMATED_LINE_PX = 24;
 const MAX_SAVED_POSITIONS = 100;

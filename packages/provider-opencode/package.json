@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/provider-opencode",
+  "name": "@deckcode/provider-opencode",
   "private": true,
   "type": "module",
   "exports": {
@@ -53,9 +53,9 @@
     "@opencode/client": "2.0.28",
     "@opencode/protocol": "2.0.28",
     "@opencode/schema": "2.0.28",
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/provider-core": "workspace:*",
-    "@t3tools/shared": "workspace:*",
+    "@deckcode/contracts": "workspace:*",
+    "@deckcode/provider-core": "workspace:*",
+    "@deckcode/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

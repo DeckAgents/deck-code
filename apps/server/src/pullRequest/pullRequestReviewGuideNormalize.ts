@@ -1,6 +1,6 @@
-import type { PullRequestReviewGuideExcerpt, PullRequestReviewGuideStop } from "@t3tools/contracts";
-import type { ReviewGuideGenerationResult } from "@t3tools/provider-core/server/textGeneration";
-import { unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
+import type { PullRequestReviewGuideExcerpt, PullRequestReviewGuideStop } from "@deckcode/contracts";
+import type { ReviewGuideGenerationResult } from "@deckcode/provider-core/server/textGeneration";
+import { unquoteGitPatchPath } from "@deckcode/shared/gitPatchPath";
 
 const MAX_EXCERPT_LINES = 25;
 

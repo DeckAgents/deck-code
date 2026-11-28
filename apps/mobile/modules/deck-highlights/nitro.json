@@ -1,0 +1,20 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "cxxNamespace": ["deckhighlights"],
+  "ios": {
+    "iosModuleName": "DeckHighlightsNative"
+  },
+  "android": {
+    "androidNamespace": ["deckhighlights"],
+    "androidCxxLibName": "deckhighlights"
+  },
+  "autolinking": {
+    "DeckHighlights": {
+      "all": {
+        "language": "c++",
+        "implementationClassName": "HybridDeckHighlights"
+      }
+    }
+  },
+  "ignorePaths": ["node_modules", "Vendor"]
+}

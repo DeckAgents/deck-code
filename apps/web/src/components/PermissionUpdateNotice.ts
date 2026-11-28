@@ -1,4 +1,4 @@
-import { sessionHasLegacyPermissions, type EnvironmentId } from "@t3tools/contracts";
+import { sessionHasLegacyPermissions, type EnvironmentId } from "@deckcode/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -27,13 +27,10 @@ const legacyPermissionEnvironmentsAtom = Atom.make((get) =>
 ).pipe(Atom.withLabel("web-legacy-permission-environments"));
 
 const dismissalKey = (environmentId: EnvironmentId) =>
-  `t3code:permission-update:v1:${environmentId}`;
+  `deckcode:permission-update:v1:${environmentId}`;
 
 /** Shows the notice and returns a withdraw that closes it without recording a dismissal. */
-function showPermissionNotice(
-  router: AnyRouter,
-  { environmentId, label }: LegacyPermissionEnvironment,
-) {
+function showPermissionNotice({ environmentId, label }: LegacyPermissionEnvironment) {
   const key = dismissalKey(environmentId);
   let withdrawn = false;
   const persistDismissal = () => {
@@ -56,16 +53,8 @@ function showPermissionNotice(
     timeout: 0,
     onClose: persistDismissal,
     actionProps: {
-      children: m(msg("Open Sharing & access")),
-      onClick: () => {
-        dismiss();
-        void router.navigate({ to: "/settings/access" });
-      },
-    },
-    data: {
-      actionLayout: "stacked-end",
-      secondaryActionProps: { children: m(msg("Dismiss")), onClick: dismiss },
-      secondaryActionVariant: "ghost",
+      children: m(msg("Dismiss")),
+      onClick: dismiss,
     },
   });
   return () => {
@@ -78,7 +67,7 @@ function showPermissionNotice(
  * Asks once per environment, until dismissed, to re-pair a connection that predates scoped
  * permissions. Removing the environment withdraws its notice.
  */
-export function startPermissionUpdateNotices(router: AnyRouter): () => void {
+export function startPermissionUpdateNotices(_router: AnyRouter): () => void {
   const shown = new Map<EnvironmentId, () => void>();
   const stopShowing = appAtomRegistry.subscribe(
     legacyPermissionEnvironmentsAtom,
@@ -89,7 +78,7 @@ export function startPermissionUpdateNotices(router: AnyRouter): () => void {
           if (getLocalStorageItem(dismissalKey(environment.environmentId), Schema.Boolean))
             continue;
         } catch {}
-        shown.set(environment.environmentId, showPermissionNotice(router, environment));
+        shown.set(environment.environmentId, showPermissionNotice(environment));
       }
     },
     { immediate: true },
