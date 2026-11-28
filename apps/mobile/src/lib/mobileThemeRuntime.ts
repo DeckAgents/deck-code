@@ -6,7 +6,6 @@ import {
 } from "./fontFamilies";
 import { BUILT_IN_THEME_IDS, type BuiltInThemeId } from "@deckcode/shared/themePalettes";
 import {
-  DEFAULT_MOBILE_THEME_ID,
   type MobileThemeAppearance,
   type MobileThemeId,
   type MobileThemeMode,
@@ -46,12 +45,10 @@ const UNIWIND_THEME_NAMES: ReadonlyArray<"light" | "dark" | MobileUniwindThemeNa
 ];
 
 export function getMobileUniwindThemeName(
-  themeId: MobileThemeId,
+  _themeId: MobileThemeId,
   appearance: MobileThemeAppearance,
 ): MobileUniwindThemeName {
-  return themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you"
-    ? appearance
-    : `${themeId}-${appearance}`;
+  return appearance;
 }
 
 export function createMobileThemeRuntimeOperations(

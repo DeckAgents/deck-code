@@ -129,7 +129,10 @@ function parseThemeColor(value: string): { color: ThemeOklchColor; alpha: number
     color: {
       L: clampUnit(converted.l),
       C: Math.max(0, converted.c),
-      h: Number.isFinite(converted.h) ? ((converted.h % 360) + 360) % 360 : 0,
+      h:
+        typeof converted.h === "number" && Number.isFinite(converted.h)
+          ? ((converted.h % 360) + 360) % 360
+          : 0,
       alpha,
     },
     alpha,
