@@ -93,10 +93,16 @@ jobs:
         with:
           workspaces: native/resource-monitor
 
-      - name: Install Linux packaging tools
+      - name: Install Linux build prerequisites
         if: matrix.os == 'ubuntu-latest'
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fakeroot
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            fakeroot \
+            libsecret-1-dev \
+            pkg-config \
+            imagemagick
 
       - name: Install dependencies
         shell: bash
@@ -104,7 +110,13 @@ jobs:
 
       - name: Add local binaries to PATH
         shell: bash
-        run: echo "${PWD}/node_modules/.bin" >> "${GITHUB_PATH}"
+        run: |
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            bin_dir="$(cygpath -w "${PWD}/node_modules/.bin")"
+          else
+            bin_dir="${PWD}/node_modules/.bin"
+          fi
+          echo "${bin_dir}" >> "${GITHUB_PATH}"
 
       - name: Build ${{ matrix.platform }} ${{ matrix.target }} (${{ matrix.arch }})
         shell: bash
