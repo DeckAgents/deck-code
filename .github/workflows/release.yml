@@ -106,7 +106,14 @@ jobs:
 
       - name: Install dependencies
         shell: bash
+        env:
+          npm_config_build_from_source: ${{ matrix.platform == 'linux' && 'true' || 'false' }}
         run: pnpm install --frozen-lockfile
+
+      - name: Force node-pty source build
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: rm -rf node_modules/.pnpm/node-pty*/node_modules/node-pty/prebuilds
 
       - name: Add local binaries to PATH
         shell: bash
@@ -120,6 +127,8 @@ jobs:
 
       - name: Build ${{ matrix.platform }} ${{ matrix.target }} (${{ matrix.arch }})
         shell: bash
+        env:
+          npm_config_build_from_source: ${{ matrix.platform == 'linux' && 'true' || 'false' }}
         run: node scripts/build-desktop-artifact.ts --platform ${{ matrix.platform }} --target ${{ matrix.target }} --arch ${{ matrix.arch }}
 
       - name: Upload installers and update manifests
