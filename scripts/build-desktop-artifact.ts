@@ -2980,6 +2980,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "linux") {
     // Pin the static AppImage runtime so hosts with only FUSE 3 do not need libfuse2.
     buildConfig.toolsets = { appimage: "1.0.3" };
+    // node-pty ships prebuilds linked against a newer glibc than the 2.39 build
+    // ceiling enforced by scripts/linux-glibc.ts, so compile natives on the runner.
+    buildConfig.buildDependenciesFromSource = true;
     const path = yield* Path.Path;
     const repoRoot = yield* RepoRoot;
     buildConfig.afterPack = path.join(repoRoot, "scripts/linux-after-pack.ts");
