@@ -1,9 +1,6 @@
 import {
-  BUILT_IN_THEMES,
-  DECK_CHAT_THEME,
-  DECK_CODE_LIGHT_THEME_COLORS,
   DECK_CODE_DARK_THEME_COLORS,
-  getThemeColorsForAppearance,
+  DECK_CODE_LIGHT_THEME_COLORS,
   MOBILE_DEFAULT_THEME_ID,
   MOBILE_THEME_IDS as SHARED_MOBILE_THEME_IDS,
   type MobileThemeId as SharedMobileThemeId,
@@ -28,7 +25,6 @@ export const MOBILE_THEME_OPTIONS: ReadonlyArray<{
 }> = [
   { id: DEFAULT_MOBILE_THEME_ID, label: "Deck Code" },
   { id: "material-you", label: "Material You" },
-  ...BUILT_IN_THEMES.map((theme) => ({ id: theme.id as MobileThemeId, label: theme.label })),
 ];
 
 export type MobileThemeVariable = keyof ReturnType<typeof createMobileThemeVariables>;
@@ -449,14 +445,10 @@ export function createMobileThemeVariables(
 }
 
 export function getMobileThemeColors(
-  themeId: SharedMobileThemeId,
+  _themeId: SharedMobileThemeId,
   appearance: MobileThemeAppearance,
 ): ThemeColors {
-  if (themeId === DEFAULT_MOBILE_THEME_ID) {
-    return appearance === "dark" ? DECK_CODE_DARK_THEME_COLORS : DECK_CODE_LIGHT_THEME_COLORS;
-  }
-  const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId) ?? DECK_CHAT_THEME;
-  return getThemeColorsForAppearance(theme, appearance) ?? theme.colors;
+  return appearance === "dark" ? DECK_CODE_DARK_THEME_COLORS : DECK_CODE_LIGHT_THEME_COLORS;
 }
 
 export function getMobileThemeVariables(
@@ -465,54 +457,22 @@ export function getMobileThemeVariables(
   overrides: Partial<MobileThemeVariables> | null = null,
 ): MobileThemeVariables {
   const colors = getMobileThemeColors(themeId, appearance);
-  const groupedCard =
-    themeId === DEFAULT_MOBILE_THEME_ID
-      ? appearance === "light"
-        ? colors.toolbarControlHover
-        : colors.sidebarRowActive
-      : themeId === "deck-chat"
-        ? appearance === "light"
-          ? colors.toolbarControl
-          : colors.surface
-        : colors.muted;
-  const mobileColors =
-    themeId === DEFAULT_MOBILE_THEME_ID
-      ? {
-          ...colors,
-          messageSurface: flattenThemeColor(
-            themeColorWithAlpha(
-              appearance === "dark" ? colors.sidebarRowActive : colors.border,
-              0.3,
-            ),
-            colors.messageSurface,
-          ),
-        }
-      : colors;
-  const baseVariables = createMobileThemeVariables(
-    mobileColors,
-    appearance,
-    groupedCard,
-    themeId === "deck-chat" && appearance === "dark"
-      ? [colors.messageActionForeground, colors.messageAction]
-      : themeId !== DEFAULT_MOBILE_THEME_ID && themeId !== "deck-chat"
-        ? [colors.messageAction, colors.messageActionForeground]
-        : undefined,
-  );
+  const groupedCard = appearance === "light" ? colors.toolbarControlHover : colors.sidebarRowActive;
+  const mobileColors = {
+    ...colors,
+    messageSurface: flattenThemeColor(
+      themeColorWithAlpha(appearance === "dark" ? colors.sidebarRowActive : colors.border, 0.3),
+      colors.messageSurface,
+    ),
+  };
+  const baseVariables = createMobileThemeVariables(mobileColors, appearance, groupedCard);
 
   return overrides ? ({ ...baseVariables, ...overrides } as MobileThemeVariables) : baseVariables;
 }
 
 export function getMobileThemePreviewColors(
-  themeId: MobileThemeId,
+  _themeId: MobileThemeId,
   appearance: MobileThemeAppearance,
 ): ThemePreviewColors {
-  if (themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you")
-    return STANDARD_THEME_PREVIEW_COLORS[appearance];
-  const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId) ?? DECK_CHAT_THEME;
-  const colors = getThemeColorsForAppearance(theme, appearance) ?? theme.colors;
-  return {
-    canvas: themeColorToNativeColor(colors.canvas),
-    accent: themeColorToNativeColor(colors.accent),
-    messageAction: themeColorToNativeColor(colors.messageAction),
-  };
+  return STANDARD_THEME_PREVIEW_COLORS[appearance];
 }

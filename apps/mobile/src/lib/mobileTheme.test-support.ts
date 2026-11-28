@@ -7,10 +7,10 @@ import {
   type MobileThemeVariables,
 } from "./mobileTheme";
 
-import { DECK_CHAT_THEME } from "@deckcode/shared/themePalettes";
+import { DECK_CODE_LIGHT_THEME_COLORS } from "@deckcode/shared/themePalettes";
 
 const MOBILE_THEME_VARIABLE_NAMES = Object.keys(
-  createMobileThemeVariables(DECK_CHAT_THEME.colors, "light"),
+  createMobileThemeVariables(DECK_CODE_LIGHT_THEME_COLORS, "light"),
 ) as ReadonlyArray<MobileThemeVariable>;
 
 export function readDefaultMobileThemeVariables(
