@@ -350,7 +350,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "theme",
     title: msg("Themes"),
     to: "/settings/appearance",
-    searchTerms: [msg("appearance colors palette custom import")],
+    searchTerms: [msg("appearance colors palette")],
     targetId: "appearance",
   },
   {
@@ -423,33 +423,21 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "interface-font",
-    title: msg("Interface font"),
+    title: msg("Interface font size"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size system sans")],
+    searchTerms: [msg("typography size system sans")],
   },
   {
     id: "prompt-font",
-    title: msg("Prompt font"),
+    title: msg("Prompt font size"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size composer input")],
+    searchTerms: [msg("typography size composer input")],
   },
   {
     id: "code-font",
-    title: msg("Code font"),
+    title: msg("Code font size"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace code blocks diffs file previews")],
-  },
-  {
-    id: "terminal-font",
-    title: msg("Terminal font"),
-    to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace output")],
-  },
-  {
-    id: "separate-fonts",
-    title: msg("Separate fonts"),
-    to: "/settings/appearance",
-    searchTerms: [msg("typography advanced prompt code terminal font family size individually")],
+    searchTerms: [msg("typography size monospace code blocks diffs file previews")],
   },
   {
     id: "font-smoothing",
