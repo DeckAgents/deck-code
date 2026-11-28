@@ -41,17 +41,17 @@ const STANDARD_THEME_PREVIEW_COLORS: Record<
   Readonly<Record<ThemePreviewRole, string>>
 > = {
   light: {
-    sidebar: "#fafafa",
-    surface: "#ffffff",
-    accentSurface: "#f4f4f5",
-    messageSurface: "#e4e4e7",
+    sidebar: "#f5f0e8",
+    surface: "#faf9f5",
+    accentSurface: "#efe9de",
+    messageSurface: "#f5f0e8",
     ...SHARED_STANDARD_THEME_PREVIEW_COLORS.light,
   },
   dark: {
-    sidebar: "#0f0f10",
-    surface: "#121212",
-    accentSurface: "#27272a",
-    messageSurface: "#27272a",
+    sidebar: "#1f1e1b",
+    surface: "#1f1e1b",
+    accentSurface: "#252320",
+    messageSurface: "#252320",
     ...SHARED_STANDARD_THEME_PREVIEW_COLORS.dark,
   },
 };

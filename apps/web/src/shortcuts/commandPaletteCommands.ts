@@ -7,9 +7,7 @@ import {
   useCommandPaletteStore,
 } from "../commandPaletteStore";
 import { overlayModeForCommand } from "../components/CommandPalette.logic";
-import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/CommandPaletteThemeItems";
-import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
-import { toastManager } from "../components/ui/toast";
+import { toastManager, stackedThreadToast } from "../components/ui/toast";
 import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
 import { m } from "../i18n/messages";
 import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
@@ -69,10 +67,17 @@ export function installCommandPaletteCommands(
         consume(event);
         if (event.repeat) return;
         const { appearanceMode } = getThemeSnapshot();
-        const index = APPEARANCE_OPTIONS.findIndex((option) => option.mode === appearanceMode);
-        const nextMode = APPEARANCE_OPTIONS[(index + 1) % APPEARANCE_OPTIONS.length]!.mode;
+        const modes = ["system", "light", "dark"] as const;
+        const index = modes.indexOf(appearanceMode);
+        const nextMode = modes[(index + 1) % modes.length]!;
         if (!setAppearanceMode(nextMode)) {
-          notifyThemeSaveFailure();
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: m(msg("Couldn't save theme selection")),
+              description: m(msg("Try again.")),
+            }),
+          );
           return;
         }
         toastManager.add({
@@ -85,17 +90,6 @@ export function installCommandPaletteCommands(
           ),
           timeout: 1500,
         });
-      },
-      "theme.select": (event) => {
-        consume(event);
-        if (event.repeat) return;
-        dispatchCommandPalette({ _tag: "OpenChangeTheme" });
-      },
-      "themeEditor.toggle": (event) => {
-        consume(event);
-        if (event.repeat) return;
-        const { theme, themeHalves, resolvedTheme } = getThemeSnapshot();
-        toggleThemeEditorForTheme({ theme, themeHalves, initialAppearance: resolvedTheme });
       },
       "usage.open": (event) => {
         consume(event);

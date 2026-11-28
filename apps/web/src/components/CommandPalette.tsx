@@ -75,7 +75,7 @@ import {
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
-  PaletteIcon,
+  MoonIcon,
   RotateCcwIcon,
   SettingsIcon,
   MonitorIcon,
@@ -83,6 +83,7 @@ import {
   PinOffIcon,
   PlugIcon,
   SquarePenIcon,
+  SunIcon,
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
@@ -263,7 +264,7 @@ import {
   useCommandPaletteThreadItems,
 } from "./CommandPaletteThreadItems";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
-import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
+import { useTheme } from "../hooks/useTheme";
 import {
   PORT_FORWARD_GROUP_PREFIX,
   useCommandPalettePortForwardItem,
@@ -320,11 +321,6 @@ function openIntentView(
       return {
         addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
         groups: [{ value: NEW_THREAD_IN_GROUP, label: resolve(msg("Projects")), items: [] }],
-      };
-    case "change-theme":
-      return {
-        addonIcon: <PaletteIcon className={ADDON_ICON_CLASS} />,
-        groups: [{ value: "themes", label: resolve(msg("Change theme")), items: [] }],
       };
     case "search":
     case undefined:
@@ -564,7 +560,52 @@ function OpenCommandPaletteDialog(props: {
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const providersByEnvironment = useEnvironmentProviders();
-  const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
+  const { appearanceMode, setAppearanceMode } = useTheme();
+  const changeAppearanceItem: CommandPaletteSubmenuItem = {
+    kind: "submenu",
+    value: "action:change-appearance",
+    searchTerms: ["change appearance", "light", "dark", "system", "mode", "toggle"],
+    title: gt("Change appearance"),
+    icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
+    addonIcon: <MonitorIcon className={ADDON_ICON_CLASS} />,
+    shortcutCommand: "appearance.cycle",
+    groups: [
+      {
+        value: "appearance",
+        label: gt("Change appearance"),
+        items: (
+          [
+            { mode: "system", label: msg("System"), icon: MonitorIcon },
+            { mode: "light", label: msg("Light"), icon: SunIcon },
+            { mode: "dark", label: msg("Dark"), icon: MoonIcon },
+          ] as const
+        ).map(({ mode, label, icon: Icon }) => ({
+          kind: "action" as const,
+          value: `appearance:${mode}`,
+          title: messages(label),
+          searchTerms: [messages(label), label, "appearance", "mode"],
+          icon: <Icon className={ITEM_ICON_CLASS} />,
+          titleTrailingContent:
+            appearanceMode === mode ? (
+              <span className="text-xs text-muted-foreground/70">
+                <T context="the theme or mode in use now">Current</T>
+              </span>
+            ) : undefined,
+          run: async () => {
+            if (!setAppearanceMode(mode)) {
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt("Couldn't save theme selection"),
+                  description: gt("Try again."),
+                }),
+              );
+            }
+          },
+        })),
+      },
+    ],
+  };
   const portForwardItem = useCommandPalettePortForwardItem({
     activeThread: activeThread ?? null,
     query: deferredQuery,
@@ -1711,10 +1752,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  actionItems.push(changeThemeItem);
   actionItems.push(changeAppearanceItem);
-
-  actionItems.push(themeEditorItem);
 
   if (environments.some((environment) => environment.serverConfig !== null)) {
     actionItems.push({
@@ -1921,11 +1959,9 @@ function OpenCommandPaletteDialog(props: {
             ]
           : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
             ? portForwardItem.groups
-            : currentView?.groups[0]?.value === "themes"
-              ? changeThemeItem.groups
-              : currentView?.groups[0]?.value === "appearance"
-                ? changeAppearanceItem.groups
-                : (currentView?.groups ?? rootGroups);
+            : currentView?.groups[0]?.value === "appearance"
+              ? changeAppearanceItem.groups
+              : (currentView?.groups ?? rootGroups);
 
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;
