@@ -68,7 +68,15 @@ jobs:
         run: echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Install dependencies
+        shell: bash
+        env:
+          npm_config_build_from_source: ${{ matrix.platform == 'linux' && 'true' || 'false' }}
         run: pnpm install --frozen-lockfile
+
+      - name: Force node-pty source build
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: rm -rf node_modules/.pnpm/node-pty*/node_modules/node-pty/prebuilds
 
       - name: Build installer
         shell: bash
@@ -76,6 +84,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           DECKCODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          npm_config_build_from_source: ${{ matrix.platform == 'linux' && 'true' || 'false' }}
         run: >-
           node scripts/build-desktop-artifact.ts
           --platform ${{ matrix.platform }}
