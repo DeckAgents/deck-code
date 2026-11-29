@@ -309,15 +309,29 @@
       }
 
       body {
-        background: #ffffff;
-        color: #262626;
+        --boot-shell-bg: #faf9f5;
+        --boot-bg-shape-1: #efa070;
+        --boot-bg-shape-1-opacity: 0.72;
+        --boot-bg-shape-2: #9f857e;
+        --boot-bg-shape-2-opacity: 0.55;
+        --boot-bg-line: #aeadae;
+        --boot-bg-line-opacity: 0.6;
+        background: #faf9f5;
+        color: #141413;
         font-family:
           -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
       }
 
       html.dark body {
-        background: #000000;
-        color: #f5f5f5;
+        --boot-shell-bg: #181715;
+        --boot-bg-shape-1: #6e442c;
+        --boot-bg-shape-1-opacity: 0.55;
+        --boot-bg-shape-2: #473a36;
+        --boot-bg-shape-2-opacity: 0.6;
+        --boot-bg-line: #3b3834;
+        --boot-bg-line-opacity: 0.75;
+        background: #181715;
+        color: #faf9f5;
       }
 
       #boot-shell {
@@ -332,8 +346,33 @@
       }
 
       html[data-theme-selected="true"] #boot-shell {
+        --boot-shell-bg: var(--boot-background);
         background: var(--boot-background);
         color: var(--boot-foreground);
+      }
+
+      #boot-shell-bg {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
+      #boot-shell-bg .boot-bg-shape-1 {
+        fill: var(--boot-bg-shape-1);
+        opacity: var(--boot-bg-shape-1-opacity);
+      }
+
+      #boot-shell-bg .boot-bg-shape-2 {
+        fill: var(--boot-bg-shape-2);
+        opacity: var(--boot-bg-shape-2-opacity);
+      }
+
+      #boot-shell-bg .boot-bg-line {
+        fill: var(--boot-bg-line);
+        opacity: var(--boot-bg-line-opacity);
       }
 
       #boot-shell-card {
@@ -349,7 +388,6 @@
       #boot-shell-logo {
         width: 64px;
         height: 64px;
-        object-fit: contain;
       }
 
       #boot-shell-progress {
@@ -369,8 +407,10 @@
       }
 
       #boot-error {
-        --boot-error-fg: #262626;
-        --boot-error-bg: #ffffff;
+        position: relative;
+        z-index: 1;
+        --boot-error-fg: #141413;
+        --boot-error-bg: #faf9f5;
         --boot-error-line: color-mix(in srgb, currentColor 12%, transparent);
         display: flex;
         flex-direction: column;
@@ -383,8 +423,8 @@
       }
 
       html.dark #boot-error {
-        --boot-error-fg: #f5f5f5;
-        --boot-error-bg: #000000;
+        --boot-error-fg: #faf9f5;
+        --boot-error-bg: #181715;
       }
 
       html[data-theme-selected="true"] #boot-error {
@@ -602,8 +642,70 @@
   <body>
     <div id="root">
       <div id="boot-shell">
+        <svg
+          id="boot-shell-bg"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 636.4 636.4"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+        >
+          <path
+            class="boot-bg-shape-1"
+            d="M636.4,483.47c-2-2.7-3.87-5-5.39-7-11.64-14.83-37.45-47.68-57.92-41.65-13.63,4-19.88,23.81-24.83,39.46-11.08,35.05-.76,52.05-11.12,59.49-17.56,12.59-54-31.23-83.38-16.67-9.56,4.75-20.74,16.87-20.38,29A22.3,22.3,0,0,0,437,557.25c9.33,15.48,4.09,50,.5,79.15H636.4Z"
+          />
+          <path
+            class="boot-bg-shape-2"
+            d="M46.77,259.92c13.34,3.24,33,2,40.77-9,11.69-16.61-13.38-42-1.79-57.15,8.28-10.83,24-1.65,47-16.48,7.11-4.58,17.55-11.31,19.64-22.23,2.74-14.24-11.36-21.91-19-40.08-11.67-27.56.56-57.64,4.84-68.16C147.63,23.6,162.05,12.12,172.31,0H0V220.46C16.72,230.53,21.26,253.74,46.77,259.92Z"
+          />
+          <path
+            class="boot-bg-line"
+            d="M605.17,247.17c-13.48,7.7-14.87,29.17-16.1,48.12-.91,14-1.77,27.33-7.91,29-6.31,1.76-14-9.83-23.77-24.5-7.22-10.86-16.2-24.37-27.22-36.28-17.65-19.06-41.46-35.28-68.84-46.88-24.91-10.56-50.34-16.25-71.64-16-17.8.18-31,4.55-38.16,12.62-22.06,24.84,10.73,87.53,39.66,142.85,21.27,40.68,41.37,79.11,30.54,87.92-7.78,6.34-26.9-7-49.05-22.4-16.57-11.54-35.34-24.62-54.14-33-21.9-9.81-39.79-11.42-54.67-4.92-25.7,11.22-35.46,43.75-44.9,75.21-9.67,32.25-18.81,62.71-43.85,68.48-11.27,2.59-19.38-1.33-28-5.47-7.75-3.75-15.76-7.61-26.64-7.14-8.54.38-17.08,3.44-25.37,9.1-9.34,6.37-18.68,16.25-27.75,29.36-13.72,19.84-27.27,47.7-40.49,83.18h2.37c13.06-34.93,26.43-62.36,40-81.91,16.69-24.12,34-36.73,51.39-37.5,10.31-.46,18.07,3.29,25.57,6.91,6.92,3.34,13.55,6.54,21.75,6.54a34,34,0,0,0,7.69-.9c11.86-2.73,21.37-11,29.07-25.33,6.81-12.65,11.48-28.21,16.42-44.68,9.29-31,18.9-63,43.65-73.81,32.24-14.08,73.5,14.65,106.65,37.73,19.15,13.34,35.07,24.43,45.29,24.42a9.85,9.85,0,0,0,6.44-2.11c5.71-4.64,5-15.28-2.12-33.47-6.25-15.89-16.74-36-27.86-57.21-14.51-27.76-29.52-56.46-38.59-81.95-10.24-28.8-10.69-47.9-1.38-58.39,6.74-7.59,19.37-11.7,36.53-11.87,39-.41,100.91,21.25,138.82,62.2,10.9,11.77,19.45,24.64,27,36,9.78,14.72,17.07,25.69,24.29,25.69a7.13,7.13,0,0,0,1.93-.27c7.66-2.14,8.53-15.53,9.53-31.05,1.19-18.38,2.54-39.22,15-46.32,7.14-4.08,17.21-3.18,30.13,2.66v-2.43C623.22,243.59,612.73,242.85,605.17,247.17Z"
+          />
+        </svg>
         <div id="boot-shell-card" aria-label="Deck Code splash screen">
-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="Deck Code" />
+          <svg
+            id="boot-shell-logo"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="84 116 344 308"
+            fill="none"
+            role="img"
+            aria-label="Deck Code"
+          >
+            <rect
+              x="206"
+              y="128"
+              width="100"
+              height="48"
+              rx="12"
+              fill="currentColor"
+              fill-opacity="0.85"
+            />
+            <rect x="180" y="188" width="152" height="56" rx="14" fill="currentColor" />
+            <path
+              d="M128 262L256 226L384 262L332 396C328 406 318 412 307 412H205C194 412 184 406 180 396L128 262Z"
+              fill="currentColor"
+            />
+            <path
+              d="M256 226V412"
+              stroke="var(--boot-shell-bg)"
+              stroke-width="8"
+              stroke-linecap="round"
+            />
+            <path
+              d="M96 364H146"
+              stroke="currentColor"
+              stroke-width="12"
+              stroke-linecap="round"
+              stroke-opacity="0.45"
+            />
+            <path
+              d="M366 364H416"
+              stroke="currentColor"
+              stroke-width="12"
+              stroke-linecap="round"
+              stroke-opacity="0.45"
+            />
+          </svg>
           <p id="boot-shell-progress" role="status" aria-live="polite"></p>
         </div>
       </div>

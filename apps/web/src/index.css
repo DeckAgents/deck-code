@@ -128,7 +128,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --workspace-titlebar-control-size: 1.75rem;
   --workspace-titlebar-control-gap: 0.75rem;
   --workspace-titlebar-scroll-fade-height: 1.5rem;
-  --chat-content-max-width: 46rem;
+  --chat-content-max-width: 42rem;
   --html-preview-max-width: var(--chat-content-max-width);
   --thread-details-panel-width: 17.5rem;
   /* The prompt on phones: iOS zooms into any input under 16px on focus. */
@@ -181,6 +181,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
     Consolas, "Liberation Mono", monospace;
   --tracking-display-sm: -0.01em;
   --tracking-display-lg: -0.02em;
+  --font-weight-normal: 350;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
 }
 
 @theme inline {
@@ -1013,8 +1017,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --message-action: #3d3d3a;
   --message-action-foreground: #3d3d3a;
   --message-action-hover: #141413;
-  --accent: color-mix(in srgb, oklch(0.488 0.217 264) 10%, #faf9f5);
-  --accent-foreground: #1b4ed8;
+  --accent: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --accent-foreground: var(--foreground);
   --error: #c64545;
   --error-foreground: #a33636;
   --tool-error-icon: var(--error);
@@ -1078,8 +1082,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
     --placeholder: #8e8b82;
     --secondary-label: #8e8b82;
     --icon-muted: #a09d96;
-    --accent: color-mix(in srgb, oklch(0.571 0.21 264) 18%, #1f1e1b);
-    --accent-foreground: #93b4ff;
+    --accent: color-mix(in srgb, var(--foreground) 8%, transparent);
+    --accent-foreground: var(--foreground);
     --message-surface: #252320;
     --message-foreground: #faf9f5;
     --message-action: #a09d96;
@@ -1128,8 +1132,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --foreground: #141413;
   --card: #faf9f5;
   --card-foreground: #141413;
-  --accent: color-mix(in srgb, oklch(0.488 0.217 264) 10%, #faf9f5);
-  --accent-foreground: #1b4ed8;
+  --accent: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --accent-foreground: var(--foreground);
   --muted: #f5f0e8;
   --muted-foreground: #6c6a64;
   --border: #e6dfd8;
@@ -1149,8 +1153,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
     --foreground: #faf9f5;
     --card: #1f1e1b;
     --card-foreground: var(--foreground);
-    --accent: color-mix(in srgb, oklch(0.571 0.21 264) 18%, #1f1e1b);
-    --accent-foreground: #93b4ff;
+    --accent: color-mix(in srgb, var(--foreground) 8%, transparent);
+    --accent-foreground: var(--foreground);
     --muted: #252320;
     --muted-foreground: #a09d96;
     --border: rgba(250, 249, 245, 0.12);
@@ -1242,8 +1246,8 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --placeholder: var(--app-theme-placeholder);
   --secondary-label: var(--app-theme-secondary-label);
   --icon-muted: var(--app-theme-icon-muted);
-  --accent: var(--app-theme-accent-surface);
-  --accent-foreground: var(--app-theme-accent-surface-foreground);
+  --accent: color-mix(in srgb, var(--app-theme-text) 8%, transparent);
+  --accent-foreground: var(--app-theme-text);
   --message-surface: var(--app-theme-message-surface);
   --message-foreground: var(--app-theme-message-foreground);
   --message-action: var(--app-theme-message-action);
@@ -1435,8 +1439,8 @@ html[data-theme-id] [data-app-sidebar] {
   --foreground: var(--app-theme-text);
   --card: var(--app-theme-surface);
   --card-foreground: var(--app-theme-text);
-  --accent: var(--app-theme-accent-surface);
-  --accent-foreground: var(--app-theme-accent-surface-foreground);
+  --accent: color-mix(in srgb, var(--app-theme-text) 8%, transparent);
+  --accent-foreground: var(--app-theme-text);
   --muted: var(--app-theme-muted);
   --muted-foreground: var(--app-theme-muted-foreground);
   --secondary-label: var(--app-theme-secondary-label);
@@ -1578,6 +1582,8 @@ body {
   /* Reference the theme token (not a literal stack) so the Settings ->
      Appearance runtime override of --font-sans reaches all interface text. */
   font-family: var(--font-sans);
+  font-weight: 350;
+  -webkit-font-smoothing: antialiased;
   margin: 0;
   padding: 0;
 }

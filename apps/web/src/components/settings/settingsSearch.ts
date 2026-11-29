@@ -361,13 +361,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("colors borders interface")],
   },
   {
-    // Prefixed because the slider control already owns the `glass-opacity` id.
-    id: "setting-glass-opacity",
-    title: msg("Glass opacity"),
-    to: "/settings/appearance",
-    searchTerms: [msg("transparent transparency solid menus dialogs composer")],
-  },
-  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",
@@ -386,40 +379,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("HTML preview width"),
     to: "/settings/appearance",
     searchTerms: [msg("wide full width inline page render chart dashboard artifact centered")],
-  },
-  {
-    id: "thread-details-items",
-    title: msg("Thread details"),
-    to: "/settings/appearance",
-    searchTerms: [
-      msg(
-        "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
-      ),
-    ],
-  },
-  {
-    id: "effort-display",
-    title: msg("Effort display"),
-    to: "/settings/appearance",
-    searchTerms: [msg("reasoning effort thinking bars graph word label level composer")],
-  },
-  {
-    id: "math-rendering",
-    title: msg("Render math"),
-    to: "/settings/appearance",
-    searchTerms: [msg("latex tex katex equations formulas markdown")],
-  },
-  {
-    id: "panel-animations",
-    title: msg("Panel animations"),
-    to: "/settings/appearance",
-  },
-  {
-    id: "environment-identification",
-    title: msg("Environment identification"),
-    to: "/settings/appearance",
-    searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
-    targetId: "appearance-interface",
   },
   {
     id: "interface-font",
@@ -465,11 +424,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("long lines code blocks diffs file previews")],
   },
   {
-    id: "composer-context",
-    title: msg("Composer context"),
-    to: "/settings/appearance",
-  },
-  {
     id: "project-grouping",
     title: msg("Project grouping"),
     to: "/settings/general",
@@ -502,23 +456,9 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
-    id: "working-shelf",
-    title: msg("Working section"),
-    to: "/settings/general",
-    searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
-  },
-  {
-    id: "boring-sidebar",
-    title: msg("Boring sidebar (group by project)"),
-    to: "/settings/labs",
-    searchTerms: [msg("beta folders project tree classic sidebar")],
-  },
-  {
     id: "boring-sidebar-multiline",
     title: msg("Two-line folder rows"),
     to: "/settings/labs",
-    // Shown inside the boring sidebar row only while it is on, so search lands on the parent.
-    targetId: "boring-sidebar",
     searchTerms: [msg("beta boring sidebar folder rows multiline branch pull request details")],
   },
 
@@ -819,12 +759,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Show skills in slash menu"),
     to: "/settings/chat",
     searchTerms: [msg("command menu dollar $ slash /")],
-  },
-  {
-    id: "composer-rich-text",
-    title: msg("Rich text composer"),
-    to: "/settings/chat",
-    searchTerms: [msg("composer rich text tiptap bold italic markdown styled wysiwyg")],
   },
   {
     id: "send-shortcut",

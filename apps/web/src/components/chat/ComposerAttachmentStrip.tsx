@@ -7,7 +7,7 @@ import type {
 } from "@deckcode/contracts";
 import { formatAttachmentSize } from "@deckcode/client-runtime/state/attachments";
 import { T, useGT, useMessages } from "gt-react";
-import { CircleAlertIcon, ImageIcon, PaperclipIcon, PlayIcon, XIcon } from "lucide-react";
+import { CircleAlertIcon, ImageIcon, PlayIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
 
 import {
@@ -757,8 +757,8 @@ export function ComposerAttachButton({ onOpenPicker }: { readonly onOpenPicker: 
       render={
         <Button
           type="button"
-          variant="ghost"
-          size="icon-sm"
+          variant="ghost-muted"
+          size="icon-sm-pill"
           onPointerDown={(event) => event.preventDefault()}
           onClick={onOpenPicker}
           aria-label={gt("Attach files")}
@@ -770,8 +770,7 @@ export function ComposerAttachButton({ onOpenPicker }: { readonly onOpenPicker: 
         </>
       }
     >
-      {/* The clip's weight sits in its upper loop; 1px down reads as centered on the row. */}
-      <PaperclipIcon className="translate-y-px" />
+      <PlusIcon className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
     </SharedTooltipTrigger>
   );
 }

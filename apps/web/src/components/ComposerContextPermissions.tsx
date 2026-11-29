@@ -63,7 +63,7 @@ export function ComposerContextPermissions(props: {
             render={
               <ComposerControl
                 size="xs"
-                className="ms-auto min-w-0 shrink-0"
+                className="min-w-0 shrink-0"
                 aria-label={gt("Permissions: {label}", { label })}
                 data-composer-context-control
               />
@@ -80,7 +80,7 @@ export function ComposerContextPermissions(props: {
         <Icon aria-hidden="true" className="size-3" />
         <ComposerContextLabel>{label}</ComposerContextLabel>
       </SharedTooltipTrigger>
-      <MenuPopup side="top" align="end" {...composerMenuProps}>
+      <MenuPopup side="top" align="start" {...composerMenuProps}>
         <RuntimeModeLimitsTargetContext value={limitsFor}>
           <ComposerPermissionsSection
             runtimeMode={mode}

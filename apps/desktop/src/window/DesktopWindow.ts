@@ -673,6 +673,14 @@ export const make = Effect.gen(function* () {
       contents.on("context-menu", (event, params) => {
         event.preventDefault();
         if (contents.isDestroyed() || ownerWindow.isDestroyed()) return;
+        const hasActionableTarget =
+          isBrowserContents ||
+          params.isEditable ||
+          params.selectionText.trim().length > 0 ||
+          Boolean(params.misspelledWord) ||
+          Boolean(params.linkURL) ||
+          params.mediaType === "image";
+        if (!hasActionableTarget) return;
         // Right-clicking a guest may leave native editing roles targeting the host renderer.
         contents.focus();
 

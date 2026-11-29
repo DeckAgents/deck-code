@@ -7,9 +7,9 @@ import {
 import type { ProviderOptionDescriptor, RuntimeMode } from "@deckcode/contracts";
 import type { EffortDisplay } from "@deckcode/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@deckcode/shared/model";
-import { msg, T, useGT, useMessages } from "gt-react";
-import { CheckIcon, ChevronRightIcon, ChevronUpIcon, WorkflowIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, use, useRef, useState } from "react";
+import { msg, useGT, useMessages } from "gt-react";
+import { ChevronUpIcon, WorkflowIcon } from "lucide-react";
+import { type ReactNode, useRef } from "react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
@@ -21,12 +21,10 @@ import {
   MenuRadioItemIndicator,
   MenuTrigger,
 } from "../ui/menu";
-import { Switch } from "../ui/switch";
 import type { ComposerControlSize } from "./ComposerControl";
 import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
 import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
-import { DockedPickerContext } from "./ProviderModelPicker";
 import {
   getTraitsSectionVisibility,
   type TraitsSelectionInput,
@@ -184,288 +182,66 @@ export function describeComposerEffort(
   };
 }
 
-const COLUMN_ROW =
-  "flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm text-foreground outline-none hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09] disabled:cursor-not-allowed disabled:opacity-64";
-const COLUMN_LABEL = "px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs";
-
-function ColumnRow(props: {
-  label: string;
-  /** Shown on hover; the column is too narrow to print it under the label. */
-  description?: string | undefined;
-  selected: boolean;
-  /** The column's one tab stop: the selected level, else the first when none shows as selected. */
-  tabStop: boolean;
-  isDefault?: boolean | undefined;
-  disabled?: boolean;
-  onPick: () => void;
-}) {
-  const gt = useGT();
-  const rowProps = {
-    type: "button",
-    role: "radio",
-    "aria-checked": props.selected,
-    disabled: props.disabled,
-    "data-effort-row": true,
-    // Focus lands on a level after a model pick, and a typed letter finds one by its label.
-    "data-effort-level": props.label,
-    // Up and Down move between rows.
-    tabIndex: props.tabStop ? 0 : -1,
-    className: COLUMN_ROW,
-    onClick: props.onPick,
-  } as const;
-  const content = (
-    <>
-      <span className="min-w-0 flex-1 truncate">{props.label}</span>
-      {props.selected ? (
-        <>
-          {props.isDefault ? (
-            <span className="sr-only">
-              {gt("Default", { $context: "marks the default option" })}
-            </span>
-          ) : null}
-          <CheckIcon aria-hidden="true" className="size-3.5" />
-        </>
-      ) : props.isDefault ? (
-        <span className="text-muted-foreground/70 text-xs">
-          {gt("Default", { $context: "marks the default option" })}
-        </span>
-      ) : null}
-    </>
-  );
-  if (!props.description) return <button {...rowProps}>{content}</button>;
-  return (
-    <SharedTooltipTrigger
-      render={<button {...rowProps} />}
-      label={props.description}
-      side="right"
-      className="max-w-56"
-    >
-      {content}
-    </SharedTooltipTrigger>
-  );
-}
-
-function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
-  const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
-  if (
-    !arrow &&
-    (event.key.length !== 1 ||
-      event.key.trim() === "" ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.metaKey ||
-      event.nativeEvent.isComposing)
-  )
-    return;
-  // An option's side menu is a React child here, but it moves through its own items.
-  if (!event.currentTarget.contains(event.target as Node)) return;
-  const rows = Array.from(
-    event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-effort-row]:not(:disabled)"),
-  );
-  const index = rows.findIndex((row) => row === document.activeElement);
-  const next = arrow
-    ? rows[Math.min(rows.length - 1, Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)))]
-    : [...rows.slice(index + 1), ...rows.slice(0, index + 1)].find((row) =>
-        row.dataset.effortLevel?.toLowerCase().startsWith(event.key.toLowerCase()),
-      );
-  if (!next) return;
-  event.preventDefault();
-  event.stopPropagation();
-  next.focus();
-  next.scrollIntoView({ block: "nearest" });
-}
-
-function EffortLevels(props: { traits: TraitsSelectionInput }) {
-  const traits = useTraitsSelection(props.traits);
-  const { effort, others } = columnControls(traits.selectDescriptors, traits.booleanDescriptors);
-  if (traits.modelIsUnavailable) {
-    return (
-      <>
-        {traits.descriptors.map((descriptor) => {
-          const value = traits.currentLabel(descriptor);
-          return value ? (
-            <div key={descriptor.id}>
-              <div className={COLUMN_LABEL}>{descriptor.label}</div>
-              <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">{value}</div>
-            </div>
-          ) : null;
-        })}
-      </>
-    );
-  }
-  if (!effort && others.length === 0) return <NoEffortRow />;
-  // Ultrathink in the prompt locks the levels; the first option then holds the tab stop.
-  const locked =
-    effort?.descriptor.id === traits.primarySelectDescriptor?.id && traits.ultrathinkInBodyText;
-  return (
-    <>
-      {effort ? <EffortRows control={effort} traits={traits} locked={locked} /> : null}
-      {others.length > 0 ? (
-        <div
-          className={cn("flex flex-col gap-0.5", effort && "mt-1 border-t border-border/70 pt-1")}
-        >
-          {others.map((control, index) =>
-            control.kind === "boolean" ? (
-              <OptionSwitchRow
-                key={control.descriptor.id}
-                descriptor={control.descriptor}
-                traits={traits}
-                tabStop={(!effort || locked) && index === 0}
-              />
-            ) : (
-              <OptionMenuRow
-                key={control.descriptor.id}
-                descriptor={control.descriptor}
-                traits={traits}
-                tabStop={(!effort || locked) && index === 0}
-              />
-            ),
-          )}
-        </div>
-      ) : null}
-    </>
-  );
-}
-
 type TraitsSelection = ReturnType<typeof useTraitsSelection>;
 
-function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; locked: boolean }) {
-  const gt = useGT();
-  const messages = useMessages();
-  const { control, traits } = props;
-  const { descriptor } = control;
-  if (control.kind === "boolean") {
-    return (
-      <div role="radiogroup" aria-label={descriptor.label} className="flex flex-col gap-0.5">
-        {([true, false] as const).map((value) => (
-          <ColumnRow
-            key={String(value)}
-            label={
-              value
-                ? gt("On", { $context: "option state" })
-                : gt("Off", { $context: "option state" })
-            }
-            selected={(control.descriptor.currentValue === true) === value}
-            tabStop={(control.descriptor.currentValue === true) === value}
-            onPick={() => traits.changeBoolean(descriptor.id, value)}
-          />
-        ))}
-      </div>
-    );
-  }
-  const { locked } = props;
-  const value = traits.selectValue(control.descriptor);
-  const choices = selectableProviderOptionChoices(control.descriptor);
-  // An "Ultrathink:" prefix selects a level the column does not offer.
-  const shown = choices.some((option) => option.id === value);
-  return (
-    <div role="radiogroup" aria-label={descriptor.label} className="flex flex-col gap-0.5">
-      {locked ? (
-        <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">
-          {messages(ULTRATHINK_IN_BODY_NOTE)}
-        </div>
-      ) : null}
-      {choices.map((option, index) => (
-        <ColumnRow
-          key={option.id}
-          label={option.label}
-          selected={option.id === value}
-          tabStop={shown ? option.id === value : index === 0}
-          description={option.description}
-          isDefault={option.isDefault}
-          disabled={locked}
-          onPick={() => traits.changeSelect(control.descriptor, option.id)}
-        />
-      ))}
-    </div>
-  );
+const FOOTER_MENU_TRIGGER =
+  "flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-muted-foreground text-xs outline-none hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/[0.09] data-popup-open:text-foreground disabled:cursor-not-allowed disabled:opacity-64";
+
+function focusCheckedMenuItem(trigger: HTMLElement | null) {
+  const popupId = trigger?.getAttribute("aria-controls");
+  const popup = popupId ? document.getElementById(popupId) : null;
+  const checked = popup?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]');
+  checked?.focus({ preventScroll: true });
+  checked?.scrollIntoView({ block: "nearest" });
 }
 
-const OPTION_ROW = cn(COLUMN_ROW, "h-auto py-1");
-
-/** An option's name over its current value. */
-function OptionRowText(props: { label: string; value: string }) {
-  return (
-    <span className="flex min-w-0 flex-1 flex-col">
-      <span className="truncate text-muted-foreground text-xs">{props.label}</span>
-      <span className="truncate">{props.value}</span>
-    </span>
-  );
-}
-
-/**
- * One select besides reasoning, such as an agent's session mode. It names the current choice and
- * opens the rest beside the column, so any number of options leaves the levels in place.
- */
-function OptionMenuRow(props: {
+function FooterSelectMenu(props: {
   descriptor: SelectDescriptor;
   traits: TraitsSelection;
-  /** Holds the column's tab stop when the model has no levels. */
-  tabStop: boolean;
+  locked?: boolean;
+  isEffort?: boolean;
 }) {
   const gt = useGT();
-  const { descriptor, traits } = props;
-  const [open, setOpen] = useState(false);
-  const popupRef = useRef<HTMLDivElement>(null);
+  const messages = useMessages();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { descriptor, traits, locked = false, isEffort = false } = props;
   const choices = selectableProviderOptionChoices(descriptor);
   const value = traits.selectValue(descriptor);
-  const current = choices.find((choice) => choice.id === value)?.label ?? "";
+  const current = choices.find((choice) => choice.id === value);
+  const glyph = isEffort ? resolveEffortGlyph(descriptor, value) : null;
+  const triggerLabel = current?.label ?? descriptor.label;
+
+  const trigger = (
+    <MenuTrigger
+      render={
+        <button
+          ref={triggerRef}
+          type="button"
+          disabled={locked}
+          data-composer-effort-trigger={isEffort || undefined}
+          aria-label={`${descriptor.label}: ${triggerLabel}`}
+          className={FOOTER_MENU_TRIGGER}
+        />
+      }
+    >
+      {glyph ? <EffortGlyph count={glyph.count} filled={glyph.filled} size="xs" /> : null}
+      <span className="max-w-28 truncate">{triggerLabel}</span>
+      <ChevronUpIcon aria-hidden="true" className="size-3 shrink-0" />
+    </MenuTrigger>
+  );
+
   return (
     <Menu
-      open={open}
-      // A modal menu would cover the picker, so the next click there would only close it.
-      modal={false}
-      onOpenChange={setOpen}
-      onOpenChangeComplete={(isOpen) => {
-        if (!isOpen) return;
-        const checked = popupRef.current?.querySelector<HTMLElement>(
-          '[role="menuitemradio"][aria-checked="true"]',
-        );
-        checked?.focus({ preventScroll: true });
-        checked?.scrollIntoView({ block: "nearest" });
+      onOpenChangeComplete={(open) => {
+        if (open) focusCheckedMenuItem(triggerRef.current);
       }}
     >
-      {/* No hover opening: an opened menu takes focus, which would steal typing from search. */}
-      <MenuTrigger
-        render={
-          <button
-            type="button"
-            data-effort-row
-            tabIndex={props.tabStop ? 0 : -1}
-            aria-label={`${descriptor.label}: ${current}`}
-            className={cn(OPTION_ROW, "data-popup-open:bg-foreground/[0.09]")}
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowRight") return;
-              event.preventDefault();
-              event.stopPropagation();
-              setOpen(true);
-            }}
-          />
-        }
-      >
-        <OptionRowText label={descriptor.label} value={current} />
-        <ChevronRightIcon
-          aria-hidden="true"
-          className="-me-1 size-3.5 shrink-0 text-muted-foreground"
-        />
-      </MenuTrigger>
-      <MenuPopup
-        ref={popupRef}
-        side="right"
-        align="start"
-        sideOffset={6}
-        // A full-width column on phones leaves no room beside it, so fall below or above.
-        collisionAvoidance={{ fallbackAxisSide: "end" }}
-        className="max-w-72"
-        data-model-picker-option-menu
-        {...composerFloatingLayerProps}
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft") return;
-          event.preventDefault();
-          event.stopPropagation();
-          setOpen(false);
-        }}
-      >
+      {locked ? (
+        <SharedTooltipTrigger render={trigger} label={messages(ULTRATHINK_IN_BODY_NOTE)} />
+      ) : (
+        trigger
+      )}
+      <MenuPopup side="top" align="start" className="max-w-72" {...composerFloatingLayerProps}>
         <MenuRadioGroup
           aria-label={descriptor.label}
           value={value}
@@ -499,79 +275,105 @@ function OptionMenuRow(props: {
   );
 }
 
-/** A two-state option toggles in place; a menu would add a click for nothing. */
-function OptionSwitchRow(props: {
+function FooterBooleanMenu(props: {
   descriptor: BooleanDescriptor;
   traits: TraitsSelection;
-  tabStop: boolean;
+  isEffort?: boolean;
 }) {
   const gt = useGT();
-  const { descriptor, traits } = props;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { descriptor, traits, isEffort = false } = props;
   const checked = descriptor.currentValue === true;
+  const stateLabel = checked
+    ? gt("On", { $context: "option state" })
+    : gt("Off", { $context: "option state" });
+
   return (
-    <label className={cn(OPTION_ROW, "has-focus-visible:bg-foreground/[0.09]")}>
-      <OptionRowText
-        label={descriptor.label}
-        value={
-          checked ? gt("On", { $context: "option state" }) : gt("Off", { $context: "option state" })
+    <Menu
+      onOpenChangeComplete={(open) => {
+        if (open) focusCheckedMenuItem(triggerRef.current);
+      }}
+    >
+      <MenuTrigger
+        render={
+          <button
+            ref={triggerRef}
+            type="button"
+            data-composer-effort-trigger={isEffort || undefined}
+            aria-label={`${descriptor.label}: ${stateLabel}`}
+            className={FOOTER_MENU_TRIGGER}
+          />
         }
-      />
-      <Switch
-        size="sm"
-        checked={checked}
-        onCheckedChange={(next) => traits.changeBoolean(descriptor.id, next)}
-        aria-label={descriptor.label}
-        data-effort-row
-        tabIndex={props.tabStop ? 0 : -1}
-      />
-    </label>
+      >
+        <span className="max-w-32 truncate">
+          {descriptor.label}: {stateLabel}
+        </span>
+        <ChevronUpIcon aria-hidden="true" className="size-3 shrink-0" />
+      </MenuTrigger>
+      <MenuPopup side="top" align="start" {...composerFloatingLayerProps}>
+        <MenuRadioGroup
+          aria-label={descriptor.label}
+          value={String(checked)}
+          onValueChange={(next: string) => {
+            traits.changeBoolean(descriptor.id, next === "true");
+          }}
+        >
+          {([true, false] as const).map((value) => (
+            <MenuRadioItem key={String(value)} value={String(value)} closeOnClick>
+              <span className="flex items-center gap-3">
+                <span className="flex-1">
+                  {value
+                    ? gt("On", { $context: "option state" })
+                    : gt("Off", { $context: "option state" })}
+                </span>
+                <MenuRadioItemIndicator />
+              </span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuPopup>
+    </Menu>
   );
 }
 
-function NoEffortRow() {
-  return (
-    <div className="flex h-8 items-center px-2 text-muted-foreground text-sm">
-      <T>No effort levels</T>
-    </div>
-  );
-}
+/** Clean footer dropdowns for the selected model's reasoning effort and other options. */
+function EffortAndOptionsControls(props: { traits: TraitsSelectionInput }) {
+  const traits = useTraitsSelection(props.traits);
+  if (traits.modelIsUnavailable) return null;
+  const { effort, others } = columnControls(traits.selectDescriptors, traits.booleanDescriptors);
+  if (!effort && others.length === 0) return null;
+  const locked =
+    effort?.descriptor.id === traits.primarySelectDescriptor?.id && traits.ultrathinkInBodyText;
 
-/** The model picker's effort column: the selected model's levels and its other options. */
-export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | null }) {
-  const gt = useGT();
-  const messages = useMessages();
-  const picker = use(DockedPickerContext);
-  const visibility = props.traits
-    ? getTraitsSectionVisibility({ ...props.traits, resolve: messages })
-    : null;
-  const controls =
-    props.traits && visibility
-      ? columnControls(visibility.selectDescriptors, visibility.booleanDescriptors)
-      : null;
   return (
     <>
-      {/* Matches the search row's box, so one rule runs across the top of the popup. */}
-      <div className="shrink-0 px-3 pt-2.5">
-        <div className="flex h-8.25 -translate-y-px items-center gap-2 border-b border-border/70 pb-1.5 text-sm">
-          <span className="text-muted-foreground">
-            {controls?.effort?.descriptor.label ??
-              (controls?.others.length
-                ? gt("Options", { $context: "heading for model options" })
-                : gt("Effort", { $context: "heading for reasoning effort levels" }))}
-          </span>
-          <span className="ms-auto min-w-0 truncate text-muted-foreground text-xs">
-            {picker.modelLabel}
-          </span>
-        </div>
-      </div>
-      {/* pt-2.5 puts the first level on the same line as the first model. */}
-      <div
-        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-2 pt-2.5 pb-1.5"
-        // Capture, so Up and Down on an option row move rows instead of opening its menu.
-        onKeyDownCapture={moveBetweenRows}
-      >
-        {props.traits ? <EffortLevels traits={props.traits} /> : <NoEffortRow />}
-      </div>
+      {effort ? (
+        effort.kind === "select" ? (
+          <FooterSelectMenu
+            descriptor={effort.descriptor}
+            traits={traits}
+            locked={locked}
+            isEffort
+          />
+        ) : (
+          <FooterBooleanMenu descriptor={effort.descriptor} traits={traits} isEffort />
+        )
+      ) : null}
+      {others.map((control) =>
+        control.kind === "select" ? (
+          <FooterSelectMenu
+            key={control.descriptor.id}
+            descriptor={control.descriptor}
+            traits={traits}
+          />
+        ) : (
+          <FooterBooleanMenu
+            key={control.descriptor.id}
+            descriptor={control.descriptor}
+            traits={traits}
+          />
+        ),
+      )}
     </>
   );
 }
@@ -719,7 +521,7 @@ function PermissionsMenu(props: {
   );
 }
 
-/** The model picker's footer: speed stays one click away, permissions sit one menu deeper. */
+/** The model picker's footer: effort, speed, and options on the left, permissions on the right. */
 export function ComposerPickerFooter(props: {
   traits: TraitsSelectionInput | null;
   runtimeMode: RuntimeMode;
@@ -728,6 +530,7 @@ export function ComposerPickerFooter(props: {
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
+      {props.traits ? <EffortAndOptionsControls traits={props.traits} /> : null}
       {props.traits ? <SpeedControl traits={props.traits} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}
       <PermissionsMenu

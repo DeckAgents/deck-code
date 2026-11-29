@@ -3,7 +3,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@deckcode/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@deckcode/client-runtime/environment";
 import { isScratchProject } from "@deckcode/client-runtime/state/projects";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT } from "gt-react";
 import { FolderPlusIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
@@ -42,7 +42,8 @@ import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from 
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { InlineButton } from "../ui/button";
 import { DraftProjectName } from "./DraftProjectName";
-import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
+import { DeckLogoMark } from "../DeckAppIcon";
+import { pickRandomDraftHeroPhrase } from "./draftHeroPhrases";
 import { TriageDraftHero } from "./TriageDraftHero";
 
 const ADD_PROJECT_VALUE = "add-project";
@@ -335,6 +336,8 @@ export function DraftHeroHeadline({
       </Tooltip>
     ) : null;
 
+  const [heroPhrase] = useState(() => pickRandomDraftHeroPhrase());
+
   if (isScratchDraft && isTriageDraftPrompt) {
     const environment = environments.find(
       (entry) => entry.environmentId === activeProject.environmentId,
@@ -349,28 +352,23 @@ export function DraftHeroHeadline({
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
+      <h1 className="flex w-full items-center justify-center gap-3 text-center font-display font-normal text-2xl text-foreground tracking-display-sm sm:text-3xl sm:tracking-display-lg">
+        <DeckLogoMark className="size-8 shrink-0 sm:size-9" />
+        <span>{heroPhrase}</span>
+      </h1>
       {hasResolvedProject && !isScratchDraft ? (
-        <DraftHeroProjectHeading projectName={activeProjectTitle ?? gt("Choose a project")}>
+        <p className="mt-2 flex h-6 w-full items-center justify-center text-sm text-muted-foreground">
           {projectSelector}
-        </DraftHeroProjectHeading>
-      ) : (
-        <h1 className="w-full text-center font-display font-normal text-2xl text-foreground tracking-display-sm sm:text-3xl sm:tracking-display-lg">
-          {isScratchDraft ? (
-            <T>What should we work on?</T>
-          ) : canChooseProject ? (
-            <T>
-              <Var>{projectSelector}</Var> to start
-            </T>
-          ) : (
-            <T>Add a project to start</T>
-          )}
-        </h1>
-      )}
-      {scratchWorkspaceRoot === null ? null : (
+        </p>
+      ) : scratchWorkspaceRoot !== null ? (
         <p className="mt-2 flex h-6 w-full items-center justify-center text-sm">
           {isScratchDraft ? projectSelector : orStartWithoutProject}
         </p>
-      )}
+      ) : canChooseProject ? (
+        <p className="mt-2 flex h-6 w-full items-center justify-center text-sm text-muted-foreground">
+          {projectSelector}
+        </p>
+      ) : null}
     </div>
   );
 }

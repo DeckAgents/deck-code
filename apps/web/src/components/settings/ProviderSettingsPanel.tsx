@@ -772,12 +772,20 @@ export function EnvironmentProviderSettings({
     const explicitInstance = settings.providerInstances?.[defaultInstanceId];
     const isDirty = explicitInstance !== undefined;
     const hasDefaultSlot = providerSettings.hasDefaultInstance || explicitInstance !== undefined;
+    const liveProvider = serverProviders.find(
+      (candidate) => candidate.instanceId === defaultInstanceId,
+    );
+    const isConnected =
+      liveProvider !== undefined &&
+      liveProvider.status === "ready" &&
+      liveProvider.installed &&
+      liveProvider.auth.status !== "unauthenticated";
     if (
       hasDefaultSlot &&
-      (driver === "codex" ||
-        driver === "claudeAgent" ||
-        isDirty ||
-        resolveProviderInstanceEnabled(explicitInstance ?? { driver }) ||
+      (isConnected ||
+        (driver !== "codex" &&
+          driver !== "claudeAgent" &&
+          (isDirty || resolveProviderInstanceEnabled(explicitInstance ?? { driver }))) ||
         defaultInstanceId === targetInstanceId)
     ) {
       rows.push({

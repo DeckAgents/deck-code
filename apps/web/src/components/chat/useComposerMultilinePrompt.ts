@@ -1,9 +1,19 @@
 import { useState } from "react";
 import { observeResize } from "../../lib/observeResize";
 
-function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
+// Reserve space for the leading (+) and trailing (mic + send) pill controls so
+// expanding from single-line to full-width doesn't immediately unwrap and oscillate back.
+const PILL_CONTROLS_RESERVE_PX = 128;
+
+function measureComposerMultilinePrompt(
+  body: HTMLElement,
+  currentlyMultiline: boolean,
+): boolean | null {
   const editor = body.querySelector<HTMLElement>('[data-testid="composer-editor"]');
   if (!editor || editor.clientWidth === 0) return null;
+  if ((editor.textContent ?? "").length === 0 && editor.children.length <= 1) {
+    return false;
+  }
 
   const bodyStyle = getComputedStyle(body);
   const expandedWidth =
@@ -15,8 +25,10 @@ function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
   range.selectNodeContents(editor);
   const bounds = range.getBoundingClientRect();
 
-  // Measure against expanded width to prevent inline actions oscillating collapse.
-  return bounds.height > lineHeight + 1 || bounds.width > expandedWidth + 1;
+  // Require ~1.4x lineHeight (or multiple blocks) so subpixel rounding never traps 1 line in expanded mode.
+  if (editor.children.length > 1 || bounds.height > lineHeight * 1.4) return true;
+  if (!currentlyMultiline) return bounds.width > expandedWidth + 1;
+  return bounds.width > Math.max(0, expandedWidth - PILL_CONTROLS_RESERVE_PX);
 }
 
 /** Whether the prompt wraps, and the ref callback that measures it on the composer body. */
@@ -34,8 +46,10 @@ export function useComposerMultilinePrompt(): readonly [
       if (frame !== null) return;
       frame = requestAnimationFrame(() => {
         frame = null;
-        const next = measureComposerMultilinePrompt(body);
-        if (next !== null) setIsMultiline(next);
+        setIsMultiline((prev) => {
+          const next = measureComposerMultilinePrompt(body, prev);
+          return next ?? prev;
+        });
       });
     };
     measure();

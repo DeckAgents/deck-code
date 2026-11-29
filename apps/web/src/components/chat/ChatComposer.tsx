@@ -68,6 +68,7 @@ import { createModelSelection, normalizeModelSlug } from "@deckcode/shared/model
 import { USAGE_LIMITS_COMMAND } from "@deckcode/shared/usageLimits";
 import {
   memo,
+  type ReactNode,
   use,
   useEffect,
   useEffectEvent,
@@ -78,7 +79,7 @@ import {
   useState,
 } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import {
   clampCollapsedComposerCursor,
   type ComposerTrigger,
@@ -407,7 +408,10 @@ export interface ChatComposerProps {
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
   promptHistoryEntries: ReadonlyArray<TimelineEntry>;
   forceExpandedOnMobile: boolean;
+  isDraftHeroState?: boolean;
   projectSelectionRequired: boolean;
+  belowBarLeading?: ReactNode;
+  belowBarPortalTarget?: HTMLElement | null | undefined;
 
   phase: SessionPhase;
   canInterrupt: boolean;
@@ -2732,7 +2736,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         compatibleRuntimeModeOptions={compatibleRuntimeModeOptions}
         handleRuntimeModeChange={handleRuntimeModeChange}
         composerControlsCollapsed={composerControlsCollapsed}
-        effortDisplay={settings.effortDisplay}
+        effortDisplay="bars"
         permissionsShownInStrip={props.permissionsShownInStrip}
         composerControlsHidden={composerMenusClosed}
         restingHiddenBlockCount={restingHiddenBlockCount}
@@ -3666,9 +3670,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerAttachButton = showComposerAttachAction ? (
     <ComposerAttachButton onOpenPicker={() => composerAttachInputRef.current?.click()} />
   ) : null;
+  const isFreshNewChat = props.isDraftHeroState === true;
   const isExpandedComposerLayout =
-    hasWrappedPrompt ||
-    prompt.includes("\n") ||
+    isFreshNewChat ||
+    (prompt.length > 0 && (hasWrappedPrompt || prompt.includes("\n"))) ||
     composerAttachmentMediaRow !== null ||
     composerAttachmentFileList !== null ||
     (activeEditingQueuedAttachments !== null && activeEditingQueuedAttachments.length > 0) ||
@@ -3795,8 +3800,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               !isExpandedComposerLayout && !isComposerCollapsedMobile ? "true" : undefined
             }
             className={cn(
-              "rounded-2xl transition-[background-color,border-radius] duration-200",
-              !isExpandedComposerLayout && !isComposerCollapsedMobile && "rounded-3xl",
+              "rounded-2xl transition-[background-color,border-radius] duration-200 ease-out",
               "in-data-[thread-context-over]:bg-accent/45 in-data-[thread-context-over]:ring-1 in-data-[thread-context-over]:ring-inset in-data-[thread-context-over]:ring-primary/70",
               isDragOverComposer ? "bg-accent/45 ring-1 ring-inset ring-primary/70" : null,
               projectSelectionRequired ? "opacity-75" : null,
@@ -3873,8 +3877,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 !isComposerCollapsedMobile && "grid grid-cols-[auto_minmax(0,1fr)_auto]",
                 !isComposerCollapsedMobile &&
                   (isExpandedComposerLayout
-                    ? "items-end gap-x-2 px-2.5 pt-3.5 pb-2"
-                    : "items-center gap-x-2 px-2.5 py-1.5"),
+                    ? "items-end gap-x-2 px-2.5 pt-3 pb-2"
+                    : "items-center gap-x-0.5 px-2 py-1.5"),
               )}
             >
               <div
@@ -3891,7 +3895,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   "relative min-w-0",
                   isExpandedComposerLayout
                     ? "col-span-3 row-start-1 px-1.5 pb-2.5"
-                    : "col-start-2 row-start-1 px-1 py-0.5",
+                    : "col-start-2 row-start-1 pl-0 pr-1 py-0.5",
                 )}
               >
                 {isStashMenuOpen && !composerMenuOpen && (
@@ -3995,7 +3999,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       buildContextClipboardFragment={buildContextClipboardFragmentStable}
                       importContextFragment={importContextFragmentStable}
                       skills={selectedProviderSkills}
-                      className={cn(showMobilePendingAnswerActions && "max-sm:pb-12")}
+                      className={cn(
+                        "transition-[min-height] duration-200 ease-out",
+                        !isExpandedComposerLayout && "min-h-[calc(1lh+--spacing(2))]",
+                        showMobilePendingAnswerActions && "max-sm:pb-12",
+                      )}
                       onChange={onPromptChangeStable}
                       onCommandKeyDown={onComposerCommandKeyStable}
                       onPageScrollKeyDown={onPageScrollKeyDown}
@@ -4021,7 +4029,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt("Choose a project above to start a thread")
                               : showProviderUnavailable
                                 ? gt("Enable a provider in Settings to send a message")
-                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                : (offeredPromptSuggestion ??
+                                  (isFreshNewChat
+                                    ? gt("How can I help you today?")
+                                    : m(DEFAULT_COMPOSER_PLACEHOLDER)))
                       }
                       placeholderSuffix={
                         offeredPromptSuggestion !== null ? (
@@ -4092,13 +4103,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 <div
                   data-chat-composer-footer="true"
                   className={cn(
-                    "col-start-3 flex min-w-0 flex-nowrap items-center justify-end gap-1 overflow-visible",
+                    "col-start-3 flex min-w-0 flex-nowrap items-center justify-end gap-1.5 overflow-visible",
                     isExpandedComposerLayout ? "row-start-2 self-end" : "row-start-1",
                     showMobilePendingAnswerActions &&
                       speechInput.state.phase === "idle" &&
                       "hidden sm:flex",
                   )}
                 >
+                  {isFreshNewChat && !dictationTakesFooter ? (
+                    <div
+                      ref={attachExpandedComposerControls}
+                      data-chat-composer-controls="footer"
+                      data-chat-composer-footer-controls="true"
+                      className="flex min-w-0 shrink-0 items-center justify-end gap-1"
+                    >
+                      {composerControls}
+                    </div>
+                  ) : null}
                   <div
                     data-chat-composer-actions="right"
                     data-chat-composer-transition-actions="true"
@@ -4238,27 +4259,36 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ) : null}
           </div>
         </ComposerSurface.Main>
-        {!isComposerCollapsedMobile ? (
-          <div
-            data-chat-composer-below-bar="true"
-            className="mt-1.5 flex items-center justify-between gap-2 px-3 text-xs text-muted-foreground/75"
-          >
-            <span className="min-w-0 truncate max-sm:hidden">
-              {gt("Deck Code is AI and can make mistakes. Please double-check responses.")}
-            </span>
-            <div
-              ref={attachExpandedComposerControls}
-              data-chat-composer-controls="footer"
-              data-chat-composer-footer-controls="true"
-              className={cn(
-                "ms-auto flex min-w-0 items-center justify-end gap-1",
-                dictationTakesFooter && "hidden",
-              )}
-            >
-              {composerControls}
-            </div>
-          </div>
-        ) : null}
+        {!isComposerCollapsedMobile
+          ? (() => {
+              const belowBar = (
+                <div
+                  data-chat-composer-below-bar="true"
+                  className="mt-1.5 flex items-center justify-between gap-2 px-3 text-xs text-muted-foreground/75"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-1">
+                    {props.belowBarLeading}
+                  </div>
+                  {!isFreshNewChat ? (
+                    <div
+                      ref={attachExpandedComposerControls}
+                      data-chat-composer-controls="footer"
+                      data-chat-composer-footer-controls="true"
+                      className={cn(
+                        "ms-auto flex min-w-0 shrink-0 items-center justify-end gap-1",
+                        dictationTakesFooter && "hidden",
+                      )}
+                    >
+                      {composerControls}
+                    </div>
+                  ) : null}
+                </div>
+              );
+              return props.belowBarPortalTarget
+                ? createPortal(belowBar, props.belowBarPortalTarget)
+                : belowBar;
+            })()
+          : null}
       </div>
     </form>
   );
