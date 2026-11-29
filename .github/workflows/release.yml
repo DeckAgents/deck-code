@@ -52,6 +52,17 @@ jobs:
         with:
           targets: ${{ matrix.rustTargets }}
 
+      - name: Install Linux build prerequisites
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            fakeroot \
+            libsecret-1-dev \
+            pkg-config \
+            imagemagick
+
       - name: Add workspace binaries to PATH
         shell: bash
         run: echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
