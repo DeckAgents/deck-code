@@ -69,12 +69,17 @@ function Main({ className, ...props }: ComponentProps<"div">) {
 }
 
 /** A row under the card (environment, worktree, branch); page-coloured glass hides the timeline scrolling behind it. */
-function ContextStrip({ className, ...props }: ComponentProps<"div">) {
+function ContextStrip({
+  bare = false,
+  className,
+  ...props
+}: ComponentProps<"div"> & { bare?: boolean }) {
   return (
     <div
       data-slot="composer-context-strip"
       className={cn(
-        "group/composer-context surface-glass relative flex w-full items-center gap-2 overflow-x-clip px-2 pt-2 text-muted-foreground",
+        "group/composer-context relative flex w-full items-center gap-2 overflow-x-clip text-muted-foreground",
+        !bare && "surface-glass px-2 pt-2",
         className,
       )}
       {...props}

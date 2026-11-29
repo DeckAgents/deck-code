@@ -4264,7 +4264,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               const belowBar = (
                 <div
                   data-chat-composer-below-bar="true"
-                  className="mt-1.5 flex items-center justify-between gap-2 px-3 text-xs text-muted-foreground/75"
+                  className="flex items-center justify-between gap-2 px-3 pt-1.5 text-xs text-muted-foreground/75"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-1">
                     {props.belowBarLeading}

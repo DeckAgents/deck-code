@@ -797,10 +797,9 @@ export const BranchToolbar = memo(function BranchToolbar({
   return (
     <ComposerSurface.ContextStrip
       ref={attachStrip}
+      bare
       data-compact={labelsOverflow ? "" : undefined}
-      className={cn(
-        "gap-1 bg-transparent px-0 pt-0 text-xs font-normal text-foreground/70 backdrop-filter-none dark:text-muted-foreground",
-      )}
+      className="gap-1 text-xs font-normal text-foreground/70 dark:text-muted-foreground"
     >
       {showGitControls ? (
         <div className="contents sm:hidden">

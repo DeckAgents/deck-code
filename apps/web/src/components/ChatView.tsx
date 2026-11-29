@@ -4077,10 +4077,6 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </ComposerSurface.Host>
                       </ComposerSurface.Shell>
-                      <div
-                        ref={setComposerBelowBarHost}
-                        className="@container/composer-surface mx-auto w-full max-w-(--chat-content-max-width)"
-                      />
                       {isDraftHeroState && composerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
@@ -4089,10 +4085,16 @@ export default function ChatView(props: ChatViewProps) {
                         </div>
                       ) : null}
                     </div>
-                    <div
-                      aria-hidden
-                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
-                    />
+                    <div className={cn(!isDraftHeroState && "bg-background")}>
+                      <div
+                        ref={setComposerBelowBarHost}
+                        className="@container/composer-surface mx-auto w-full max-w-(--chat-content-max-width)"
+                      />
+                      <div
+                        aria-hidden
+                        className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
