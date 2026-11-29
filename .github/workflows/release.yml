@@ -6,54 +6,16 @@ on:
       - "v*"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: write
-
-env:
-  NODE_OPTIONS: --max-old-space-size=8192
-
 jobs:
-  prepare:
-    name: Prepare release
-    runs-on: ubuntu-24.04
-    outputs:
-      tag: ${{ steps.resolve.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Resolve release tag
-        id: resolve
-        shell: bash
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            tag="${GITHUB_REF_NAME}"
-          else
-            tag="v$(node -p "require('./apps/desktop/package.json').version")"
-          fi
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-
-      - name: Create draft release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.resolve.outputs.tag }}
-        run: |
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            echo "Release ${TAG} already exists."
-          else
-            gh release create "${TAG}" \
-              --draft \
-              --title "Deck Code ${TAG}" \
-              --generate-notes
-          fi
-
   build:
-    name: Build ${{ matrix.platform }}-${{ matrix.arch }}
-    needs: prepare
+    name: Build ${{ matrix.platform }} (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -63,112 +25,111 @@ jobs:
             platform: win
             target: nsis
             arch: x64
+            rustTargets: x86_64-pc-windows-msvc
           - os: macos-latest
             platform: mac
             target: dmg
             arch: arm64
-          - os: ubuntu-24.04
+            rustTargets: aarch64-apple-darwin
+          - os: ubuntu-latest
             platform: linux
             target: AppImage
             arch: x64
+            rustTargets: x86_64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v4
         with:
-          run_install: false
+          version: 12.14.0
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version-file: package.json
+          node-version: 26.13.1
           cache: pnpm
 
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          workspaces: native/resource-monitor
+          targets: ${{ matrix.rustTargets }}
 
-      - name: Install Linux build prerequisites
-        if: matrix.os == 'ubuntu-24.04'
+      - name: Add workspace binaries to PATH
         shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            fakeroot \
-            libsecret-1-dev \
-            pkg-config \
-            imagemagick
+        run: echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Install dependencies
-        shell: bash
-        env:
-          npm_config_build_from_source: ${{ matrix.platform == 'linux' && 'true' || 'false' }}
         run: pnpm install --frozen-lockfile
 
-      - name: Force node-pty source build
-        if: matrix.os == 'ubuntu-24.04'
-        shell: bash
-        run: rm -rf node_modules/.pnpm/node-pty*/node_modules/node-pty/prebuilds
-
-      - name: Add local binaries to PATH
-        shell: bash
-        run: |
-          if [ "${RUNNER_OS}" = "Windows" ]; then
-            bin_dir="$(cygpath -w "${PWD}/node_modules/.bin")"
-          else
-            bin_dir="${PWD}/node_modules/.bin"
-          fi
-          echo "${bin_dir}" >> "${GITHUB_PATH}"
-
-      - name: Build ${{ matrix.platform }} ${{ matrix.target }} (${{ matrix.arch }})
+      - name: Build installer
         shell: bash
         env:
-          npm_config_build_from_source: ${{ matrix.platform == 'linux' && 'true' || 'false' }}
-        run: node scripts/build-desktop-artifact.ts --platform ${{ matrix.platform }} --target ${{ matrix.target }} --arch ${{ matrix.arch }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          DECKCODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          node scripts/build-desktop-artifact.ts
+          --platform ${{ matrix.platform }}
+          --target ${{ matrix.target }}
+          --arch ${{ matrix.arch }}
 
       - name: Upload installers and update manifests
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          shopt -s nullglob
-          files=()
-          for pattern in \
-            release/*.exe \
-            release/*.blockmap \
-            release/*.dmg \
-            release/*.zip \
-            release/*.AppImage \
-            release/*.deb \
-            release/latest*.yml
-          do
-            for file in $pattern; do
-              files+=("$file")
-            done
-          done
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "No release assets found in release/." >&2
-            exit 1
-          fi
-          printf 'Uploading %s\n' "${files[@]}"
-          gh release upload "${TAG}" "${files[@]}" --clobber
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.deb
+            release/*.blockmap
+            release/latest.yml
+            release/latest-mac.yml
+            release/latest-linux.yml
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
-    name: Publish release
-    needs:
-      - prepare
-      - build
-    runs-on: ubuntu-24.04
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
     steps:
-      - name: Publish draft release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false --latest
+      - uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            version="$(node -p "require('./apps/desktop/package.json').version")"
+            echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-*
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh dist
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: ${{ steps.tag.outputs.tag }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.blockmap
+            dist/latest.yml
+            dist/latest-mac.yml
+            dist/latest-linux.yml
