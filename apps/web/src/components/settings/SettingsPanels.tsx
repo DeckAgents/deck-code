@@ -37,6 +37,7 @@ import { resolvePastedPath } from "@deckcode/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
+import { openReleaseNotesDialog } from "../ReleaseNotesDialog";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
@@ -2485,6 +2486,15 @@ export function AboutSettingsPanel() {
           </>
         )}
         <MobileAppSettingsRow />
+        <SettingsRow
+          title={gt("What's new")}
+          description={gt("View highlights from the latest Deck Code release.")}
+          control={
+            <Button size="sm" variant="outline" onClick={openReleaseNotesDialog}>
+              <T context="verb, opens a dialog">View</T>
+            </Button>
+          }
+        />
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}

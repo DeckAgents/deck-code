@@ -76,6 +76,7 @@ import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import * as ProviderAdapter from "@deckcode/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@deckcode/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProjectMemoryStore from "./ProjectMemoryStore.ts";
 import { unsentManualContinuationSource } from "@deckcode/shared/orchestrationV2ManualContinuation";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import {
@@ -389,6 +390,7 @@ export const layer: Layer.Layer<
   | ProjectSetupScriptRunner.ProjectSetupScriptRunner
   | ProviderAuthService.ProviderAuthService
   | ProjectionStore.ProjectionStoreV2
+  | ProjectMemoryStore.ProjectMemoryStore
   | ProviderSessionManager.ProviderSessionManagerV2
   | RunExecutionService.RunExecutionServiceV2
   | RuntimePolicy.RuntimePolicyV2
@@ -408,6 +410,7 @@ export const layer: Layer.Layer<
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+    const projectMemory = yield* ProjectMemoryStore.ProjectMemoryStore;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
     const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
@@ -1324,6 +1327,25 @@ export const layer: Layer.Layer<
       ]
         .filter((part) => part !== "")
         .join("\n\n");
+      // Project memory reaches a thread once, with its first real prompt. A slash command runs a
+      // native command that drops inline context, and later turns already carry it in history.
+      const slashCommandMessageIds = compactionMessageIds();
+      const firstPromptedTurn = projection.runs.every(
+        (source) =>
+          source.id === run.id ||
+          // A retry of this same message still gets the recall block the failed attempt lost.
+          source.userMessageId === run.userMessageId ||
+          slashCommandMessageIds.has(source.userMessageId),
+      );
+      const memoryContext =
+        slashCommand || !firstPromptedTurn
+          ? ""
+          : yield* projectMemory
+              .renderContext({
+                projectId: projection.thread.projectId,
+                promptText: messageText,
+              })
+              .pipe(Effect.orElseSucceed(() => ""));
       const tokenCap = yield* handoffTokenCapConfig.pipe(
         Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
       );
@@ -2147,6 +2169,7 @@ export const layer: Layer.Layer<
         retryHandoff.handoffs.length > 0 ||
         retryHandoff.attachments.length > 0 ||
         sideChatHandoff !== undefined ||
+        memoryContext !== "" ||
         restartNote !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
@@ -2378,7 +2401,12 @@ export const layer: Layer.Layer<
             ),
             ...(sideChatContext === "" || sideChatHandoff === undefined ? [] : [sideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, restartNote]
+          const context = [
+            delivery.context,
+            compact ? "" : memoryContext,
+            sideChatContext,
+            restartNote,
+          ]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;

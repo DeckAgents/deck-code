@@ -46,6 +46,7 @@ import {
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
+import * as ProjectMemoryStore from "../../../orchestration-v2/ProjectMemoryStore.ts";
 import { newCommandId, readCaller, resolveProjectId, unavailable } from "../../threadAccess.ts";
 import { ProjectToolkit } from "./tools.ts";
 
@@ -659,6 +660,57 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         );
       }),
     // An existing destination is never adopted.
+    { linkedCallers: "allowed" },
+  ),
+  deck_memory_search: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const context = yield* readCaller();
+      const projectId = yield* resolveProjectId(context, input.projectId);
+      const memories = yield* ProjectMemoryStore.ProjectMemoryStore;
+      const results = yield* memories
+        .search({
+          projectId,
+          ...(input.query === undefined ? {} : { query: input.query }),
+          ...(input.kind === undefined ? {} : { kinds: [input.kind] }),
+          ...(input.limit === undefined ? {} : { limit: input.limit }),
+        })
+        .pipe(Effect.mapError(unavailable));
+      return { memories: results };
+    }),
+  ),
+  deck_memory_upsert: McpToolAccess.writes(
+    (input) =>
+      Effect.gen(function* () {
+        const context = yield* readCaller();
+        const projectId = yield* resolveProjectId(context, input.projectId);
+        const memories = yield* ProjectMemoryStore.ProjectMemoryStore;
+        return yield* memories
+          .upsert({
+            projectId,
+            kind: input.kind,
+            title: input.title,
+            content: input.content,
+            sourceThreadId: input.sourceThreadId ?? context.caller?.id ?? null,
+            ...(input.memoryId === undefined ? {} : { memoryId: input.memoryId }),
+            ...(input.pinned === undefined ? {} : { pinned: input.pinned }),
+            ...(input.importance === undefined ? {} : { importance: input.importance }),
+          })
+          .pipe(Effect.mapError(unavailable));
+      }),
+    // Memory is this environment's own data; a linked agent may curate it for the project it works in.
+    { linkedCallers: "allowed" },
+  ),
+  deck_memory_delete: McpToolAccess.writes(
+    (input) =>
+      Effect.gen(function* () {
+        const context = yield* readCaller();
+        const projectId = yield* resolveProjectId(context, input.projectId);
+        const memories = yield* ProjectMemoryStore.ProjectMemoryStore;
+        const deleted = yield* memories
+          .remove({ projectId, memoryId: input.memoryId })
+          .pipe(Effect.mapError(unavailable));
+        return { deleted };
+      }),
     { linkedCallers: "allowed" },
   ),
 });

@@ -36,6 +36,7 @@ import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectMemoryStore from "../../../orchestration-v2/ProjectMemoryStore.ts";
 import * as SourceControlRepositoryService from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -193,6 +194,59 @@ const ThreadLaunchTool = Tool.make("deck_thread_launch", {
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true);
 
+const memoryShared = {
+  failure: OrchestratorMcpFailure,
+  failureMode: "return" as const,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    ProjectMemoryStore.ProjectMemoryStore,
+  ],
+};
+const MemorySearchTool = Tool.make("deck_memory_search", {
+  ...memoryShared,
+  description:
+    "Search this project's memory: durable facts, conventions, architecture notes, decisions, and one summary per past thread. Omit `query` to list the most important. Memory can be stale; verify before relying on it.",
+  parameters: Schema.Struct({
+    projectId: Schema.optional(ProjectId),
+    query: Schema.optional(Schema.String.check(Schema.isMaxLength(2000))),
+    kind: Schema.optional(ProjectMemoryStore.ProjectMemoryKind),
+    limit: Schema.optional(clampedPositiveInt(50)),
+  }),
+  success: Schema.Struct({ memories: Schema.Array(ProjectMemoryStore.ProjectMemoryRecord) }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true);
+const MemoryUpsertTool = Tool.make("deck_memory_upsert", {
+  ...memoryShared,
+  description:
+    "Save one durable project memory that will still matter in a later thread: a fact, convention, architecture note, or decision. Not transient task state, progress, or anything the code already says. Same `kind` and `title` updates that entry; `memoryId` updates exactly one.",
+  parameters: Schema.Struct({
+    projectId: Schema.optional(ProjectId),
+    memoryId: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),
+    kind: ProjectMemoryStore.ProjectMemoryKind,
+    title: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+    content: TrimmedNonEmptyString.check(Schema.isMaxLength(8000)),
+    sourceThreadId: Schema.optional(ThreadId),
+    pinned: Schema.optional(Schema.Boolean),
+    importance: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 }))),
+  }),
+})
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true);
+const MemoryDeleteTool = Tool.make("deck_memory_delete", {
+  ...memoryShared,
+  description: "Delete one project memory by id. Use for a wrong or stale note.",
+  parameters: Schema.Struct({
+    projectId: Schema.optional(ProjectId),
+    memoryId: Schema.String,
+  }),
+  success: Schema.Struct({ deleted: Schema.Boolean }),
+})
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.Idempotent, true);
+
 export const ProjectToolkit = Toolkit.make(
   ThreadLaunchTool,
   ProjectListTool,
@@ -201,4 +255,7 @@ export const ProjectToolkit = Toolkit.make(
   ProjectUpdateTool,
   ProjectDeleteTool,
   ProjectCloneTool,
+  MemorySearchTool,
+  MemoryUpsertTool,
+  MemoryDeleteTool,
 );

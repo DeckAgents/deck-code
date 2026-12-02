@@ -1,0 +1,321 @@
+import { msg } from "gt-react";
+import { m } from "../i18n/messages";
+import {
+  getDesktopUpdateReleaseHistoryUrl,
+  getDesktopUpdateReleaseUrl,
+} from "./desktopUpdate.logic";
+
+export interface ReleaseNoteItem {
+  readonly title: string;
+  readonly description: string;
+}
+
+export interface ReleaseNotesEntry {
+  readonly version: string;
+  readonly dateLabel: string;
+  readonly summary: string;
+  readonly items: readonly ReleaseNoteItem[];
+  readonly changelogUrl: string;
+}
+
+export const RELEASE_NOTES_STORAGE_KEY = "deck:release-notes-seen-version:v1";
+
+const DEFAULT_REPOSITORY = "ianimatethings12-stack/deck-code";
+
+export function normalizeReleaseVersion(version: string): string {
+  return version.trim().replace(/^v/i, "");
+}
+
+export function readSeenReleaseVersion(
+  storage: Pick<Storage, "getItem"> | null = getStorage(),
+): string | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(RELEASE_NOTES_STORAGE_KEY);
+    const normalized = raw ? normalizeReleaseVersion(raw) : "";
+    return normalized.length > 0 ? normalized : null;
+  } catch {
+    return null;
+  }
+}
+
+export function markReleaseNotesSeen(
+  version: string,
+  storage: Pick<Storage, "setItem"> | null = getStorage(),
+): void {
+  const normalized = normalizeReleaseVersion(version);
+  if (!normalized || !storage) return;
+  try {
+    storage.setItem(RELEASE_NOTES_STORAGE_KEY, normalized);
+  } catch {
+    // Ignore storage quota/access errors.
+  }
+}
+
+export function shouldShowReleaseNotesForVersion(
+  version: string,
+  storage: Pick<Storage, "getItem"> | null = getStorage(),
+): boolean {
+  const normalized = normalizeReleaseVersion(version);
+  if (!normalized || normalized === "0.0.0") return false;
+  return readSeenReleaseVersion(storage) !== normalized;
+}
+
+function getStorage(): Storage | null {
+  return typeof window !== "undefined" ? window.localStorage : null;
+}
+
+export function resolveReleaseChangelogUrl(version: string): string {
+  const normalized = normalizeReleaseVersion(version);
+  return getDesktopUpdateReleaseUrl(normalized) ?? getDesktopUpdateReleaseHistoryUrl();
+}
+
+function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
+  return {
+    "0.2.9": {
+      version: "0.2.9",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "Threads now share a project's memory, and every release introduces itself in a new What's new popup.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Project memory across threads")),
+          description: m(
+            msg(
+              "New threads recall durable facts, conventions, architecture notes, and decisions from earlier work in the same project, and can search or curate them with memory tools.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("What's new release notes")),
+          description: m(
+            msg(
+              "A translucent release notes popup greets each update with theme-aware artwork, a short summary, and a link to the full changelog.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Linux builds return")),
+          description: m(
+            msg(
+              "AppImage and .deb packages ship again alongside the macOS and Windows installers.",
+            ),
+          ),
+        },
+      ],
+    },
+    "0.2.7": {
+      version: "0.2.7",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "A calmer, sharper workspace with a refreshed pill composer, styled menus, and cleaner translucent surfaces.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Removed composer below-bar glass bleed")),
+          description: m(
+            msg(
+              "Eliminated translucent backdrop bleed beneath the docked composer on scrollable threads.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Composer refresh and styled menus")),
+          description: m(
+            msg(
+              "Refined pill and expanded composer states paired with crisp, consistent popover menus.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Blue accent and serif typography")),
+          description: m(
+            msg(
+              "Unified the Deck Code color palette and Source Serif 4 typography across desktop and web.",
+            ),
+          ),
+        },
+      ],
+    },
+    "0.2.6": {
+      version: "0.2.6",
+      dateLabel: m(msg("November 2026")),
+      summary: m(
+        msg(
+          "Refreshed composer ergonomics, styled popover menus, and improved Linux native build compatibility.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Styled dropdown and action menus")),
+          description: m(
+            msg(
+              "Consistent popover elevation, keyboard focus rings, and compact item density across the workspace.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Pill and expanded composer layout")),
+          description: m(
+            msg("Smoother morphing between the hero draft composer and docked thread composer."),
+          ),
+        },
+        {
+          title: m(msg("Linux native build compatibility")),
+          description: m(
+            msg(
+              "Pinned Ubuntu 24.04 glibc 2.39 and compiled native dependencies from source in release builds.",
+            ),
+          ),
+        },
+      ],
+    },
+  };
+}
+
+export function getFallbackReleaseNotes(version: string): ReleaseNotesEntry {
+  const normalized = normalizeReleaseVersion(version) || "0.2.9";
+  const curated = getCuratedReleases()[normalized];
+  if (curated) {
+    return {
+      ...curated,
+      changelogUrl: resolveReleaseChangelogUrl(normalized),
+    };
+  }
+
+  return {
+    version: normalized,
+    dateLabel: formatReleaseDate(new Date().toISOString()),
+    summary: m(
+      msg("Deck Code v{version} is ready with the latest improvements, refinements, and fixes.", {
+        version: normalized,
+      }),
+    ),
+    items: [
+      {
+        title: m(msg("Updated to Deck Code v{version}", { version: normalized })),
+        description: m(msg("Includes the latest stability, performance, and interface updates.")),
+      },
+    ],
+    changelogUrl: resolveReleaseChangelogUrl(normalized),
+  };
+}
+
+function formatReleaseDate(isoDate: string | undefined): string {
+  if (!isoDate) return "";
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[`*_~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function parseGitHubReleaseNotes(
+  version: string,
+  body: string,
+  publishedAt?: string,
+  htmlUrl?: string,
+): ReleaseNotesEntry | null {
+  const normalized = normalizeReleaseVersion(version);
+  const lines = body
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith("<!--"));
+
+  if (lines.length === 0) return null;
+
+  const bullets: ReleaseNoteItem[] = [];
+  let summary = "";
+
+  for (const line of lines) {
+    if (line.startsWith("#")) continue;
+    const bulletMatch = line.match(/^[-*+]\s+(.+)$/);
+    if (bulletMatch) {
+      const cleaned = stripMarkdown(bulletMatch[1] ?? "");
+      if (!cleaned) continue;
+      const colonIdx = cleaned.indexOf(":");
+      if (colonIdx > 2 && colonIdx < 64) {
+        bullets.push({
+          title: cleaned.slice(0, colonIdx).trim(),
+          description: cleaned.slice(colonIdx + 1).trim(),
+        });
+      } else {
+        bullets.push({
+          title: cleaned,
+          description: "",
+        });
+      }
+      if (bullets.length >= 3) break;
+      continue;
+    }
+
+    if (!summary) {
+      summary = stripMarkdown(line);
+    }
+  }
+
+  if (bullets.length === 0 && !summary) return null;
+
+  const fallback = getFallbackReleaseNotes(normalized);
+  return {
+    version: normalized,
+    dateLabel: formatReleaseDate(publishedAt) || fallback.dateLabel,
+    summary: summary || fallback.summary,
+    items: bullets.length > 0 ? bullets : fallback.items,
+    changelogUrl: htmlUrl?.trim() || fallback.changelogUrl,
+  };
+}
+
+export async function fetchReleaseNotesForVersion(
+  version: string,
+  signal?: AbortSignal,
+): Promise<ReleaseNotesEntry> {
+  const normalized = normalizeReleaseVersion(version);
+  const fallback = getFallbackReleaseNotes(normalized);
+
+  // Use curated notes directly when we have an exact match for this version.
+  if (getCuratedReleases()[normalized]) {
+    return fallback;
+  }
+
+  const repo = import.meta.env.DECKCODE_DESKTOP_UPDATE_REPOSITORY?.trim() || DEFAULT_REPOSITORY;
+  const url = `https://api.github.com/repos/${repo}/releases/tags/v${encodeURIComponent(normalized)}`;
+
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: "application/vnd.github+json" },
+      ...(signal ? { signal } : {}),
+    });
+    if (!response.ok) return fallback;
+    const payload = (await response.json()) as {
+      body?: unknown;
+      published_at?: unknown;
+      html_url?: unknown;
+    };
+    if (typeof payload.body !== "string") return fallback;
+    return (
+      parseGitHubReleaseNotes(
+        normalized,
+        payload.body,
+        typeof payload.published_at === "string" ? payload.published_at : undefined,
+        typeof payload.html_url === "string" ? payload.html_url : undefined,
+      ) ?? fallback
+    );
+  } catch {
+    return fallback;
+  }
+}
