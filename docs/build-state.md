@@ -1,57 +1,58 @@
-> NEXT ACTION: create docs/build-state.md is done; next is commit Phase 0 and start Wave 1 (threads 1–4).
-
 # Build state — Chat side
 
 Update this file at the end of every wave. A fresh session must be able to resume from it alone.
 
+> NEXT ACTION: Wave 1 (threads 1–4) running in worktrees under `D:\deckcode-worktrees\`; when two finish, spawn threads 3 and 4 (max 2 active subagents).
+
 ## Where things are
 
-- Integration branch: `feat/chat-side` (branched from `main` at `be16b72d`).
+- Integration branch: `feat/chat-side` (from `main` at `be16b72d`).
 - Spec: `docs/notebooks-spec.md`. Binding decisions: `docs/build-decisions.md`.
-- One worktree per sub-agent under `D:\deckcode-worktrees\` (branches `chat-side/<n>-<slug>`).
+- Worktrees (one per thread, node_modules junctioned to the parent checkout):
+  - `D:\deckcode-worktrees\w1-1-switch-notebooks` branch `chat-side/1-switch-notebooks`
+  - `D:\deckcode-worktrees\w1-2-notebook-chat` branch `chat-side/2-notebook-chat`
+  - `D:\deckcode-worktrees\w1-3-documents` branch `chat-side/3-documents`
+  - `D:\deckcode-worktrees\w1-4-memory-engine` branch `chat-side/4-memory-engine`
 - Merge order is thread order (1, 2, 3, 4, then 5, 6, 7, then 8), never completion order.
 
-## Commands (discovered from package.json)
+## Commands
 
-- Typecheck: `pnpm typecheck` (root, workspace-wide, concurrency 4).
-- Server/desktop tests: `pnpm --filter @deckcode/web test`, `pnpm --filter @deckcode/desktop test`,
-  `pnpm --filter @deckcode/contracts test`, `pnpm --filter @deckcode/chat-side test`.
-- Web build: `pnpm --filter @deckcode/web build`.
+- Root typecheck: `pnpm typecheck` (workspace-wide).
+- Web: `pnpm --filter @deckcode/web typecheck`, `pnpm --filter @deckcode/web test`.
+- Server: `pnpm --filter @deckcode/server typecheck`, `pnpm --filter @deckcode/server test`.
+- Desktop: `pnpm --filter @deckcode/desktop typecheck`, `pnpm --filter @deckcode/desktop test`.
+- Single test file from repo root: `pnpm exec vp test run <path>`.
 
 ## Baseline
 
-- `pnpm typecheck` was RED on arrival: 2 pre-existing errors in `scripts/build-desktop-artifact.ts`
-  (`effectTryWithoutCatch`, `globalFetchInEffect`). Phase 0 moved the download into a plain async
-  helper with a typed `BundledSpeechModelDownloadError`; no suppression added.
+- Arrived RED: 2 errors in `scripts/build-desktop-artifact.ts`, 2 in `apps/mobile/src/features/threads/ComposerCommandPopover.tsx`,
+  1 in `apps/server/src/speech/SpeechModelStore.ts`, plus contracts having no tests.
+- All cleared in Phase 0 (documented suppressions only where justified; dead mobile `skill` trigger kind widened in
+  `packages/shared/src/composerTrigger.ts`; `Config` used for the bundled speech dir).
 
-## Phase 0 — foundation (landed)
+## Phase 0 (landed on `feat/chat-side`)
 
-- `packages/contracts/src/chatSide.ts`: notebook kind, mode, document formats/templates/content,
-  document records, memory fact/settings, panel preference keys, feature flag name.
-- `packages/contracts/src/project.ts`: `Project.kind` (`"chat" | "code"`, optional; absent = code).
-- `apps/server/src/persistence/Migrations/122_ChatSide.ts` + manifest: `projection_projects.kind`,
-  `chat_documents`, `memory_facts`, `memory_settings`.
-- `packages/shared/src/FeatureFlags.ts`: `chat_side` flag (default ON; `DECKCODE_FEATURE_FLAGS=chat_side=false`).
-- Docs: this file, spec, decisions.
+- `packages/contracts/src/chatSide.ts`: notebook kind, mode, document formats/templates/content, document records,
+  memory fact/settings, panel preference keys, feature flag name.
+- `Project.kind` (`"chat" | "code"`, optional; absent = code).
+- Migration `122_ChatSide.ts` (projection kind column, `chat_documents`, `memory_facts`, `memory_settings`) + manifest.
+- `chat_side` feature flag, default ON.
+- Docs: spec, decisions, this file; server `test` script added.
 
 ## Waves
 
-| Wave | Thread                     | Branch                         | Status                  |
-| ---- | -------------------------- | ------------------------------ | ----------------------- |
-| 1    | 1 switch/sidebar/notebooks | `chat-side/1-switch-notebooks` | not started             |
-| 1    | 2 conversation/composer    | `chat-side/2-notebook-chat`    | not started             |
-| 1    | 3 documents/builders       | `chat-side/3-documents`        | not started             |
-| 1    | 4 memory engine            | `chat-side/4-memory-engine`    | not started             |
-| 2    | 5 document panel           | `chat-side/5-document-panel`   | blocked on wave 1 merge |
-| 2    | 6 memory settings page     | `chat-side/6-memory-settings`  | blocked on wave 1 merge |
-| 2    | 7 desktop shell            | `chat-side/7-desktop-shell`    | blocked on wave 1 merge |
-| 3    | 8 sharing                  | `chat-side/8-sharing`          | blocked on wave 2 merge |
-
-## Still green
-
-- Contracts typecheck: green after `chatSide.ts` and `Project.kind`.
-- Root `tsc --noEmit`: green after the build-script fix.
+| Wave | Thread                     | Worktree                | Status                  |
+| ---- | -------------------------- | ----------------------- | ----------------------- |
+| 1    | 1 switch/sidebar/notebooks | `w1-1-switch-notebooks` | running                 |
+| 1    | 2 conversation/composer    | `w1-2-notebook-chat`    | running                 |
+| 1    | 3 documents/builders       | `w1-3-documents`        | queued (2-subagent cap) |
+| 1    | 4 memory engine            | `w1-4-memory-engine`    | queued (2-subagent cap) |
+| 2    | 5 document panel           | —                       | blocked on wave 1       |
+| 2    | 6 memory settings page     | —                       | blocked on wave 1       |
+| 2    | 7 desktop shell            | —                       | blocked on wave 1       |
+| 3    | 8 sharing                  | —                       | blocked on wave 2       |
 
 ## Pending
 
-- Wave 1 (threads 1–4), then wave 2 (5–7), then wave 3 (8), then Phase 4 QA + release notes.
+- Merge 1→4 in order, re-running the gates after each merge; then spawn 5, 6, 7; then 8; then Phase 4 QA,
+  release notes, `docs/build-report.md`, and the human-only checklist (OS capture permissions, code signing, store distribution).
