@@ -1012,7 +1012,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --placeholder: #8e8b82;
   --secondary-label: #8e8b82;
   --icon-muted: #8e8b82;
-  --message-surface: #f5f0e8;
+  --message-surface: #ffffff;
   --message-foreground: #141413;
   --message-action: #3d3d3a;
   --message-action-foreground: #3d3d3a;
@@ -1578,13 +1578,19 @@ html[data-theme-id] [data-app-sidebar] {
   );
 }
 
-[data-slot="sidebar"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-button"],
-[data-slot="sidebar"]
+html:not(.dark) {
+  --message-surface: #ffffff;
+}
+
+.dark [data-slot="sidebar"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-button"],
+.dark
+  [data-slot="sidebar"]
   [data-slot="sidebar-content"]
   [data-sidebar-row]:not([data-thread-item] *):not([data-sidebar-parent="shelf:settled"]):not(
     [data-sidebar-row="shelf:settled"]
   ),
-[data-slot="sidebar"]
+.dark
+  [data-slot="sidebar"]
   [data-thread-item]
   [data-sidebar-row][aria-current="page"]:not([data-sidebar-parent="shelf:settled"]) {
   --sidebar-foreground: #ffffff;
@@ -1594,9 +1600,9 @@ html[data-theme-id] [data-app-sidebar] {
   color: #ffffff;
 }
 
-[data-slot="sidebar"] [data-thread-item] [data-sidebar-row]:not([aria-current="page"]),
-[data-slot="sidebar"] [data-sidebar-parent="shelf:settled"],
-[data-slot="sidebar"] [data-sidebar-row="shelf:settled"] {
+.dark [data-slot="sidebar"] [data-thread-item] [data-sidebar-row]:not([aria-current="page"]),
+.dark [data-slot="sidebar"] [data-sidebar-parent="shelf:settled"],
+.dark [data-slot="sidebar"] [data-sidebar-row="shelf:settled"] {
   --sidebar-foreground: var(--sidebar-muted-foreground);
   --contrast-sidebar-foreground: var(--contrast-sidebar-muted-foreground);
   color: var(--contrast-sidebar-muted-foreground);

@@ -72,6 +72,27 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.15": {
+      version: "0.2.15",
+      dateLabel: m(msg("December 2026")),
+      summary: m(msg("Light-mode sidebar text contrast fix and pure white user chat bubbles.")),
+      items: [
+        {
+          title: m(msg("Light-mode sidebar contrast")),
+          description: m(
+            msg(
+              "Scoped the white sidebar text overrides to dark mode so light-mode sidebar labels stay dark and readable.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("White user chat bubbles in light mode")),
+          description: m(
+            msg("Updated light-mode message bubbles to use a clean pure white surface."),
+          ),
+        },
+      ],
+    },
     "0.2.14": {
       version: "0.2.14",
       dateLabel: m(msg("December 2026")),
