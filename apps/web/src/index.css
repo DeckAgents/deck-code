@@ -1578,6 +1578,30 @@ html[data-theme-id] [data-app-sidebar] {
   );
 }
 
+[data-slot="sidebar"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-button"],
+[data-slot="sidebar"]
+  [data-slot="sidebar-content"]
+  [data-sidebar-row]:not([data-thread-item] *):not([data-sidebar-parent="shelf:settled"]):not(
+    [data-sidebar-row="shelf:settled"]
+  ),
+[data-slot="sidebar"]
+  [data-thread-item]
+  [data-sidebar-row][aria-current="page"]:not([data-sidebar-parent="shelf:settled"]) {
+  --sidebar-foreground: #ffffff;
+  --contrast-sidebar-foreground: #ffffff;
+  --foreground: #ffffff;
+  --contrast-foreground: #ffffff;
+  color: #ffffff;
+}
+
+[data-slot="sidebar"] [data-thread-item] [data-sidebar-row]:not([aria-current="page"]),
+[data-slot="sidebar"] [data-sidebar-parent="shelf:settled"],
+[data-slot="sidebar"] [data-sidebar-row="shelf:settled"] {
+  --sidebar-foreground: var(--sidebar-muted-foreground);
+  --contrast-sidebar-foreground: var(--contrast-sidebar-muted-foreground);
+  color: var(--contrast-sidebar-muted-foreground);
+}
+
 body {
   /* Reference the theme token (not a literal stack) so the Settings ->
      Appearance runtime override of --font-sans reaches all interface text. */
@@ -2577,12 +2601,7 @@ code {
 }
 
 .customize-hero-backdrop {
-  background: radial-gradient(
-    circle at 28% 35%,
-    #5b8def,
-    #2b4c9b 58%,
-    #162654 100%
-  );
+  background: radial-gradient(circle at 28% 35%, #5b8def, #2b4c9b 58%, #162654 100%);
 }
 
 .dark .customize-hero-backdrop {
@@ -2609,5 +2628,7 @@ code {
 }
 
 .customize-panel-fade {
-  transition: opacity 180ms ease-out, transform 180ms ease-out;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
 }

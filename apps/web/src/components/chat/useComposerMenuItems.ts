@@ -108,6 +108,9 @@ export function useComposerMenuItems({
   const connectorsListQuery = useEnvironmentQuery(
     customizeAtoms.connectorsList({ environmentId, input: {} }),
   );
+  const connectedConnectors = (connectorsListQuery.data?.connectors ?? []).filter(
+    (connector) => connector.status === "connected",
+  );
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
   const composerTriggerKind = composerTrigger?.kind ?? null;
@@ -304,15 +307,14 @@ export function useComposerMenuItems({
         description: command.description ?? command.input?.hint ?? gt("Run provider command"),
       }));
       const query = composerTrigger.query.trim().toLowerCase();
-      const connectedConnectorItems = (connectorsListQuery.data?.connectors ?? [])
-        .filter((c) => c.status === "connected")
-        .map((connector) => ({
-          id: `connector:${connector.id}`,
-          type: "connector" as const,
-          connector,
-          label: `/${connector.composioToolkitSlug}`,
-          description: connector.description || gt("Connected {name} plugin", { name: connector.name }),
-        }));
+      const connectedConnectorItems = connectedConnectors.map((connector) => ({
+        id: `connector:${connector.id}`,
+        type: "connector" as const,
+        connector,
+        label: `/${connector.composioToolkitSlug}`,
+        description:
+          connector.description || gt("Connected {name} plugin", { name: connector.name }),
+      }));
       const skillItems = slashMenuSkills.map((skill) => ({
         id: `skill:${selectedProvider}:${skill.name}`,
         type: "skill" as const,
@@ -442,5 +444,5 @@ export function useComposerMenuItems({
       : gt("No matching command.");
   })();
 
-  return { items, isLoading, emptyState };
+  return { items, isLoading, emptyState, connectedConnectors };
 }

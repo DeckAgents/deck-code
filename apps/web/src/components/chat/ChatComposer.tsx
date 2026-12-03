@@ -1255,6 +1255,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     items: composerMenuItems,
     isLoading: isComposerMenuLoading,
     emptyState: composerMenuEmptyState,
+    connectedConnectors,
   } = useComposerMenuItems({
     composerTrigger,
     environmentId,
@@ -1275,6 +1276,32 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     questionAttachmentTarget,
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
   });
+
+  const composerDirectiveSlashCommands = [
+    ...(props.sideChatAvailable === true
+      ? [
+          {
+            name: "side",
+            description:
+              props.sideChatDisabledReason ?? gt("Ask a side question in a new side chat"),
+          },
+          {
+            name: "btw",
+            description: props.sideChatDisabledReason ?? gt("Same as /side"),
+          },
+        ]
+      : []),
+    ...selectedProviderSlashCommands.map((command) => ({
+      name: command.name,
+      description: command.description ?? command.input?.hint ?? null,
+    })),
+  ];
+  const composerDirectiveConnectors = connectedConnectors.map((connector) => ({
+    id: connector.id,
+    name: connector.name,
+    logoUrl: connector.logoUrl ?? null,
+    description: connector.description ?? null,
+  }));
 
   const composerMenuOpen = Boolean(composerTrigger);
   const composerMenuSearchKey = composerTrigger
@@ -4032,6 +4059,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       buildContextClipboardFragment={buildContextClipboardFragmentStable}
                       importContextFragment={importContextFragmentStable}
                       skills={selectedProviderSkills}
+                      slashCommands={composerDirectiveSlashCommands}
+                      connectors={composerDirectiveConnectors}
                       className={cn(
                         "transition-[min-height] duration-200 ease-out",
                         !isExpandedComposerLayout && "min-h-[calc(1lh+--spacing(2))]",

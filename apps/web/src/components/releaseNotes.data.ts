@@ -72,6 +72,49 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.14": {
+      version: "0.2.14",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "Inline deck-ui visual blocks, inline slash command and connector chips, sidebar contrast polish, and deduplicated skills.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Inline deck-ui visual blocks")),
+          description: m(
+            msg(
+              "Agent replies can render declarative deck-ui blocks inline for stats, bar charts, tables, callouts, lists, and tabs.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Inline composer chips & matching slash menu")),
+          description: m(
+            msg(
+              "Selected slash commands and connectors render as clean inline chips with matching icons in both the composer and the / menu.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Sidebar contrast & Customize icon")),
+          description: m(
+            msg(
+              "Primary sidebar actions, project headers, and active threads use crisp white text while keeping Projects, unselected threads, settled items, and the footer muted, with an accented Customize icon.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Deduplicated Skills list")),
+          description: m(
+            msg(
+              "Skills shared across multiple agent directories are now deduplicated per scope in Customize → Skills.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.12": {
       version: "0.2.12",
       dateLabel: m(msg("December 2026")),

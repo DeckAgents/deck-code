@@ -31,6 +31,16 @@ export type ComposerPromptSegment =
       source: string;
     }
   | {
+      type: "slash-command";
+      command: string;
+      source: string;
+    }
+  | {
+      type: "connector";
+      name: string;
+      source: string;
+    }
+  | {
       type: "citation";
       citation: AssistantCitation;
       source: string;
@@ -98,13 +108,57 @@ function collectModelTokens(text: string, inlineTokens: ReadonlyArray<ComposerIn
     .map((mention) => ({ ...mention, type: "model" as const }));
 }
 
+function collectSlashCommandTokens(
+  text: string,
+  taken: ReadonlyArray<{ start: number; end: number }>,
+) {
+  const match = /^\/([a-zA-Z0-9:_-]+)(?=\s)/.exec(text);
+  if (!match) return [];
+  const command = match[1]!;
+  const start = 0;
+  const end = match[0].length;
+  if (taken.some((range) => start < range.end && end > range.start)) {
+    return [];
+  }
+  return [{ type: "slash-command" as const, command, source: match[0], start, end }];
+}
+
+function collectConnectorTokens(
+  text: string,
+  taken: ReadonlyArray<{ start: number; end: number }>,
+) {
+  const tokens: Array<{
+    type: "connector";
+    name: string;
+    source: string;
+    start: number;
+    end: number;
+  }> = [];
+  const pattern = /(?:^|(?<=\s))(Use ([^:\n]+):)(?=\s)/g;
+  for (const match of text.matchAll(pattern)) {
+    const source = match[1]!;
+    const name = match[2]!.trim();
+    const start = match.index ?? 0;
+    const end = start + source.length;
+    if (!name) continue;
+    if (taken.some((range) => start < range.end && end > range.start)) continue;
+    tokens.push({ type: "connector", name, source, start, end });
+  }
+  return tokens;
+}
+
 export function collectComposerPromptInlineTokens(text: string) {
   const inlineTokens = collectComposerInlineTokens(text, { findMath: markdownMathRanges });
   const models = collectModelTokens(text, inlineTokens);
+  const baseTaken = [...inlineTokens, ...models, ...composerMathRanges(text, markdownMathRanges)];
+  const slashCommands = collectSlashCommandTokens(text, baseTaken);
+  const connectors = collectConnectorTokens(text, [...baseTaken, ...slashCommands]);
   const tokens =
-    models.length === 0
+    models.length === 0 && slashCommands.length === 0 && connectors.length === 0
       ? inlineTokens
-      : [...inlineTokens, ...models].sort((left, right) => left.start - right.start);
+      : [...inlineTokens, ...models, ...slashCommands, ...connectors].sort(
+          (left, right) => left.start - right.start,
+        );
   const citations = collectAssistantCitations(text);
   const references = collectComposerContextReferences(text);
   if (citations.length === 0 && references.length === 0) return tokens;
@@ -160,6 +214,18 @@ function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegmen
         type: "model",
         instanceId: match.instanceId,
         model: match.model,
+        source: match.source,
+      });
+    } else if (match.type === "slash-command") {
+      segments.push({
+        type: "slash-command",
+        command: match.command,
+        source: match.source,
+      });
+    } else if (match.type === "connector") {
+      segments.push({
+        type: "connector",
+        name: match.name,
         source: match.source,
       });
     } else {

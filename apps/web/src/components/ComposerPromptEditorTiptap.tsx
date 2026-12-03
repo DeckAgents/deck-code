@@ -100,8 +100,12 @@ import {
   splitOrLiftListItem,
   surroundSelectionWithMark,
   stepCaretAcrossStyledEdge,
+  type ConnectorMeta,
+  type ConnectorResolver,
   type IsKnownModel,
   type SkillMeta,
+  type SlashCommandMeta,
+  type SlashCommandResolver,
 } from "~/composer-rich-text-doc";
 import {
   convertCodeFenceOnEnter,
@@ -130,6 +134,7 @@ import { basenameOfPath } from "~/pierre-icons";
 import { WorkspaceEntryTooltip } from "./chat/WorkspaceEntryIcon";
 import { FileTagChipContent } from "./chat/FileTagChip";
 import { SkillChipPopover, skillPopoverDescription } from "./chat/SkillInlineText";
+import { ConnectorChipPopover, SlashCommandChipPopover } from "./chat/ComposerDirectiveChips";
 import { AssistantCitationChip } from "./chat/AssistantCitationChip";
 import { ModelMentionChip, modelMentionKey, modelMentionKeysAtom } from "./chat/ModelMentionChip";
 import { getTimelinePageScrollKey } from "./chat/pageScrollController";
@@ -188,6 +193,8 @@ export interface ComposerPromptEditorProps {
     | ((fragment: ComposerContextClipboardFragment) => ReadonlyMap<string, string>)
     | undefined;
   skills: ReadonlyArray<ServerProviderSkill>;
+  slashCommands?: ReadonlyArray<SlashCommandMeta> | undefined;
+  connectors?: ReadonlyArray<ConnectorMeta> | undefined;
   disabled: boolean;
   placeholder: string;
   /** Rendered after the placeholder text, such as a key hint. */
@@ -406,6 +413,81 @@ const ComposerModelExtension = Node.create({
   },
   addNodeView() {
     return ReactNodeViewRenderer(ComposerModelNodeView);
+  },
+});
+
+function ComposerSlashCommandNodeView({ node }: NodeViewProps) {
+  return (
+    <NodeViewWrapper as="span" className={CHIP_NODE_SELECTION_CLASS_NAME}>
+      <SlashCommandChipPopover
+        name={String(node.attrs.commandName ?? "")}
+        description={(node.attrs.commandDescription as string | null) ?? null}
+        source={String(node.attrs.source ?? "")}
+      />
+    </NodeViewWrapper>
+  );
+}
+
+const ComposerSlashCommandExtension = Node.create({
+  name: "composer-slash-command",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      commandName: { default: "" },
+      commandDescription: { default: null },
+      source: { default: "" },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-composer-slash-command]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", { "data-composer-slash-command": "", ...HTMLAttributes }];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ComposerSlashCommandNodeView);
+  },
+});
+
+function ComposerConnectorNodeView({ node }: NodeViewProps) {
+  return (
+    <NodeViewWrapper as="span" className={CHIP_NODE_SELECTION_CLASS_NAME}>
+      <ConnectorChipPopover
+        name={String(node.attrs.connectorName ?? "")}
+        logoUrl={(node.attrs.connectorLogoUrl as string | null) ?? null}
+        description={(node.attrs.connectorDescription as string | null) ?? null}
+        source={String(node.attrs.source ?? "")}
+      />
+    </NodeViewWrapper>
+  );
+}
+
+const ComposerConnectorExtension = Node.create({
+  name: "composer-connector",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      connectorId: { default: "" },
+      connectorName: { default: "" },
+      connectorLogoUrl: { default: null },
+      connectorDescription: { default: null },
+      source: { default: "" },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-composer-connector]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", { "data-composer-connector": "", ...HTMLAttributes }];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ComposerConnectorNodeView);
   },
 });
 
@@ -917,6 +999,8 @@ function createComposerExtensions(richText: boolean) {
     ComposerMentionExtension,
     ComposerSkillExtension,
     ComposerModelExtension,
+    ComposerSlashCommandExtension,
+    ComposerConnectorExtension,
     ComposerCitationExtension,
     ComposerContextReferenceExtension,
     ComposerChipSelectionExtension,
@@ -1014,6 +1098,8 @@ function ComposerPromptEditorTiptapInner(
     buildContextClipboardFragment,
     importContextFragment,
     skills,
+    slashCommands = [],
+    connectors = [],
     disabled,
     placeholder,
     ariaLabel,
@@ -1064,6 +1150,21 @@ function ComposerPromptEditorTiptapInner(
   const isKnownModel = useStableCallback((instanceId: string, model: string) =>
     modelKeys.has(modelMentionKey(instanceId, model)),
   );
+  const slashCommandFor: SlashCommandResolver = useStableCallback((name: string) => {
+    const match = slashCommands.find((cmd) => cmd.name === name);
+    return match ? { name: match.name, description: match.description } : null;
+  });
+  const connectorFor: ConnectorResolver = useStableCallback((name: string) => {
+    const match = connectors.find((connector) => connector.name === name);
+    return match
+      ? {
+          id: match.id,
+          name: match.name,
+          logoUrl: match.logoUrl,
+          description: match.description,
+        }
+      : null;
+  });
 
   const initialCursor = clampEditorCursor(value, cursor);
   const initialExpandedCursor = Math.max(0, Math.min(value.length, props.initialExpandedCursor));
@@ -1241,7 +1342,9 @@ function ComposerPromptEditorTiptapInner(
     const isChip = (token: (typeof tokens)[number] | undefined) =>
       token?.type === "mention" ||
       (token?.type === "skill" && skillLabelFor(token.value) !== null) ||
-      (token?.type === "model" && isKnownModel(token.instanceId, token.model));
+      (token?.type === "model" && isKnownModel(token.instanceId, token.model)) ||
+      (token?.type === "slash-command" && slashCommandFor(token.command) !== null) ||
+      (token?.type === "connector" && connectorFor(token.name) !== null);
     const lastToken = tokens.at(-1);
     if (isChip(lastToken) && lastToken?.end === text.length) {
       text += " ";
@@ -1267,7 +1370,15 @@ function ComposerPromptEditorTiptapInner(
       insertMarkdownParagraphs(
         text,
         skillLabelFor,
-        { styling: richText, blocks: !nested, literalText, literalLength, isKnownModel },
+        {
+          styling: richText,
+          blocks: !nested,
+          literalText,
+          literalLength,
+          isKnownModel,
+          slashCommandFor,
+          connectorFor,
+        },
         (content) => {
           editorInstance
             .chain()
@@ -1310,6 +1421,8 @@ function ComposerPromptEditorTiptapInner(
         styling: richText,
         literalText,
         isKnownModel: (instanceId, model) => modelKeys.has(modelMentionKey(instanceId, model)),
+        slashCommandFor,
+        connectorFor,
       }),
       editable: !disabled,
       // The composer parses pasted and dropped text itself; paste rules would restyle literal `*`.
@@ -1649,6 +1762,8 @@ function ComposerPromptEditorTiptapInner(
             updated.state.doc,
             skillLabelFor,
             isKnownModel,
+            slashCommandFor,
+            connectorFor,
           ).filter(({ node }) => node.isText);
           if (stale.length > 0) {
             replaceSkillChips(updated, stale);
@@ -1815,7 +1930,13 @@ function ComposerPromptEditorTiptapInner(
       editor.view.updateState(
         EditorState.create({
           doc: editor.schema.nodeFromJSON(
-            buildDocJson(value, skillLabelFor, { styling: richText, literalText, isKnownModel }),
+            buildDocJson(value, skillLabelFor, {
+              styling: richText,
+              literalText,
+              isKnownModel,
+              slashCommandFor,
+              connectorFor,
+            }),
           ),
           plugins: editor.state.plugins,
         }),
@@ -1823,7 +1944,13 @@ function ComposerPromptEditorTiptapInner(
     } else if (previousSnapshot.value !== value) {
       saveCitationDraft(editor, previousSnapshot.value);
       editor.commands.setContent(
-        buildDocJson(value, skillLabelFor, { styling: richText, literalText, isKnownModel }),
+        buildDocJson(value, skillLabelFor, {
+          styling: richText,
+          literalText,
+          isKnownModel,
+          slashCommandFor,
+          connectorFor,
+        }),
         {
           emitUpdate: false,
         },
@@ -1872,6 +1999,8 @@ function ComposerPromptEditorTiptapInner(
     richText,
     skillLabelFor,
     isKnownModel,
+    slashCommandFor,
+    connectorFor,
     value,
   ]);
 
@@ -1883,9 +2012,24 @@ function ComposerPromptEditorTiptapInner(
       editor.state.doc,
       (name) => composerSkillMeta(skills, name),
       (instanceId, model) => modelKeys.has(modelMentionKey(instanceId, model)),
+      (name) => {
+        const match = slashCommands.find((cmd) => cmd.name === name);
+        return match ? { name: match.name, description: match.description } : null;
+      },
+      (name) => {
+        const match = connectors.find((connector) => connector.name === name);
+        return match
+          ? {
+              id: match.id,
+              name: match.name,
+              logoUrl: match.logoUrl,
+              description: match.description,
+            }
+          : null;
+      },
     );
     if (replacements.length > 0) replaceSkillChips(editor, replacements);
-  }, [editor, literalText, modelKeys, skills]);
+  }, [connectors, editor, literalText, modelKeys, skills, slashCommands]);
 
   // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- keeps the mounted editor's visible text anchored while its DOM width changes
   useLayoutEffect(() => {
@@ -2146,6 +2290,8 @@ function insertMarkdownParagraphs(
     literalText?: boolean;
     literalLength?: number;
     isKnownModel?: IsKnownModel;
+    slashCommandFor?: SlashCommandResolver;
+    connectorFor?: ConnectorResolver;
   },
   insertContent: (content: JSONContent[] | JSONContent) => void,
 ): void {

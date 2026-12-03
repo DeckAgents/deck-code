@@ -26,6 +26,7 @@ Ordinary coding tasks need no Deck tools.
 - Deck tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
 
+- A chart, comparison, table, or small dashboard in a reply: write a \`\`\`deck-ui fenced block of JSON with \`title\` and \`blocks\` (types \`stat\`, \`bars\`, \`table\`, \`callout\`, \`list\`, \`divider\`, \`tabs\`). It draws with Deck's own styling, so prefer it over \`html_render\`; use \`html_render\` when the visual needs custom layout, images, or code.
 - Answer data with a trend or comparison with a chart and show any visual the user asks for here: pass an HTML file path or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot on disk or a text description doesn't show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
 ];

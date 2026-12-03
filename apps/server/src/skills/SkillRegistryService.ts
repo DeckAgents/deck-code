@@ -57,7 +57,10 @@ function slugifySkillName(name: string): string {
   return slug || "custom-skill";
 }
 
-function parseSkillMarkdown(raw: string, fallbackName: string): {
+function parseSkillMarkdown(
+  raw: string,
+  fallbackName: string,
+): {
   readonly name: string;
   readonly description: string;
   readonly body: string;
@@ -224,6 +227,7 @@ const make = Effect.gen(function* () {
       readonly updatedAt: string;
     }> = [];
     const seenDirs = new Set<string>();
+    const seenScopedNames = new Set<string>();
     const fallbackIso = DateTime.formatIso(yield* DateTime.now);
 
     for (const { rootDir, scope } of roots) {
@@ -249,6 +253,10 @@ const make = Effect.gen(function* () {
         if (!rawContent) continue;
 
         const parsed = parseSkillMarkdown(rawContent, name);
+        const scopedNameKey = `${scope}:${parsed.name.trim().toLowerCase()}`;
+        if (seenScopedNames.has(scopedNameKey)) continue;
+        seenScopedNames.add(scopedNameKey);
+
         const files = yield* listFilesRecursive(skillDir);
         const updatedAt = Option.match(fileStat.mtime, {
           onNone: () => fallbackIso,
@@ -438,7 +446,9 @@ const make = Effect.gen(function* () {
       const prefs = yield* readPreferences();
       const existing = prefs.get(input.skillId);
       const source: SkillSource =
-        existing?.source === "github" || existing?.source === "builtin" ? existing.source : "custom";
+        existing?.source === "github" || existing?.source === "builtin"
+          ? existing.source
+          : "custom";
       yield* upsertPreference({
         skillId: input.skillId,
         enabled: input.enabled,

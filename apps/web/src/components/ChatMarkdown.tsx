@@ -209,6 +209,8 @@ import { matchInlineSkills } from "@deckcode/shared/inlineSkills";
 import { collectComposerModelMentions } from "@deckcode/client-runtime/composer-model-mentions";
 import { splitMarkdownBlocks } from "./chat/markdownStreamBlocks";
 import { MarkdownMermaidCodeBlock } from "./chat/MarkdownMermaidCodeBlock";
+import { DeckUiBlock } from "./chat/DeckUiBlock";
+import { readDeckUiSpec } from "./chat/deckUiSpec";
 import { MarkdownTable } from "./chat/MarkdownTable";
 import { MarkdownDetails } from "./chat/MarkdownDetails";
 import {
@@ -1877,6 +1879,13 @@ const CHAT_MARKDOWN_COMPONENTS = {
         </Suspense>
       </RenderErrorBoundary>
     );
+    if (language === "deck-ui") {
+      // A half-written fence is not a spec yet; an unreadable one stays ordinary code.
+      const spec = readDeckUiSpec(codeBlock.code);
+      if (spec && !(isStreaming && !isClosedCodeFence(node, text, codeBlock.code))) {
+        return <DeckUiBlock spec={spec} />;
+      }
+    }
     if (language === "mermaid") {
       return (
         <MarkdownMermaidCodeBlock

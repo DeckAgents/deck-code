@@ -21,7 +21,6 @@ import {
   FolderIcon,
   MessagesSquareIcon,
   PackageIcon,
-  PlugIcon,
   SettingsIcon,
   UserRoundIcon,
   type LucideIcon,
@@ -38,6 +37,8 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
+import { ConnectorIcon, SlashCommandIcon } from "./ComposerDirectiveChips";
+import { SkillChipIcon } from "./SkillInlineText";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 
 export type ComposerCommandItem =
@@ -264,15 +265,27 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
       }}
     >
       {props.item.type === "connector" ? (
-        props.item.connector.logoUrl ? (
-          <img
-            alt={props.item.connector.name}
-            className="size-4 shrink-0 object-contain"
-            src={props.item.connector.logoUrl}
-          />
-        ) : (
-          <PlugIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
-        )
+        <ConnectorIcon
+          logoUrl={props.item.connector.logoUrl}
+          className="size-4 shrink-0 object-contain text-secondary-label"
+        />
+      ) : null}
+      {props.item.type === "slash-command" ? (
+        <SlashCommandIcon
+          name={props.item.command}
+          className="size-4 shrink-0 text-secondary-label"
+        />
+      ) : null}
+      {props.item.type === "provider-slash-command" ? (
+        <SlashCommandIcon
+          name={props.item.command.name}
+          className="size-4 shrink-0 text-secondary-label"
+        />
+      ) : null}
+      {isSlashSkill ? (
+        <span className="inline-flex size-4 shrink-0 items-center justify-center text-(--context-chip-skill)">
+          <SkillChipIcon />
+        </span>
       ) : null}
       {props.item.type === "path" ? (
         <PierreEntryIcon
@@ -310,14 +323,15 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
       ) : null}
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className="min-w-0 max-w-[45%] shrink-0 truncate font-sans text-xs font-medium">
-          {isSlashSkill ? (
-            <>
-              <span className="text-secondary-label">/skill:</span>
-              {formatProviderSkillDisplayName(isSlashSkill)}
-            </>
-          ) : (
-            props.item.label
-          )}
+          {isSlashSkill
+            ? formatProviderSkillDisplayName(isSlashSkill)
+            : props.item.type === "connector"
+              ? props.item.connector.name
+              : props.item.type === "slash-command"
+                ? props.item.command
+                : props.item.type === "provider-slash-command"
+                  ? props.item.command.name
+                  : props.item.label}
         </span>
         <Tooltip open={descriptionTruncated && !props.descriptionDismissed}>
           <TooltipTrigger
