@@ -1664,11 +1664,15 @@ export default function ChatView(props: ChatViewProps) {
           { ...codexFeedbackMessage(submission, "assistant", messages), runId: null },
         ],
   );
-  const activeTodoPlan =
+  const latestTodoPlan =
     serverProjection?.plans.findLast(
       (plan): plan is Extract<OrchestrationV2PlanArtifact, { kind: "todo_list" }> =>
         plan.kind === "todo_list" && plan.steps.length > 0,
     ) ?? null;
+  const activeTodoPlan =
+    latestTodoPlan && latestTodoPlan.steps.some((step) => step.status !== "completed")
+      ? latestTodoPlan
+      : null;
 
   const timelineEntriesInput = {
     optimisticMessages: optimisticUserMessages,

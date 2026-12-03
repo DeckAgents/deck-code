@@ -72,6 +72,23 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.12": {
+      version: "0.2.12",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg("The composer tasks menu now hides automatically once all agent tasks are completed."),
+      ),
+      items: [
+        {
+          title: m(msg("Auto-hide completed tasks")),
+          description: m(
+            msg(
+              "The minimizable tasks drawer above the composer disappears automatically as soon as every task step is completed.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.11": {
       version: "0.2.11",
       dateLabel: m(msg("December 2026")),
