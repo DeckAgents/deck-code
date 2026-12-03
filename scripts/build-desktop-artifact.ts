@@ -2527,8 +2527,8 @@ const BUNDLED_SPEECH_MODEL = {
   id: "handy-computer/canary-180m-flash-gguf",
   filename: "canary-180m-flash-Q8_0.gguf",
   size: 218_447_648,
-  sha256: "ee95d03a1fc6ef04a3f45812e1ec73e659fe5ba1d8c1c4f74d023f2f8115eb5b",
-  url: "https://huggingface.co/handy-computer/canary-180m-flash-gguf/resolve/main/canary-180m-flash-Q8_0.gguf",
+  sha256: "f942ab746040b531a29ab78ca3afc8dc9564efd8e4c942b5541e53644be9c408",
+  url: "https://huggingface.co/handy-computer/canary-180m-flash-gguf/resolve/46b86384d1db59108d6e060a0fc00924cb58499f/canary-180m-flash-Q8_0.gguf",
 } as const;
 
 export const stageBundledSpeechModels = Effect.fn("stageBundledSpeechModels")(function* (input: {
