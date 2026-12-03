@@ -272,6 +272,8 @@ import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
+import * as ConnectorService from "./connectors/ConnectorService.ts";
+import * as SkillRegistryService from "./skills/SkillRegistryService.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
 import { listLinkedPullRequestThreads } from "./pullRequest/linkedThreads.ts";
 import { pullRequestSyncKey } from "./pullRequest/pullRequestSyncKey.ts";
@@ -1522,6 +1524,8 @@ export const layerWsRpc = (
       const issues = yield* IssueService.IssueService;
       const threadIssues = yield* ThreadIssueService.ThreadIssueService;
       const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
+      const connectors = yield* ConnectorService.ConnectorService;
+      const skills = yield* SkillRegistryService.SkillRegistryService;
       const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
       const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
       const deviceService = yield* DeviceService.DeviceService;
@@ -2055,6 +2059,21 @@ export const layerWsRpc = (
         [WS_METHODS.issueTrackersList]: () => issueTrackers.list,
         [WS_METHODS.issueTrackersConnect]: (input) => issueTrackers.connect(input),
         [WS_METHODS.issueTrackersBindProject]: (input) => issueTrackers.bindProject(input),
+        [WS_METHODS.connectorsList]: () => connectors.list,
+        [WS_METHODS.connectorsSetApiKey]: (input) => connectors.setApiKey(input),
+        [WS_METHODS.connectorsSearchCatalog]: (input) => connectors.searchCatalog(input),
+        [WS_METHODS.connectorsConnect]: (input) => connectors.connect(input),
+        [WS_METHODS.connectorsPoll]: (input) => connectors.poll(input),
+        [WS_METHODS.connectorsSetPermission]: (input) => connectors.setPermission(input),
+        [WS_METHODS.connectorsDisconnect]: (input) => connectors.disconnect(input),
+        [WS_METHODS.connectorsCapabilities]: (input) => connectors.capabilities(input),
+        [WS_METHODS.skillsList]: (input) => skills.list(input),
+        [WS_METHODS.skillsRead]: (input) => skills.read(input),
+        [WS_METHODS.skillsCreate]: (input) => skills.create(input),
+        [WS_METHODS.skillsUpdate]: (input) => skills.update(input),
+        [WS_METHODS.skillsToggle]: (input) => skills.toggle(input),
+        [WS_METHODS.skillsImport]: (input) => skills.importFromUrl(input),
+        [WS_METHODS.skillsDelete]: (input) => skills.delete(input),
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,
@@ -3819,6 +3838,8 @@ export const layer = Layer.unwrap(
     const issues = yield* IssueService.IssueService;
     const threadIssues = yield* ThreadIssueService.ThreadIssueService;
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
+    const connectors = yield* ConnectorService.ConnectorService;
+    const skills = yield* SkillRegistryService.SkillRegistryService;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const peerLinks = yield* PeerLinks.PeerLinks;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
@@ -3921,6 +3942,8 @@ export const layer = Layer.unwrap(
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
               ),
+              Layer.provide(Layer.succeed(ConnectorService.ConnectorService, connectors)),
+              Layer.provide(Layer.succeed(SkillRegistryService.SkillRegistryService, skills)),
               Layer.provide(OtlpEndpointCheck.layer),
               Layer.provide(
                 Layer.succeed(

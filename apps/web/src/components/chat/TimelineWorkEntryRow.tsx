@@ -38,6 +38,7 @@ import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { workGroupImageGallery } from "./markdownImageGallery";
 import { McpSignInAction } from "./McpSignInAction";
+import { ConnectorAuthAction, parseConnectorAuthPayload } from "./ConnectorAuthAction";
 import * as DateTime from "effect/DateTime";
 import {
   ChevronRightIcon,
@@ -570,6 +571,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       }
     : undefined;
 
+  const connectorAuthPayload = parseConnectorAuthPayload(plainOutput ?? workEntry.detail);
+
   return (
     <WorkLogRow
       data-work-entry-id={workEntry.id}
@@ -753,6 +756,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             </>
           )}
         </WorkLogDetails>
+      ) : null}
+      {connectorAuthPayload ? (
+        <ConnectorAuthAction
+          environmentId={ctx.activeThreadEnvironmentId}
+          payload={connectorAuthPayload}
+        />
       ) : null}
     </WorkLogRow>
   );

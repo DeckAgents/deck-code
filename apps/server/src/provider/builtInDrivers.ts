@@ -8,6 +8,7 @@ import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
 import { CursorDriver, type CursorDriverEnv } from "@deckcode/provider-cursor/server";
 import { FxDriver, type FxDriverEnv } from "@deckcode/provider-fx/server";
 import { GrokDriver, type GrokDriverEnv } from "@deckcode/provider-grok/server";
+import { OpenAICompatibleDriver, type OpenAICompatibleDriverEnv } from "@deckcode/provider-openai-compatible/server";
 import { OpenCodeDriver, type OpenCodeDriverEnv } from "@deckcode/provider-opencode/server";
 import { MuseDriver, type MuseDriverEnv } from "@deckcode/provider-muse/server";
 import { PiDriver, type PiDriverEnv } from "@deckcode/provider-pi/server";
@@ -27,6 +28,7 @@ export type BuiltInDriversEnv =
   | GrokDriverEnv
   | KiroDriverEnv
   | OpenCodeDriverEnv
+  | OpenAICompatibleDriverEnv
   | PiDriverEnv
   | MuseDriverEnv;
 
@@ -37,6 +39,7 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
   GrokDriver,
   FxDriver,
   OpenCodeDriver,
+  OpenAICompatibleDriver,
   AntigravityDriver,
   KiroDriver,
   PiDriver,

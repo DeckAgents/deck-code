@@ -687,6 +687,7 @@
     "@deckcode/provider-grok": "workspace:*",
     "@deckcode/provider-kiro": "workspace:*",
     "@deckcode/provider-muse": "workspace:*",
+    "@deckcode/provider-openai-compatible": "workspace:*",
     "@deckcode/provider-opencode": "workspace:*",
     "@deckcode/provider-pi": "workspace:*",
     "@deckcode/secret-provider-definitions": "workspace:*",

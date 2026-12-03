@@ -2575,3 +2575,39 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+.customize-hero-backdrop {
+  background: radial-gradient(
+    circle at 28% 35%,
+    #5b8def,
+    #2b4c9b 58%,
+    #162654 100%
+  );
+}
+
+.dark .customize-hero-backdrop {
+  background: radial-gradient(
+    circle at 28% 35%,
+    rgba(56, 89, 178, 0.42),
+    rgba(14, 21, 45, 0.96) 70%
+  );
+}
+
+@keyframes customize-orbit-stroke {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.customize-orbit-rect {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: customize-orbit-stroke 4.5s linear forwards;
+}
+
+.customize-panel-fade {
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+}

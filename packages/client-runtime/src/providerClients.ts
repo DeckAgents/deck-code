@@ -14,6 +14,7 @@ import { grokClient } from "@deckcode/provider-grok/client";
 import { kiroClient } from "@deckcode/provider-kiro/client";
 import { museClient } from "@deckcode/provider-muse/client";
 import { openCodeClient } from "@deckcode/provider-opencode/client";
+import { openAICompatibleClient } from "@deckcode/provider-openai-compatible/client";
 import { piClient } from "@deckcode/provider-pi/client";
 
 // OpenRouter's Ink and Cloud glyphs from https://openrouter.ai/brand.
@@ -46,6 +47,7 @@ export const providerClients = makeProviderClientRegistry([
   grokClient,
   fxClient,
   openCodeClient,
+  openAICompatibleClient,
   {
     driverKind: ProviderDriverKind.make("antigravity"),
     label: "Antigravity",

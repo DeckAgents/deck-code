@@ -1003,6 +1003,8 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/resource-monitor/**/*",
   "!apps/desktop/prod-resources/apple-speech",
   "!apps/desktop/prod-resources/apple-speech/**/*",
+  "!apps/desktop/prod-resources/speech-models",
+  "!apps/desktop/prod-resources/speech-models/**/*",
   "!apps/desktop/prod-resources/windows-server",
   "!apps/desktop/prod-resources/windows-server/**/*",
   "!apps/desktop/prod-resources/wsl-runtime.tar.gz",
@@ -2521,6 +2523,54 @@ export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: 
   );
 });
 
+const BUNDLED_SPEECH_MODEL = {
+  id: "handy-computer/canary-180m-flash-gguf",
+  filename: "canary-180m-flash-Q8_0.gguf",
+  size: 218_447_648,
+  sha256: "ee95d03a1fc6ef04a3f45812e1ec73e659fe5ba1d8c1c4f74d023f2f8115eb5b",
+  url: "https://huggingface.co/handy-computer/canary-180m-flash-gguf/resolve/main/canary-180m-flash-Q8_0.gguf",
+} as const;
+
+export const stageBundledSpeechModels = Effect.fn("stageBundledSpeechModels")(function* (input: {
+  readonly stageResourcesDir: string;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const targetDir = path.join(input.stageResourcesDir, "speech-models");
+  const targetPath = path.join(targetDir, BUNDLED_SPEECH_MODEL.filename);
+  yield* fs.makeDirectory(targetDir, { recursive: true });
+
+  const alreadyExists = yield* fs.exists(targetPath);
+  if (alreadyExists) {
+    const existingBytes = yield* fs.readFile(targetPath);
+    const existingDigest = NodeCrypto.createHash("sha256").update(existingBytes).digest("hex");
+    if (existingDigest === BUNDLED_SPEECH_MODEL.sha256) {
+      return;
+    }
+  }
+
+  yield* Effect.log(`[desktop-artifact] Downloading bundled speech model ${BUNDLED_SPEECH_MODEL.filename}...`);
+  yield* Effect.tryPromise(async () => {
+    const response = await fetch(BUNDLED_SPEECH_MODEL.url);
+    if (!response.ok) {
+      throw new Error(`Failed to download ${BUNDLED_SPEECH_MODEL.url}: HTTP ${response.status}`);
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength !== BUNDLED_SPEECH_MODEL.size) {
+      throw new Error(
+        `Unexpected size for ${BUNDLED_SPEECH_MODEL.filename}: expected ${BUNDLED_SPEECH_MODEL.size}, got ${bytes.byteLength}`,
+      );
+    }
+    const digest = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+    if (digest !== BUNDLED_SPEECH_MODEL.sha256) {
+      throw new Error(
+        `SHA-256 mismatch for ${BUNDLED_SPEECH_MODEL.filename}: expected ${BUNDLED_SPEECH_MODEL.sha256}, got ${digest}`,
+      );
+    }
+    await NodeFSP.writeFile(targetPath, bytes);
+  });
+});
+
 const generateMacIconSet = Effect.fn("build-desktop-artifact.generateMacIconSet")(function* (
   sourcePng: string,
   targetIcns: string,
@@ -2872,6 +2922,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       : { asarUnpack: ["**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}"] }),
     extraResources: [
       ...DESKTOP_EXTRA_RESOURCES,
+      { from: "apps/desktop/prod-resources/speech-models", to: "speech-models" },
       ...(platform === "linux" ? LINUX_CAPTURE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_BROWSER_SECRET_EXTRA_RESOURCES : []),
       ...(platform === "mac" ? MAC_APPLE_SPEECH_EXTRA_RESOURCES : []),
@@ -3917,6 +3968,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     arch: options.arch,
     verbose: options.verbose,
   });
+  yield* stageBundledSpeechModels({ stageResourcesDir });
 
   yield* assertPlatformBuildResources(
     options.platform,

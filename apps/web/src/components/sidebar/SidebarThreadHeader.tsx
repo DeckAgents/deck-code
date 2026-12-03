@@ -1,7 +1,8 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { FolderPlusIcon, SquarePenIcon } from "lucide-react";
+import { BlocksIcon, FolderPlusIcon, SquarePenIcon } from "lucide-react";
 
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
 
 export interface SidebarThreadHeaderProps {
   onNewConversation: () => void;
@@ -15,6 +16,15 @@ export function SidebarThreadHeader({
   newProjectPending = false,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const navigate = useNavigate();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  const handleCustomizeClick = () => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+    void navigate({ to: "/customize" });
+  };
 
   return (
     <SidebarMenu>
@@ -28,6 +38,12 @@ export function SidebarThreadHeader({
         <SidebarMenuButton type="button" disabled={newProjectPending} onClick={onNewProject}>
           <FolderPlusIcon />
           <span>{gt("New project")}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <SidebarMenuButton type="button" onClick={handleCustomizeClick}>
+          <BlocksIcon />
+          <span>{gt("Customize")}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>

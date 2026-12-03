@@ -40,6 +40,7 @@ import {
   type EnvironmentQueryTarget,
 } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
+import { customizeAtoms } from "~/state/customize";
 import { useComposerPathSearch, useDebouncedValue, useThreadSearch } from "~/state/queries";
 import {
   matchesPullRequestQuery,
@@ -104,6 +105,9 @@ export function useComposerMenuItems({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const connectorsListQuery = useEnvironmentQuery(
+    customizeAtoms.connectorsList({ environmentId, input: {} }),
+  );
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
   const composerTriggerKind = composerTrigger?.kind ?? null;
@@ -300,6 +304,15 @@ export function useComposerMenuItems({
         description: command.description ?? command.input?.hint ?? gt("Run provider command"),
       }));
       const query = composerTrigger.query.trim().toLowerCase();
+      const connectedConnectorItems = (connectorsListQuery.data?.connectors ?? [])
+        .filter((c) => c.status === "connected")
+        .map((connector) => ({
+          id: `connector:${connector.id}`,
+          type: "connector" as const,
+          connector,
+          label: `/${connector.composioToolkitSlug}`,
+          description: connector.description || gt("Connected {name} plugin", { name: connector.name }),
+        }));
       const skillItems = slashMenuSkills.map((skill) => ({
         id: `skill:${selectedProvider}:${skill.name}`,
         type: "skill" as const,
@@ -318,7 +331,12 @@ export function useComposerMenuItems({
           (item.command.name !== "clear" || !freshSessionAvailable),
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
-        [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
+        [
+          ...connectedConnectorItems,
+          ...builtInSlashCommandItems,
+          ...visibleProviderSlashCommandItems,
+          ...skillItems,
+        ],
         composerTrigger.rangeStart === 0,
       );
       return searchSlashCommandItems(slashCommandItems, query);

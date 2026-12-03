@@ -126,24 +126,45 @@ export function ComposerSpeechButton(props: {
   /** Compact matches the `xs` buttons beside text-field editors. */
   size?: "default" | "compact";
   onStart(): void;
+  onStop(): void;
 }) {
   const gt = useGT();
-  if (props.state.phase !== "idle") return null;
-  const label = gt("Start voice input");
+  const { phase } = props.state;
+  const idle = phase === "idle";
+  const active = phase !== "idle" && phase !== "error";
+  const isError = phase === "error";
+
+  const label =
+    phase === "recording"
+      ? gt("Recording…")
+      : phase === "transcribing"
+        ? gt("Transcribing…")
+        : phase === "post-processing"
+          ? gt("Cleaning up…")
+          : phase === "preparing"
+            ? gt("Starting…")
+            : gt("Start voice input");
 
   return (
-    <ShortcutTooltip label={label} shortcut={props.shortcutLabel}>
+    <ShortcutTooltip label={label} shortcut={idle || phase === "recording" ? props.shortcutLabel : null}>
       <Button
         type="button"
         size={props.size === "compact" ? "icon-xs" : "icon-sm-pill"}
         variant="ghost-muted"
         aria-label={label}
+        aria-live="polite"
         disabled={props.disabled}
         onPointerDown={keepFocus}
         onClick={() => {
-          if (!props.disabled) props.onStart();
+          if (props.disabled) return;
+          if (phase === "recording") props.onStop();
+          else if (idle) props.onStart();
         }}
-        className="shrink-0"
+        className={cn(
+          "shrink-0",
+          active && "text-primary hover:text-primary",
+          isError && "text-destructive hover:text-destructive",
+        )}
       >
         <MicIcon />
       </Button>

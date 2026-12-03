@@ -1,0 +1,486 @@
+import type { ConnectorCategory } from "@deckcode/contracts";
+
+export interface CuratedConnectorSeed {
+  readonly id: string;
+  readonly composioToolkitSlug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly category: ConnectorCategory;
+  readonly logoUrl: string;
+  readonly popularActions: ReadonlyArray<string>;
+}
+
+const logo = (slug: string) => `https://logos.composio.dev/api/${slug}`;
+
+const entry = (
+  id: string,
+  composioToolkitSlug: string,
+  name: string,
+  description: string,
+  category: ConnectorCategory,
+  popularActions: ReadonlyArray<string>,
+): CuratedConnectorSeed => ({
+  id,
+  composioToolkitSlug,
+  name,
+  description,
+  category,
+  logoUrl: logo(composioToolkitSlug),
+  popularActions,
+});
+
+/**
+ * Curated high-coverage workstation connectors backed by Composio Managed Auth.
+ * All connectors operate globally across every project.
+ */
+export const CURATED_CONNECTORS: ReadonlyArray<CuratedConnectorSeed> = [
+  // Email, Calendar & Meetings (8)
+  entry("gmail", "gmail", "Gmail", "Read, search, draft, and send emails and manage labels.", "email_meetings", [
+    "Fetch emails",
+    "Send email",
+    "Create draft",
+    "Search threads",
+  ]),
+  entry("outlook", "outlook", "Microsoft Outlook", "Manage Microsoft 365 emails, folders, and calendar invites.", "email_meetings", [
+    "List messages",
+    "Send email",
+    "Reply to thread",
+    "Search mail",
+  ]),
+  entry("googlecalendar", "googlecalendar", "Google Calendar", "View schedules, create events, and check availability.", "email_meetings", [
+    "List events",
+    "Create event",
+    "Find free slots",
+    "Update event",
+  ]),
+  entry("googlemeet", "googlemeet", "Google Meet", "Create Google Meet rooms and fetch meeting recordings/transcripts.", "email_meetings", [
+    "Create meeting space",
+    "Get meeting details",
+    "List recordings",
+  ]),
+  entry("zoom", "zoom", "Zoom", "Schedule Zoom meetings, manage registrants, and fetch recordings.", "email_meetings", [
+    "Create meeting",
+    "List meetings",
+    "Get recording",
+  ]),
+  entry("calendly", "calendly", "Calendly", "Check scheduling links, upcoming bookings, and invitee details.", "email_meetings", [
+    "List event types",
+    "List scheduled events",
+    "Cancel event",
+  ]),
+  entry("cal", "cal", "Cal.com", "Manage Cal.com availability, bookings, and event types.", "email_meetings", [
+    "List bookings",
+    "Create booking",
+    "Check availability",
+  ]),
+  entry("loom", "loom", "Loom", "Retrieve Loom video links, summaries, and transcripts.", "email_meetings", [
+    "List videos",
+    "Get transcript",
+    "Get video details",
+  ]),
+
+  // Team Chat & Messaging (6)
+  entry("slack", "slack", "Slack", "Read channels, search messages, post updates, and reply in threads.", "chat", [
+    "Send message",
+    "List channels",
+    "Search messages",
+    "Reply in thread",
+  ]),
+  entry("discord", "discord", "Discord", "Post messages, read channels, and manage Discord threads.", "chat", [
+    "Send message",
+    "List channels",
+    "Read messages",
+  ]),
+  entry("microsoft_teams", "microsoft_teams", "Microsoft Teams", "Send channel messages, read chats, and manage Teams meetings.", "chat", [
+    "Send channel message",
+    "List teams",
+    "List chats",
+  ]),
+  entry("whatsapp", "whatsapp", "WhatsApp", "Send WhatsApp messages and read incoming customer chats.", "chat", [
+    "Send message",
+    "Send template",
+    "List conversations",
+  ]),
+  entry("telegram", "telegram", "Telegram", "Send messages and manage Telegram bot chats.", "chat", [
+    "Send message",
+    "Get updates",
+    "List chats",
+  ]),
+  entry("twilio", "twilio", "Twilio", "Send SMS/MMS messages and inspect delivery logs.", "chat", [
+    "Send SMS",
+    "List messages",
+    "Get call logs",
+  ]),
+
+  // Software Engineering, Code & DevOps (16)
+  entry("github", "github", "GitHub", "Manage repositories, issues, pull requests, and workflows.", "dev_infra", [
+    "Create issue",
+    "List pull requests",
+    "Create PR comment",
+    "Search code",
+  ]),
+  entry("gitlab", "gitlab", "GitLab", "Manage GitLab projects, merge requests, issues, and pipelines.", "dev_infra", [
+    "List merge requests",
+    "Create issue",
+    "Get pipeline status",
+  ]),
+  entry("bitbucket", "bitbucket", "Bitbucket", "Inspect repositories, branches, and Bitbucket pull requests.", "dev_infra", [
+    "List pull requests",
+    "Create pull request",
+    "Get commits",
+  ]),
+  entry("linear", "linear", "Linear", "Create, update, and triage Linear issues, cycles, and projects.", "dev_infra", [
+    "Create issue",
+    "Search issues",
+    "Update status",
+    "Add comment",
+  ]),
+  entry("jira", "jira", "Jira", "Create and transition Jira issues, sprints, and comments.", "dev_infra", [
+    "Create issue",
+    "Search JQL",
+    "Transition issue",
+    "Add comment",
+  ]),
+  entry("shortcut", "shortcut", "Shortcut", "Manage Shortcut stories, epics, and iterations.", "dev_infra", [
+    "Create story",
+    "Search stories",
+    "Update story",
+  ]),
+  entry("sentry", "sentry", "Sentry", "Inspect error events, stack traces, and resolve Sentry issues.", "dev_infra", [
+    "List issues",
+    "Get issue events",
+    "Resolve issue",
+  ]),
+  entry("datadog", "datadog", "Datadog", "Query logs, metrics, monitors, and incidents in Datadog.", "dev_infra", [
+    "Query logs",
+    "List monitors",
+    "Get metrics",
+  ]),
+  entry("pagerduty", "pagerduty", "PagerDuty", "View on-call schedules, acknowledge, and resolve incidents.", "dev_infra", [
+    "List incidents",
+    "Acknowledge incident",
+    "Get on-call",
+  ]),
+  entry("vercel", "vercel", "Vercel", "Inspect deployments, build logs, domains, and environment variables.", "dev_infra", [
+    "List deployments",
+    "Get deployment logs",
+    "List projects",
+  ]),
+  entry("netlify", "netlify", "Netlify", "Manage Netlify sites, builds, and deploy previews.", "dev_infra", [
+    "List sites",
+    "List deploys",
+    "Trigger build",
+  ]),
+  entry("cloudflare", "cloudflare", "Cloudflare", "Manage DNS records, Workers, KV, and zone analytics.", "dev_infra", [
+    "List DNS records",
+    "Purge cache",
+    "List Workers",
+  ]),
+  entry("supabase", "supabase", "Supabase", "Query databases, manage auth users, and inspect Edge Functions.", "dev_infra", [
+    "Run SQL query",
+    "List tables",
+    "List projects",
+  ]),
+  entry("neon", "neon", "Neon", "Manage Neon Postgres branches, databases, and endpoints.", "dev_infra", [
+    "List projects",
+    "Create branch",
+    "List branches",
+  ]),
+  entry("aws", "aws", "AWS", "Interact with AWS S3, Lambda, EC2, and CloudWatch resources.", "dev_infra", [
+    "List S3 buckets",
+    "Invoke Lambda",
+    "Query CloudWatch",
+  ]),
+  entry("dockerhub", "dockerhub", "Docker Hub", "Search container repositories, tags, and image metadata.", "dev_infra", [
+    "List repositories",
+    "List tags",
+    "Get image details",
+  ]),
+
+  // Docs, Knowledge & PM (12)
+  entry("notion", "notion", "Notion", "Search pages, update databases, and create structured Notion docs.", "docs_pm", [
+    "Search pages",
+    "Create page",
+    "Query database",
+    "Append blocks",
+  ]),
+  entry("googledrive", "googledrive", "Google Drive", "Search, organize, upload, and share Drive files and folders.", "docs_pm", [
+    "Search files",
+    "Get file",
+    "Create folder",
+    "Share file",
+  ]),
+  entry("googledocs", "googledocs", "Google Docs", "Read, create, and edit Google Docs documents.", "docs_pm", [
+    "Create document",
+    "Get document",
+    "Append text",
+  ]),
+  entry("googlesheets", "googlesheets", "Google Sheets", "Read ranges, append rows, and update spreadsheets.", "docs_pm", [
+    "Read range",
+    "Append row",
+    "Update cells",
+  ]),
+  entry("googleslides", "googleslides", "Google Slides", "Create presentations and update slide content.", "docs_pm", [
+    "Get presentation",
+    "Create presentation",
+    "Add slide",
+  ]),
+  entry("confluence", "confluence", "Confluence", "Search wiki spaces, read pages, and publish documentation.", "docs_pm", [
+    "Search content",
+    "Create page",
+    "Update page",
+  ]),
+  entry("coda", "coda", "Coda", "Read and update Coda docs, tables, and rows.", "docs_pm", [
+    "List docs",
+    "List rows",
+    "Upsert row",
+  ]),
+  entry("airtable", "airtable", "Airtable", "Query bases, create records, and update Airtable views.", "docs_pm", [
+    "List records",
+    "Create record",
+    "Update record",
+  ]),
+  entry("clickup", "clickup", "ClickUp", "Manage ClickUp spaces, lists, tasks, and comments.", "docs_pm", [
+    "Create task",
+    "List tasks",
+    "Update task",
+  ]),
+  entry("asana", "asana", "Asana", "Create and track Asana tasks, projects, and subtasks.", "docs_pm", [
+    "Create task",
+    "Search tasks",
+    "Complete task",
+  ]),
+  entry("monday", "monday", "Monday.com", "Read boards, create items, and update Monday.com columns.", "docs_pm", [
+    "List boards",
+    "Create item",
+    "Update column",
+  ]),
+  entry("trello", "trello", "Trello", "Manage Trello boards, lists, cards, and checklists.", "docs_pm", [
+    "Create card",
+    "Move card",
+    "List boards",
+  ]),
+
+  // Design, Product & Media (7)
+  entry("figma", "figma", "Figma", "Inspect Figma files, components, comments, and design tokens.", "design_media", [
+    "Get file",
+    "List comments",
+    "Post comment",
+  ]),
+  entry("canva", "canva", "Canva", "Browse Canva designs, folders, and export assets.", "design_media", [
+    "List designs",
+    "Export design",
+    "Get design",
+  ]),
+  entry("miro", "miro", "Miro", "Read Miro boards, sticky notes, and create diagram items.", "design_media", [
+    "List boards",
+    "Create sticky note",
+    "Get items",
+  ]),
+  entry("posthog", "posthog", "PostHog", "Query product analytics, events, cohorts, and feature flags.", "design_media", [
+    "Run query",
+    "List feature flags",
+    "List insights",
+  ]),
+  entry("mixpanel", "mixpanel", "Mixpanel", "Query Mixpanel funnels, retention, and event segmentation.", "design_media", [
+    "Query events",
+    "Get funnel",
+    "List cohorts",
+  ]),
+  entry("amplitude", "amplitude", "Amplitude", "Inspect Amplitude charts, user activity, and cohorts.", "design_media", [
+    "Get chart",
+    "Search users",
+    "List cohorts",
+  ]),
+  entry("youtube", "youtube", "YouTube", "Search videos, read comments, and inspect channel analytics.", "design_media", [
+    "Search videos",
+    "Get video details",
+    "List comments",
+  ]),
+
+  // Sales, CRM & Marketing (10)
+  entry("hubspot", "hubspot", "HubSpot", "Manage contacts, companies, deals, and HubSpot notes.", "crm_marketing", [
+    "Search contacts",
+    "Create deal",
+    "Update contact",
+  ]),
+  entry("salesforce", "salesforce", "Salesforce", "Query SOQL records, leads, opportunities, and accounts.", "crm_marketing", [
+    "Run SOQL query",
+    "Create lead",
+    "Update opportunity",
+  ]),
+  entry("pipedrive", "pipedrive", "Pipedrive", "Manage Pipedrive deals, persons, and pipeline stages.", "crm_marketing", [
+    "List deals",
+    "Create deal",
+    "Add note",
+  ]),
+  entry("attio", "attio", "Attio", "Query Attio objects, records, lists, and notes.", "crm_marketing", [
+    "Search records",
+    "Create record",
+    "Add note",
+  ]),
+  entry("apollo", "apollo", "Apollo.io", "Enrich leads, search prospects, and manage sequences.", "crm_marketing", [
+    "Search people",
+    "Enrich person",
+    "List sequences",
+  ]),
+  entry("linkedin", "linkedin", "LinkedIn", "Publish posts and inspect LinkedIn profile or company updates.", "crm_marketing", [
+    "Create post",
+    "Get profile",
+  ]),
+  entry("mailchimp", "mailchimp", "Mailchimp", "Manage audiences, campaigns, and subscriber tags.", "crm_marketing", [
+    "List campaigns",
+    "Add subscriber",
+    "Send campaign",
+  ]),
+  entry("resend", "resend", "Resend", "Send transactional emails and inspect delivery status.", "crm_marketing", [
+    "Send email",
+    "Get email status",
+  ]),
+  entry("sendgrid", "sendgrid", "SendGrid", "Send emails and manage SendGrid contacts and lists.", "crm_marketing", [
+    "Send email",
+    "List contacts",
+  ]),
+  entry("twitter", "twitter", "X (Twitter)", "Post tweets, search mentions, and read timelines.", "crm_marketing", [
+    "Create post",
+    "Search posts",
+    "Get user",
+  ]),
+
+  // Customer Support (5)
+  entry("intercom", "intercom", "Intercom", "Read conversations, reply to customers, and tag users.", "support", [
+    "List conversations",
+    "Reply to conversation",
+    "Search contacts",
+  ]),
+  entry("zendesk", "zendesk", "Zendesk", "Search tickets, add internal notes, and update ticket status.", "support", [
+    "Search tickets",
+    "Create ticket",
+    "Add comment",
+  ]),
+  entry("freshdesk", "freshdesk", "Freshdesk", "View support tickets, reply to requesters, and update priorities.", "support", [
+    "List tickets",
+    "Reply to ticket",
+    "Update ticket",
+  ]),
+  entry("front", "front", "Front", "Manage shared inbox conversations, drafts, and tags.", "support", [
+    "List conversations",
+    "Create draft",
+    "Send reply",
+  ]),
+  entry("helpscout", "helpscout", "Help Scout", "Inspect customer conversations, mailboxes, and tags.", "support", [
+    "List conversations",
+    "Reply to thread",
+  ]),
+
+  // Finance, E-Commerce & Legal (6)
+  entry("stripe", "stripe", "Stripe", "Inspect customers, invoices, subscriptions, and payment intents.", "finance_legal", [
+    "List customers",
+    "Create invoice",
+    "List payments",
+  ]),
+  entry("quickbooks", "quickbooks", "QuickBooks", "Query invoices, expenses, customers, and financial reports.", "finance_legal", [
+    "List invoices",
+    "Create invoice",
+    "Query expenses",
+  ]),
+  entry("xero", "xero", "Xero", "Manage Xero invoices, contacts, and bank transactions.", "finance_legal", [
+    "List invoices",
+    "Create invoice",
+    "List contacts",
+  ]),
+  entry("shopify", "shopify", "Shopify", "Manage orders, products, inventory, and customer records.", "finance_legal", [
+    "List orders",
+    "Get product",
+    "Update inventory",
+  ]),
+  entry("docusign", "docusign", "DocuSign", "Send envelopes for signature and track signing status.", "finance_legal", [
+    "Send envelope",
+    "Get envelope status",
+    "List envelopes",
+  ]),
+  entry("pandadoc", "pandadoc", "PandaDoc", "Create proposals, send documents, and check signature status.", "finance_legal", [
+    "List documents",
+    "Create document",
+    "Send document",
+  ]),
+
+  // HR & Recruiting (5)
+  entry("greenhouse", "greenhouse", "Greenhouse", "Inspect candidates, job openings, and interview scorecards.", "hr_recruiting", [
+    "List candidates",
+    "List jobs",
+    "Add note",
+  ]),
+  entry("lever", "lever", "Lever", "Search opportunities, postings, and interview feedback.", "hr_recruiting", [
+    "List opportunities",
+    "List postings",
+    "Add note",
+  ]),
+  entry("ashby", "ashby", "Ashby", "Manage Ashby candidates, applications, and interview schedules.", "hr_recruiting", [
+    "List candidates",
+    "List jobs",
+    "Add note",
+  ]),
+  entry("rippling", "rippling", "Rippling", "Read employee directory, teams, and time-off records.", "hr_recruiting", [
+    "List employees",
+    "List teams",
+  ]),
+  entry("bamboohr", "bamboohr", "BambooHR", "Inspect employee directory and time-off requests.", "hr_recruiting", [
+    "Get directory",
+    "List time off",
+  ]),
+
+  // Research, Web & Search (5)
+  entry("tavily", "tavily", "Tavily", "Run AI-optimized web searches and extract page content.", "research_web", [
+    "Web search",
+    "Extract URL",
+  ]),
+  entry("exa", "exa", "Exa", "Semantic neural web search and similar-page discovery.", "research_web", [
+    "Semantic search",
+    "Find similar",
+    "Get contents",
+  ]),
+  entry("perplexity", "perplexity", "Perplexity", "Grounded web research with cited answers.", "research_web", [
+    "Ask Perplexity",
+  ]),
+  entry("firecrawl", "firecrawl", "Firecrawl", "Crawl websites and convert pages into clean markdown.", "research_web", [
+    "Scrape URL",
+    "Crawl site",
+    "Map site",
+  ]),
+  entry("reddit", "reddit", "Reddit", "Search subreddits, read threads, and post comments.", "research_web", [
+    "Search posts",
+    "Get thread",
+    "Post comment",
+  ]),
+];
+
+export const CURATED_CONNECTORS_BY_ID: ReadonlyMap<string, CuratedConnectorSeed> = new Map(
+  CURATED_CONNECTORS.map((item) => [item.id, item]),
+);
+
+const CATEGORY_RULES: ReadonlyArray<readonly [RegExp, ConnectorCategory]> = [
+  [/email|mail|calendar|scheduling|booking|meeting|conferencing/i, "email_meetings"],
+  [/chat|messaging|sms|communication|team-chat/i, "chat"],
+  [/developer|devops|code|git|database|monitoring|cloud|infra|ci|cd|api|security|testing/i, "dev_infra"],
+  [/note|document|project-management|spreadsheet|task-management|file-management|storage|wiki|productivity|collaboration/i, "docs_pm"],
+  [/design|image|video|audio|media|analytics|product|creative/i, "design_media"],
+  [/crm|sales|marketing|social-media|advertising|seo|lead/i, "crm_marketing"],
+  [/support|help-desk|ticket|customer-service/i, "support"],
+  [/finance|accounting|payment|billing|commerce|invoice|tax|legal|signature|contract/i, "finance_legal"],
+  [/hr|recruit|hiring|payroll|talent|employee/i, "hr_recruiting"],
+  [/search|research|scraping|browser|news|web/i, "research_web"],
+];
+
+export function mapComposioCategories(
+  categories?: ReadonlyArray<{ readonly id?: string; readonly name?: string }>,
+): ConnectorCategory {
+  if (!categories || categories.length === 0) return "other";
+  for (const cat of categories) {
+    const token = `${cat.id ?? ""} ${cat.name ?? ""}`;
+    for (const [pattern, mapped] of CATEGORY_RULES) {
+      if (pattern.test(token)) return mapped;
+    }
+  }
+  return "other";
+}

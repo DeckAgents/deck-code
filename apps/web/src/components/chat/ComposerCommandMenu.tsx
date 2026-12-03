@@ -5,6 +5,7 @@ import {
   type ProviderSkillSourceKind,
 } from "@deckcode/client-runtime/providerSkills";
 import {
+  type ConnectorCatalogItem,
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ProjectEntry,
@@ -20,6 +21,7 @@ import {
   FolderIcon,
   MessagesSquareIcon,
   PackageIcon,
+  PlugIcon,
   SettingsIcon,
   UserRoundIcon,
   type LucideIcon,
@@ -45,6 +47,13 @@ export type ComposerCommandItem =
       path: string;
       pathKind: ProjectEntry["kind"];
       searchTarget: ComposerPathSearchTarget;
+      label: string;
+      description: string;
+    }
+  | {
+      id: string;
+      type: "connector";
+      connector: ConnectorCatalogItem;
       label: string;
       description: string;
     }
@@ -254,6 +263,17 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         props.onSelect(props.item);
       }}
     >
+      {props.item.type === "connector" ? (
+        props.item.connector.logoUrl ? (
+          <img
+            alt={props.item.connector.name}
+            className="size-4 shrink-0 object-contain"
+            src={props.item.connector.logoUrl}
+          />
+        ) : (
+          <PlugIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
+        )
+      ) : null}
       {props.item.type === "path" ? (
         <PierreEntryIcon
           pathValue={props.item.path}

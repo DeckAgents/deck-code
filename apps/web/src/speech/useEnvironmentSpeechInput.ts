@@ -368,6 +368,17 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         preferred: preferredSpeechLanguages(),
         benchmarkTier,
       });
+      if (choice?.model.state === "installed" && session) {
+        if (choice.model.id !== selectedModelId) {
+          await runEnvironmentSpeech(
+            selectEnvironmentSpeechModel(connection, choice.model.id),
+          ).catch(() => null);
+        }
+        if (request !== startRequestRef.current) return;
+        setSetup(INITIAL_SETUP);
+        await session.start(createTarget());
+        return;
+      }
       setSetup((current) => ({
         ...current,
         model: choice ? { ...choice.model, recommended: choice.recommended } : null,
@@ -426,6 +437,11 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         await loadSetupCatalog(prepared, latestStatus.modelId, latestStatus.benchmarkTier, request);
       }
     };
+
+    if (currentStatus?.supported && currentStatus.state === "ready") {
+      await session.start(createTarget(), (latestStatus) => void handleStatus(latestStatus));
+      return;
+    }
 
     if (currentStatus?.supported && currentStatus.state === "missing-model") {
       // Setup must remain usable without opening the microphone.

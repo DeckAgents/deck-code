@@ -58,6 +58,10 @@ import {
   discoverClaudeSkills,
   readClaudeSettingsEnv,
 } from "./Drivers/ClaudeSkills.ts";
+import {
+  filterEnabledProviderSkills,
+  readDisabledSkillDirectories,
+} from "../skills/skillPreferences.ts";
 import type { ProviderWorkspaceSnapshot } from "@deckcode/provider-core/server/driver";
 import { makeUnavailableUsageLimits } from "@deckcode/provider-core/server/usageLimits";
 import {
@@ -644,7 +648,10 @@ export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnaps
   environment?: NodeJS.ProcessEnv,
 ): Effect.fn.Return<ProviderWorkspaceSnapshot, never, FileSystem.FileSystem | Path.Path> {
   if (!claudeSettings.enabled) return machineSnapshot;
-  const skills = yield* discoverClaudeSkills(claudeSettings, cwd, environment);
+  const path = yield* Path.Path;
+  const rawSkills = yield* discoverClaudeSkills(claudeSettings, cwd, environment);
+  const disabledDirs = yield* readDisabledSkillDirectories();
+  const skills = filterEnabledProviderSkills(path, rawSkills, disabledDirs);
   const fileSystem = yield* FileSystem.FileSystem;
   // A deleted worktree can never answer the probe. Pending would make clients rescan it forever.
   const cwdExists = yield* fileSystem.exists(cwd).pipe(Effect.orElseSucceed(() => true));
@@ -800,7 +807,10 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     ),
     capabilities?.effortCapSources ?? [],
   );
-  const skills = yield* discoverClaudeSkills(claudeSettings, cwd, resolvedEnvironment);
+  const path = yield* Path.Path;
+  const rawSkills = yield* discoverClaudeSkills(claudeSettings, cwd, resolvedEnvironment);
+  const disabledDirs = yield* readDisabledSkillDirectories();
+  const skills = filterEnabledProviderSkills(path, rawSkills, disabledDirs);
   const slashCommands = [COMPACT_SLASH_COMMAND, ...(capabilities?.slashCommands ?? [])];
   const dedupedSlashCommands = dedupeSlashCommands(slashCommands);
 

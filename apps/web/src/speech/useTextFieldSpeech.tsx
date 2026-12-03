@@ -4,8 +4,9 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import {
   ComposerSpeechButton,
-  ComposerSpeechRecordingPill,
+  resolveSpeechPresentation,
 } from "~/components/chat/ComposerSpeechButton";
+import { VoiceInputErrorPill } from "~/components/chat/VoiceInputErrorPill";
 import { VoiceInputSetup } from "~/components/chat/VoiceInputSetup";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useDictationShortcut } from "./useDictationShortcut";
@@ -73,36 +74,32 @@ export function TextFieldSpeechControls({
 }) {
   return (
     <>
-      {speech.preview ? (
-        <p
-          role="status"
-          className="order-first max-h-24 w-full overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-sm break-words whitespace-pre-wrap"
-        >
-          {speech.preview.committed}
-          <span className="text-muted-foreground">{speech.preview.tentative}</span>
-        </p>
-      ) : null}
-      <ComposerSpeechRecordingPill
-        size="compact"
-        state={speech.state}
-        progress={null}
-        level={speech.level}
-        finishShortcutLabel={speech.shortcutLabel}
-        cancelShortcutLabel="Esc"
-        disabled={disabled}
-        onStart={() => void speech.start()}
-        onStop={() => void speech.stop()}
-        onCancel={speech.cancel}
-        onSkipPostProcessing={speech.skipPostProcessing}
-      />
       {speech.available ? (
-        <ComposerSpeechButton
-          state={speech.state}
-          size="compact"
-          shortcutLabel={speech.shortcutLabel}
-          disabled={disabled}
-          onStart={() => void speech.start()}
-        />
+        <>
+          {speech.state.phase === "error" ? (
+            <VoiceInputErrorPill
+              size="compact"
+              error={speech.state.error}
+              errorAction={speech.state.errorAction}
+              errorCode={speech.state.errorCode}
+              disabled={disabled}
+              cancelShortcutLabel="Esc"
+              onRetry={() => void speech.start()}
+              onDismiss={speech.cancel}
+            />
+          ) : null}
+          <ComposerSpeechButton
+            state={speech.state}
+            size="compact"
+            shortcutLabel={speech.shortcutLabel}
+            disabled={disabled}
+            onStart={() => void speech.start()}
+            onStop={() => void speech.stop()}
+          />
+          <span role="status" className="sr-only">
+            {resolveSpeechPresentation(speech.state, null).status}
+          </span>
+        </>
       ) : null}
       <VoiceInputSetup
         environmentId={speech.transcriptionEnvironmentId}

@@ -9,7 +9,7 @@ import { scoreProviderSkill } from "../../providerSkillSearch";
 
 type SlashSearchItem = Extract<
   ComposerCommandItem,
-  { type: "slash-command" | "provider-slash-command" | "skill" }
+  { type: "connector" | "slash-command" | "provider-slash-command" | "skill" }
 >;
 
 /** Provider commands, `/side`, `/btw` and `/clear` work only at the message start. */
@@ -22,6 +22,7 @@ export function slashCommandItemsForPromptPosition(
   }
   return items.filter(
     (item) =>
+      item.type === "connector" ||
       item.type === "skill" ||
       (item.type === "slash-command" &&
         item.command !== "side" &&
@@ -44,7 +45,11 @@ function scoreSlashCommandItem(item: SlashSearchItem, query: string): number | n
   }
 
   const primaryValue =
-    item.type === "slash-command" ? item.command.toLowerCase() : item.command.name.toLowerCase();
+    item.type === "connector"
+      ? item.connector.name.toLowerCase()
+      : item.type === "slash-command"
+        ? item.command.toLowerCase()
+        : item.command.name.toLowerCase();
   const description = item.description.toLowerCase();
 
   const scores = [
@@ -102,11 +107,13 @@ export function searchSlashCommandItems(
         item,
         score,
         tieBreaker:
-          item.type === "slash-command"
-            ? `0\u0000${item.command}`
-            : item.type === "provider-slash-command"
-              ? `1\u0000${item.command.name}\u0000${item.provider}`
-              : `2\u0000${item.skill.name}\u0000${item.provider}`,
+          item.type === "connector"
+            ? `0\u0000${item.connector.name}`
+            : item.type === "slash-command"
+              ? `1\u0000${item.command}`
+              : item.type === "provider-slash-command"
+                ? `2\u0000${item.command.name}\u0000${item.provider}`
+                : `3\u0000${item.skill.name}\u0000${item.provider}`,
       },
       Number.POSITIVE_INFINITY,
     );

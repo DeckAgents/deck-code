@@ -184,6 +184,32 @@ import {
   ReviewDiffPreviewInput,
   ReviewDiffPreviewResult,
 } from "./review.ts";
+import {
+  ConnectorCapabilitiesInput,
+  ConnectorCapabilitiesResult,
+  ConnectorCatalogItem,
+  ConnectorConnectInput,
+  ConnectorConnectResult,
+  ConnectorDisconnectInput,
+  ConnectorPollInput,
+  ConnectorSearchCatalogInput,
+  ConnectorSearchCatalogResult,
+  ConnectorSetApiKeyInput,
+  ConnectorSetPermissionInput,
+  ConnectorsListResult,
+  CustomizeRpcError,
+  SkillCreateInput,
+  SkillDeleteInput,
+  SkillDetail,
+  SkillImportInput,
+  SkillImportPreviewResult,
+  SkillReadInput,
+  SkillsListInput,
+  SkillsListResult,
+  SkillSummary,
+  SkillToggleInput,
+  SkillUpdateInput,
+} from "./customize.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
@@ -720,6 +746,23 @@ export const WS_METHODS = {
   issueTrackersList: "issueTrackers.list",
   issueTrackersConnect: "issueTrackers.connect",
   issueTrackersBindProject: "issueTrackers.bindProject",
+
+  connectorsList: "connectors.list",
+  connectorsSetApiKey: "connectors.setApiKey",
+  connectorsSearchCatalog: "connectors.searchCatalog",
+  connectorsConnect: "connectors.connect",
+  connectorsPoll: "connectors.poll",
+  connectorsSetPermission: "connectors.setPermission",
+  connectorsDisconnect: "connectors.disconnect",
+  connectorsCapabilities: "connectors.capabilities",
+
+  skillsList: "skills.list",
+  skillsRead: "skills.read",
+  skillsCreate: "skills.create",
+  skillsUpdate: "skills.update",
+  skillsToggle: "skills.toggle",
+  skillsImport: "skills.import",
+  skillsDelete: "skills.delete",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
@@ -1552,6 +1595,96 @@ const WsIssueTrackersBindProjectRpc = Rpc.make(WS_METHODS.issueTrackersBindProje
   payload: IssueTrackerBindProjectInput,
   success: Schema.Void,
   error: IssueTrackerRpcError,
+});
+
+const WsConnectorsListRpc = Rpc.make(WS_METHODS.connectorsList, {
+  payload: Schema.Struct({}),
+  success: ConnectorsListResult,
+  error: CustomizeRpcError,
+});
+
+const WsConnectorsSetApiKeyRpc = Rpc.make(WS_METHODS.connectorsSetApiKey, {
+  payload: ConnectorSetApiKeyInput,
+  success: ConnectorsListResult,
+  error: CustomizeRpcError,
+});
+
+const WsConnectorsSearchCatalogRpc = Rpc.make(WS_METHODS.connectorsSearchCatalog, {
+  payload: ConnectorSearchCatalogInput,
+  success: ConnectorSearchCatalogResult,
+  error: CustomizeRpcError,
+});
+
+const WsConnectorsConnectRpc = Rpc.make(WS_METHODS.connectorsConnect, {
+  payload: ConnectorConnectInput,
+  success: ConnectorConnectResult,
+  error: CustomizeRpcError,
+});
+
+const WsConnectorsPollRpc = Rpc.make(WS_METHODS.connectorsPoll, {
+  payload: ConnectorPollInput,
+  success: ConnectorCatalogItem,
+  error: CustomizeRpcError,
+});
+
+const WsConnectorsSetPermissionRpc = Rpc.make(WS_METHODS.connectorsSetPermission, {
+  payload: ConnectorSetPermissionInput,
+  success: ConnectorCatalogItem,
+  error: CustomizeRpcError,
+});
+
+const WsConnectorsDisconnectRpc = Rpc.make(WS_METHODS.connectorsDisconnect, {
+  payload: ConnectorDisconnectInput,
+  success: Schema.Void,
+  error: CustomizeRpcError,
+});
+
+const WsConnectorsCapabilitiesRpc = Rpc.make(WS_METHODS.connectorsCapabilities, {
+  payload: ConnectorCapabilitiesInput,
+  success: ConnectorCapabilitiesResult,
+  error: CustomizeRpcError,
+});
+
+const WsSkillsListRpc = Rpc.make(WS_METHODS.skillsList, {
+  payload: SkillsListInput,
+  success: SkillsListResult,
+  error: CustomizeRpcError,
+});
+
+const WsSkillsReadRpc = Rpc.make(WS_METHODS.skillsRead, {
+  payload: SkillReadInput,
+  success: SkillDetail,
+  error: CustomizeRpcError,
+});
+
+const WsSkillsCreateRpc = Rpc.make(WS_METHODS.skillsCreate, {
+  payload: SkillCreateInput,
+  success: SkillSummary,
+  error: CustomizeRpcError,
+});
+
+const WsSkillsUpdateRpc = Rpc.make(WS_METHODS.skillsUpdate, {
+  payload: SkillUpdateInput,
+  success: SkillSummary,
+  error: CustomizeRpcError,
+});
+
+const WsSkillsToggleRpc = Rpc.make(WS_METHODS.skillsToggle, {
+  payload: SkillToggleInput,
+  success: Schema.Void,
+  error: CustomizeRpcError,
+});
+
+const WsSkillsImportRpc = Rpc.make(WS_METHODS.skillsImport, {
+  payload: SkillImportInput,
+  success: SkillImportPreviewResult,
+  error: CustomizeRpcError,
+});
+
+const WsSkillsDeleteRpc = Rpc.make(WS_METHODS.skillsDelete, {
+  payload: SkillDeleteInput,
+  success: Schema.Void,
+  error: CustomizeRpcError,
 });
 
 const WsSourceControlLookupRepositoryRpc = Rpc.make(WS_METHODS.sourceControlLookupRepository, {
@@ -2511,6 +2644,21 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersListRpc,
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
+  WsConnectorsListRpc,
+  WsConnectorsSetApiKeyRpc,
+  WsConnectorsSearchCatalogRpc,
+  WsConnectorsConnectRpc,
+  WsConnectorsPollRpc,
+  WsConnectorsSetPermissionRpc,
+  WsConnectorsDisconnectRpc,
+  WsConnectorsCapabilitiesRpc,
+  WsSkillsListRpc,
+  WsSkillsReadRpc,
+  WsSkillsCreateRpc,
+  WsSkillsUpdateRpc,
+  WsSkillsToggleRpc,
+  WsSkillsImportRpc,
+  WsSkillsDeleteRpc,
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,

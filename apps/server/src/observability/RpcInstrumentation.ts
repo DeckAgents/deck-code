@@ -273,6 +273,21 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeServerConfig]: "server",
   [WS_METHODS.subscribeServerLifecycle]: "server",
   [WS_METHODS.subscribeAuthAccess]: "auth",
+  [WS_METHODS.connectorsList]: "connectors",
+  [WS_METHODS.connectorsSetApiKey]: "connectors",
+  [WS_METHODS.connectorsSearchCatalog]: "connectors",
+  [WS_METHODS.connectorsConnect]: "connectors",
+  [WS_METHODS.connectorsPoll]: "connectors",
+  [WS_METHODS.connectorsSetPermission]: "connectors",
+  [WS_METHODS.connectorsDisconnect]: "connectors",
+  [WS_METHODS.connectorsCapabilities]: "connectors",
+  [WS_METHODS.skillsList]: "skills",
+  [WS_METHODS.skillsRead]: "skills",
+  [WS_METHODS.skillsCreate]: "skills",
+  [WS_METHODS.skillsUpdate]: "skills",
+  [WS_METHODS.skillsToggle]: "skills",
+  [WS_METHODS.skillsImport]: "skills",
+  [WS_METHODS.skillsDelete]: "skills",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

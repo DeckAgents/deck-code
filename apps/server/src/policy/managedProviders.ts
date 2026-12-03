@@ -22,6 +22,7 @@ import { grokClient } from "@deckcode/provider-grok/client";
 import { kiroClient } from "@deckcode/provider-kiro/client";
 import { museClient } from "@deckcode/provider-muse/client";
 import { openCodeClient } from "@deckcode/provider-opencode/client";
+import { openAICompatibleClient } from "@deckcode/provider-openai-compatible/client";
 import { piClient } from "@deckcode/provider-pi/client";
 import type { ProviderClientDefinition } from "@deckcode/provider-core/client";
 
@@ -49,6 +50,7 @@ const PACKAGED_CLIENTS: ReadonlyArray<ProviderClientDefinition> = [
   kiroClient,
   museClient,
   openCodeClient,
+  openAICompatibleClient,
   piClient,
   acpRegistryClient,
 ];

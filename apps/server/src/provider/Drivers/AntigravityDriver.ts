@@ -86,6 +86,10 @@ import {
 import { mergeProviderInstanceEnvironment } from "@deckcode/provider-core/server/instanceEnvironment";
 import { withInstanceIdentity } from "@deckcode/provider-core/server/instanceIdentity";
 import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
+import {
+  filterEnabledProviderSkills,
+  readDisabledSkillDirectories,
+} from "../../skills/skillPreferences.ts";
 
 const DRIVER = ProviderDriverKind.make("antigravity");
 const decodeSettings = Schema.decodeSync(AntigravitySettings);
@@ -789,10 +793,15 @@ export const AntigravityDriver: ProviderDriver<
       snapshotForCwd: (cwd) =>
         !enabled
           ? provider.snapshot.getSnapshot
-          : discoverAntigravitySkills({ cwd, userHome, profileDirectory }).pipe(
+          : Effect.all([
+              discoverAntigravitySkills({ cwd, userHome, profileDirectory }),
+              readDisabledSkillDirectories(),
+            ]).pipe(
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.provideService(Path.Path, path),
-              Effect.flatMap((skills) => provider.snapshotForCwd(cwd, skills)),
+              Effect.flatMap(([skills, disabledDirs]) =>
+                provider.snapshotForCwd(cwd, filterEnabledProviderSkills(path, skills, disabledDirs)),
+              ),
               Effect.mapError(
                 (cause) =>
                   new ProviderDriverError({

@@ -99,8 +99,10 @@ const make = Effect.gen(function* () {
       : platform === "win32"
         ? [path.join(home, "AppData", "Roaming")]
         : [path.join(home, ".local", "share"), path.join(home, ".config")];
-  // Where the Hugging Face cache and Handy keep these same pinned files.
+  const bundledDir = process.env.DECKCODE_BUNDLED_SPEECH_DIR?.trim();
+  // Where the bundled speech directory, Hugging Face cache, and Handy keep these same pinned files.
   const knownCopies = (model: ModelFile) => [
+    ...(bundledDir ? [path.join(bundledDir, model.filename)] : []),
     path.join(
       home,
       ".cache",
@@ -258,21 +260,27 @@ const make = Effect.gen(function* () {
           if (!hashed || !(yield* digestMatches(model, file))) continue;
           // Staged then renamed, so a failed link never removes the file already installed.
           const staged = `${finalPath}.${yield* random.uuidV4()}.part`;
-          // Windows grants symlinks only to privileged accounts; a hard link also shares the bytes.
-          const hardLinked = yield* fs.symlink(file, staged).pipe(
-            Effect.as(false),
-            Effect.catch(() => fs.link(file, staged).pipe(Effect.as(true))),
+          // Windows grants symlinks only to privileged accounts; fall back to hard link, then copy across volumes.
+          const linkMode = yield* fs.symlink(file, staged).pipe(
+            Effect.as("symlink" as const),
+            Effect.catch(() =>
+              fs.link(file, staged).pipe(
+                Effect.as("hardlink" as const),
+                Effect.catch(() => fs.copyFile(file, staged).pipe(Effect.as("copy" as const))),
+              ),
+            ),
           );
           const current = yield* expectedFile(model, staged);
-          const marker = identity(model, hashed);
-          if (!current || identity(model, current) !== marker) {
+          const expectedMarker = identity(model, hashed);
+          if (!current || (linkMode !== "copy" && identity(model, current) !== expectedMarker)) {
             yield* fs.remove(staged, { force: true });
             continue;
           }
           yield* fs.rename(staged, finalPath);
+          const marker = linkMode === "copy" ? identity(model, current) : expectedMarker;
           // A hard link cannot be read back, so its origin is recorded beside it.
           yield* (
-            hardLinked
+            linkMode === "hardlink"
               ? fs.writeFileString(`${finalPath}.source`, file, { mode: 0o600 })
               : fs.remove(`${finalPath}.source`, { force: true })
           ).pipe(Effect.ignore);
@@ -347,16 +355,28 @@ const make = Effect.gen(function* () {
         Effect.orElseSucceed(() => undefined),
       ),
     ),
-    isReady: Effect.fn("SpeechModelStore.isReady")((model) =>
-      expectedFile(model, modelPath(model)).pipe(
-        Effect.map(
-          (info) => info !== undefined && corrupt.get(modelPath(model)) !== identity(model, info),
-        ),
-      ),
-    ),
-    installedPath: Effect.fn("SpeechModelStore.installedPath")((model) =>
-      verifiedPath(model, modelPath(model)),
-    ),
+    isReady: Effect.fn("SpeechModelStore.isReady")(function* (model) {
+      const candidates = [
+        modelPath(model),
+        ...(bundledDir ? [path.join(bundledDir, model.filename)] : []),
+      ];
+      for (const candidate of candidates) {
+        const info = yield* expectedFile(model, candidate);
+        if (info !== undefined && corrupt.get(candidate) !== identity(model, info)) return true;
+      }
+      return false;
+    }),
+    installedPath: Effect.fn("SpeechModelStore.installedPath")(function* (model) {
+      const existing = yield* verifiedPath(model, modelPath(model));
+      if (existing) return existing;
+      if (bundledDir) {
+        const linked = yield* link([model], path.join(bundledDir, model.filename)).pipe(
+          Effect.orElseSucceed(() => []),
+        );
+        if (linked.length > 0) return yield* verifiedPath(model, modelPath(model));
+      }
+      return undefined;
+    }),
     download,
     remove: Effect.fn("SpeechModelStore.remove")(function* (model) {
       const file = modelPath(model);

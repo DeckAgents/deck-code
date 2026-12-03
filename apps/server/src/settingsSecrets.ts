@@ -22,6 +22,7 @@ import { grokClient } from "@deckcode/provider-grok/client";
 import { kiroClient } from "@deckcode/provider-kiro/client";
 import { museClient } from "@deckcode/provider-muse/client";
 import { openCodeClient } from "@deckcode/provider-opencode/client";
+import { openAICompatibleClient } from "@deckcode/provider-openai-compatible/client";
 import { piClient } from "@deckcode/provider-pi/client";
 import {
   readSecretFieldValues,
@@ -42,6 +43,7 @@ const providerSecretFields = new Map([
     kiroClient,
     museClient,
     openCodeClient,
+    openAICompatibleClient,
     piClient,
     acpRegistryClient,
   ].map(
@@ -307,6 +309,7 @@ const destination = (url: unknown) => {
 /** Per provider driver, the config field holding a secret and the one naming where it is sent. */
 const providerSecretDestinations = new Map<string, readonly [secret: string, url: string]>([
   [openCodeClient.driverKind, ["serverPassword", "serverUrl"]],
+  [openAICompatibleClient.driverKind, ["apiKey", "baseUrl"]],
 ]);
 
 /**
