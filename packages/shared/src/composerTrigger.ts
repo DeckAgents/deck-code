@@ -1,6 +1,8 @@
 import { parseMarkdownFileLink } from "./markdownLinks.ts";
 
-export type ComposerTriggerKind = "path" | "pull-request" | "slash-command";
+// "skill" stays for clients that render a skill menu separately; the shared detector now emits
+// skills inside the slash-command menu, so no current trigger produces it.
+export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
 export type ComposerSlashCommand = "model" | "plan" | "default";
 
 export interface ComposerTrigger {
