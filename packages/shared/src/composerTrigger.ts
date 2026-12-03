@@ -1,6 +1,6 @@
 import { parseMarkdownFileLink } from "./markdownLinks.ts";
 
-export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
+export type ComposerTriggerKind = "path" | "pull-request" | "slash-command";
 export type ComposerSlashCommand = "model" | "plan" | "default";
 
 export interface ComposerTrigger {
@@ -131,16 +131,6 @@ export function detectComposerTrigger(
   }
   const pullRequestTrigger = detectComposerPullRequestTrigger(token, cursor);
   if (pullRequestTrigger) return pullRequestTrigger;
-  const skillPrefix = /^\p{Sc}/u.exec(token);
-  if (skillPrefix) {
-    if (isCurrencyAmountQuery(token.slice(skillPrefix[0].length))) return null;
-    return {
-      kind: "skill",
-      query: token.slice(skillPrefix[0].length),
-      rangeStart: tokenStart,
-      rangeEnd: cursor,
-    };
-  }
   if (!token.startsWith("@")) {
     return null;
   }

@@ -81,6 +81,7 @@ import {
   type EnvironmentId,
   type MessageId,
   type ModelSelection,
+  type OrchestrationV2PlanArtifact,
   type PreviewAnnotationPayload,
   ProviderInstanceId,
   type ServerProvider,
@@ -1663,6 +1664,12 @@ export default function ChatView(props: ChatViewProps) {
           { ...codexFeedbackMessage(submission, "assistant", messages), runId: null },
         ],
   );
+  const activeTodoPlan =
+    serverProjection?.plans.findLast(
+      (plan): plan is Extract<OrchestrationV2PlanArtifact, { kind: "todo_list" }> =>
+        plan.kind === "todo_list" && plan.steps.length > 0,
+    ) ?? null;
+
   const timelineEntriesInput = {
     optimisticMessages: optimisticUserMessages,
     anchoredMessages: anchoredTimelineMessages,
@@ -3851,6 +3858,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadId={activeThreadId}
                                 activeThread={activeThread}
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
+                                activeTodoList={activeTodoPlan}
                                 promptHistoryEntries={timelineEntries}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState

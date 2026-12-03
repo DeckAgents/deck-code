@@ -35,6 +35,7 @@ import type {
   ChatFileAttachment,
   EnvironmentId,
   ModelSelection,
+  OrchestrationV2PlanStep,
   ProjectId,
   PreviewAnnotationPayload,
   ThreadContextRecord,
@@ -124,6 +125,7 @@ import {
 import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threadRoutes";
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
+import { ComposerTasksMenu } from "./ComposerTasksMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
@@ -156,7 +158,8 @@ import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
 import { useDictationShortcut } from "../../speech/useDictationShortcut";
 import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
 import { useEnvironmentSpeechInput } from "../../speech/useEnvironmentSpeechInput";
-import { ComposerSpeechButton, ComposerSpeechRecordingPill } from "./ComposerSpeechButton";
+import { ComposerSpeechButton, resolveSpeechPresentation } from "./ComposerSpeechButton";
+import { VoiceInputErrorPill } from "./VoiceInputErrorPill";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
@@ -422,6 +425,11 @@ export interface ChatComposerProps {
   isPreparingWorktree: boolean;
   canSteer: boolean;
   bannerItems: readonly ComposerBannerStackItem[];
+  activeTodoList?: {
+    readonly id: string;
+    readonly steps: ReadonlyArray<OrchestrationV2PlanStep>;
+    readonly explanation?: string | undefined;
+  } | null;
   resumeCompactionTokens: number | null;
   keepFullHistory: boolean;
   onToggleKeepFullHistory: () => void;
@@ -1128,7 +1136,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     null,
   );
   const [isDragOverComposer, setIsDragOverComposer] = useState(false);
-  const [isComposerFooterCompact, setIsComposerFooterCompact] = useState(false);
+  const [_isComposerFooterCompact, setIsComposerFooterCompact] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
@@ -1263,7 +1271,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProvider,
     selectedProviderSkills,
     selectedProviderSlashCommands,
-    showSkillsInSlashMenu: settings.showSkillsInSlashMenu,
     workspaceSkillsScanning,
     questionAttachmentTarget,
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
@@ -2044,8 +2051,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     },
   });
   const { blocksSubmission: voiceInputActive, submitAfterDictation } = speechInput;
-  // A compact footer gives the dictation capsule the whole row beside the send button.
-  const dictationTakesFooter = isComposerFooterCompact && speechInput.state.phase !== "idle";
   const submissionTarget = activePendingProgress ? "pending-user-input" : "provider-turn";
   const submissionBlocked = isComposerSubmissionBlocked({
     submissionTarget,
@@ -2844,6 +2849,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 }),
           },
         ];
+  const [minimizedTodoPlanId, setMinimizedTodoPlanId] = useState<string | null>(null);
+  const activeTodoList = props.activeTodoList ?? null;
+  const isTasksMenuMinimized = activeTodoList !== null && minimizedTodoPlanId === activeTodoList.id;
+  const toggleTasksMenuMinimizedStable = () => {
+    if (!activeTodoList) return;
+    setMinimizedTodoPlanId((current) => (current === activeTodoList.id ? null : activeTodoList.id));
+  };
   const shelfItems = hasBlockingComposerTopDrawer
     ? bannerItems.filter(
         (item) =>
@@ -3677,8 +3689,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerAttachmentMediaRow !== null ||
     composerAttachmentFileList !== null ||
     (activeEditingQueuedAttachments !== null && activeEditingQueuedAttachments.length > 0) ||
-    speechInput.preview !== null ||
-    dictationTakesFooter ||
     showMobilePendingAnswerActions;
   return (
     <form
@@ -3747,6 +3757,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
+          {activeTodoList && !showComposerTopDrawer ? (
+            <ComposerTasksMenu
+              steps={activeTodoList.steps}
+              {...(activeTodoList.explanation ? { explanation: activeTodoList.explanation } : {})}
+              minimized={isTasksMenuMinimized}
+              onToggleMinimized={toggleTasksMenuMinimizedStable}
+            />
+          ) : null}
           {showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
@@ -3922,7 +3940,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     ? isComposerMenuLoading
                       ? composerTriggerKind === "pull-request"
                         ? gt("Finding pull request...")
-                        : composerTriggerKind === "skill" || composerTriggerKind === "slash-command"
+                        : composerTriggerKind === "slash-command"
                           ? gt("Searching workspace skills...")
                           : gt("Searching workspace files...")
                       : composerMenuEmptyState
@@ -4088,7 +4106,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 </div>
               </div>
 
-              {composerAttachButton && !dictationTakesFooter ? (
+              {composerAttachButton ? (
                 <div
                   className={cn(
                     "col-start-1",
@@ -4110,7 +4128,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       "hidden sm:flex",
                   )}
                 >
-                  {isFreshNewChat && !dictationTakesFooter ? (
+                  {isFreshNewChat ? (
                     <div
                       ref={attachExpandedComposerControls}
                       data-chat-composer-controls="footer"
@@ -4171,31 +4189,33 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}
                       onInterrupt={handleInterruptPrimaryActionStable}
                       compactBeforeSendTokens={props.resumeCompactionTokens}
-                      hideCompactToggle={dictationTakesFooter}
+                      hideCompactToggle={false}
                       keepFullHistory={props.keepFullHistory}
                       onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                     >
                       {speechInput.available ? (
                         <>
-                          <ComposerSpeechRecordingPill
-                            state={speechInput.state}
-                            progress={null}
-                            finishShortcutLabel={dictationShortcutLabel}
-                            cancelShortcutLabel="Esc"
-                            level={speechInput.level}
-                            recordingStartedAt={speechInput.recordingStartedAt}
-                            disabled={dictationDisabled}
-                            onStart={() => void speechInput.start()}
-                            onStop={() => void speechInput.stop()}
-                            onCancel={() => speechInput.cancel()}
-                            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-                          />
+                          {speechInput.state.phase === "error" ? (
+                            <VoiceInputErrorPill
+                              error={speechInput.state.error}
+                              errorAction={speechInput.state.errorAction}
+                              errorCode={speechInput.state.errorCode}
+                              disabled={dictationDisabled}
+                              cancelShortcutLabel="Esc"
+                              onRetry={() => void speechInput.start()}
+                              onDismiss={() => speechInput.cancel()}
+                            />
+                          ) : null}
                           <ComposerSpeechButton
                             state={speechInput.state}
                             shortcutLabel={dictationShortcutLabel}
                             disabled={dictationDisabled}
                             onStart={() => void speechInput.start()}
+                            onStop={() => void speechInput.stop()}
                           />
+                          <span role="status" className="sr-only">
+                            {resolveSpeechPresentation(speechInput.state, null).status}
+                          </span>
                         </>
                       ) : null}
                       <VoiceInputSetup
@@ -4222,19 +4242,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             <ComposerPromptLengthValidation
               message={providerInputSubmissionError ?? composerSubmissionError}
             />
-
-            {speechInput.preview ? (
-              // column-reverse pins the scroll to the bottom; the single inner div keeps the text in normal order.
-              <div
-                aria-label={gt("Live transcription")}
-                className="mx-3 mb-3 flex max-h-32 flex-col-reverse overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:mx-4"
-              >
-                <div>
-                  <span>{speechInput.preview.committed}</span>
-                  <span className="text-muted-foreground">{speechInput.preview.tentative}</span>
-                </div>
-              </div>
-            ) : null}
 
             {showInlineRestingControls ? (
               <div className="h-8">
@@ -4274,10 +4281,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       ref={attachExpandedComposerControls}
                       data-chat-composer-controls="footer"
                       data-chat-composer-footer-controls="true"
-                      className={cn(
-                        "ms-auto flex min-w-0 shrink-0 items-center justify-end gap-1",
-                        dictationTakesFooter && "hidden",
-                      )}
+                      className="ms-auto flex min-w-0 shrink-0 items-center justify-end gap-1"
                     >
                       {composerControls}
                     </div>

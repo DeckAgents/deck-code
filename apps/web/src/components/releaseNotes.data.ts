@@ -72,6 +72,41 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.10": {
+      version: "0.2.10",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "A revamped sidebar with quick conversation and project actions, a minimizable tasks drawer above the composer, and unified slash skills.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Sidebar revamp")),
+          description: m(
+            msg(
+              "Replaced the search bar and filter buttons with dedicated New conversation and New project actions at the top of the sidebar.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Minimizable tasks menu")),
+          description: m(
+            msg(
+              "Agent task lists now open in a minimizable drawer docked above the composer instead of inline inside the work log.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Skills unified in / menu")),
+          description: m(
+            msg(
+              "Skills are now always available in the / command menu, and typing $ no longer opens a separate menu.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.9": {
       version: "0.2.9",
       dateLabel: m(msg("December 2026")),
