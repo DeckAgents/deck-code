@@ -25,6 +25,7 @@ import {
   type ScheduledTaskThreadMode,
   type ScheduledTaskUpsertInput,
   managedPolicyDeniedMessage,
+  scheduledTaskMissedRunPolicy,
   scheduledTaskThreadMode,
   managedRuntimeModeDenial,
 } from "@deckcode/contracts";
@@ -61,7 +62,12 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { latestRootProviderFailure } from "@deckcode/shared/orchestrationV2ThreadError";
-import { isMissedFixedTimeRun, isSameSchedule, nextScheduledRunAt } from "./Schedule.ts";
+import {
+  isMissedFixedTimeRun,
+  isOverdueBeyondGrace,
+  isSameSchedule,
+  nextScheduledRunAt,
+} from "./Schedule.ts";
 import {
   redactHeaders,
   redactQuery,
@@ -233,6 +239,7 @@ interface ScheduledTaskRow {
   readonly project_id: string;
   readonly thread_id: string | null;
   readonly thread_mode: string;
+  readonly missed_run_policy: string;
   readonly workspace_strategy_json: string;
   readonly model_selection_json: string;
   readonly runtime_mode: string;
@@ -245,6 +252,7 @@ interface ScheduledTaskRow {
   readonly last_run_at: string | null;
   readonly last_run_status: string;
   readonly last_run_error: string | null;
+  readonly last_run_missed: number;
   readonly run_count: number;
   readonly webhook_token: string | null;
   readonly webhook_secret: string | null;
@@ -424,6 +432,7 @@ const decodeRow = Effect.fnUntraced(
       projectId: row.project_id,
       threadId: row.thread_id,
       threadMode: row.thread_mode,
+      missedRunPolicy: row.missed_run_policy === "run_on_wake" ? "run_on_wake" : "skip",
       workspaceStrategy,
       modelSelection,
       runtimeMode: row.runtime_mode,
@@ -436,6 +445,7 @@ const decodeRow = Effect.fnUntraced(
       lastRunAt: row.last_run_at,
       lastRunStatus: row.last_run_status,
       lastRunError: row.last_run_error,
+      lastRunMissed: row.last_run_missed === 1,
       runCount: row.run_count,
       ...(webhook === undefined ? {} : { webhook }),
     });
@@ -548,6 +558,7 @@ export const layer = Layer.effect(
         project_id,
         thread_id,
         thread_mode,
+        missed_run_policy,
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
@@ -560,6 +571,7 @@ export const layer = Layer.effect(
         last_run_at,
         last_run_status,
         last_run_error,
+        last_run_missed,
         run_count,
         webhook_token,
         webhook_secret
@@ -590,6 +602,7 @@ export const layer = Layer.effect(
         project_id,
         thread_id,
         thread_mode,
+        missed_run_policy,
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
@@ -602,6 +615,7 @@ export const layer = Layer.effect(
         last_run_at,
         last_run_status,
         last_run_error,
+        last_run_missed,
         run_count,
         webhook_token,
         webhook_secret
@@ -670,6 +684,7 @@ export const layer = Layer.effect(
           project_id,
           thread_id,
           thread_mode,
+          missed_run_policy,
           workspace_strategy_json,
           model_selection_json,
           runtime_mode,
@@ -682,6 +697,7 @@ export const layer = Layer.effect(
           last_run_at,
           last_run_status,
           last_run_error,
+          last_run_missed,
           run_count,
           webhook_token,
           webhook_secret
@@ -695,6 +711,7 @@ export const layer = Layer.effect(
           ${task.projectId},
           ${task.threadId},
           ${scheduledTaskThreadMode(task)},
+          ${scheduledTaskMissedRunPolicy(task)},
           ${JSON.stringify(task.workspaceStrategy)},
           ${JSON.stringify(task.modelSelection)},
           ${task.runtimeMode},
@@ -707,6 +724,7 @@ export const layer = Layer.effect(
           ${task.lastRunAt},
           ${task.lastRunStatus},
           ${task.lastRunError},
+          ${task.lastRunMissed === true ? 1 : 0},
           ${task.runCount},
           ${webhook.token},
           ${webhook.secret}
@@ -727,6 +745,7 @@ export const layer = Layer.effect(
             ELSE COALESCE(excluded.thread_id, NULLIF(scheduled_tasks.thread_id, ${unboundThreadId}))
           END,
           thread_mode = excluded.thread_mode,
+          missed_run_policy = excluded.missed_run_policy,
           workspace_strategy_json = excluded.workspace_strategy_json,
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
@@ -780,14 +799,20 @@ export const layer = Layer.effect(
           ),
         );
 
-    const markRunning = (id: ScheduledTaskId, startedAtIso: string, webhookDeliveryId?: string) =>
+    const markRunning = (
+      id: ScheduledTaskId,
+      startedAtIso: string,
+      webhookDeliveryId?: string,
+      missedCatchUp = false,
+    ) =>
       sql<{ task_id: string }>`
         UPDATE scheduled_tasks
         SET updated_at = ${startedAtIso},
             last_run_at = ${startedAtIso},
             last_run_webhook_delivery_id = ${webhookDeliveryId ?? null},
             last_run_status = 'running',
-            last_run_error = NULL
+            last_run_error = NULL,
+            last_run_missed = ${missedCatchUp ? 1 : 0}
         WHERE task_id = ${id}
         RETURNING task_id
       `.pipe(
@@ -805,6 +830,7 @@ export const layer = Layer.effect(
       readonly nextRunAtIso: string | null;
       readonly status: "succeeded" | "failed";
       readonly error: string | null;
+      readonly missed: boolean;
       readonly startedAtIso: string;
     }) =>
       sql`
@@ -813,6 +839,7 @@ export const layer = Layer.effect(
             next_run_at = ${input.nextRunAtIso},
             last_run_status = ${input.status},
             last_run_error = ${input.error},
+            last_run_missed = ${input.missed ? 1 : 0},
             run_count = run_count + 1
         WHERE task_id = ${input.id}
           AND last_run_status = 'running'
@@ -982,7 +1009,11 @@ export const layer = Layer.effect(
         readonly prompt: string;
         readonly dispatched: Ref.Ref<boolean>;
       },
+      options?: {
+        readonly missedCatchUp?: boolean;
+      },
     ) {
+      const missedCatchUp = options?.missedCatchUp === true;
       // Read before reserving: nothing between the reservation and its release may fail.
       const startedAt = yield* localNow;
       const startedAtIso = iso(startedAt);
@@ -1057,8 +1088,9 @@ export const layer = Layer.effect(
           if (reason !== null) return yield* new WebhookDeliverySkipped({ reason });
         }
 
-        if (webhook === undefined) yield* markRunning(active.id, startedAtIso);
-        else
+        if (webhook === undefined) {
+          yield* markRunning(active.id, startedAtIso, undefined, missedCatchUp);
+        } else
           yield* sql
             .withTransaction(
               Effect.gen(function* () {
@@ -1184,11 +1216,12 @@ export const layer = Layer.effect(
             ),
             lastRunStatus,
             lastRunError,
+            lastRunMissed: missedCatchUp,
             runCount: scheduleSource.runCount + 1,
           };
           if (current === null) return { recorded: completed, written: false };
           // startedAtIso in the guard ensures this writes only to the row this
-          // run marked as running — a task deleted mid-run and recreated with
+          // run marked as running - a task deleted mid-run and recreated with
           // the same id (idempotent commandId replay) must not be stamped.
           const completion = markCompleted({
             id: task.id,
@@ -1196,6 +1229,7 @@ export const layer = Layer.effect(
             nextRunAtIso: completed.nextRunAt,
             status: lastRunStatus,
             error: lastRunError,
+            missed: missedCatchUp,
             startedAtIso,
           });
           let written = false;
@@ -1347,16 +1381,22 @@ export const layer = Layer.effect(
         yield* Effect.forEach(
           due,
           ({ task, dueAt }) =>
-            Effect.suspend(() =>
-              isMissedFixedTimeRun(task.schedule, dueAt, now)
-                ? rescheduleMissedRun(
-                    task,
-                    now,
-                    "missed",
-                    "Missed a scheduled run because the server was not running at that time.",
-                  )
-                : runTask(task, "scheduled"),
-            ).pipe(
+            Effect.suspend(() => {
+              const policy = scheduledTaskMissedRunPolicy(task);
+              if (isMissedFixedTimeRun(task.schedule, dueAt, now)) {
+                return policy === "run_on_wake"
+                  ? runTask(task, "scheduled", undefined, { missedCatchUp: true })
+                  : rescheduleMissedRun(
+                      task,
+                      now,
+                      "missed",
+                      "Missed a scheduled run because the server was not running at that time.",
+                    );
+              }
+              return runTask(task, "scheduled", undefined, {
+                missedCatchUp: policy === "run_on_wake" && isOverdueBeyondGrace(dueAt, now),
+              });
+            }).pipe(
               Effect.catch((cause) =>
                 Effect.logWarning("Scheduled task run failed", { taskId: task.id, cause }),
               ),
@@ -1601,6 +1641,7 @@ export const layer = Layer.effect(
         isSameSchedule(existingTask.schedule, schedule);
       if (!scheduleUnchanged)
         yield* requireFutureOnce({ enabled: input.enabled, schedule }, now, id);
+      const missedRunPolicy = input.missedRunPolicy ?? existingTask?.missedRunPolicy ?? "skip";
       const task: ScheduledTask = {
         id,
         title: input.title,
@@ -1610,6 +1651,7 @@ export const layer = Layer.effect(
         projectId: input.projectId,
         threadId,
         threadMode,
+        missedRunPolicy,
         workspaceStrategy,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
@@ -1624,6 +1666,7 @@ export const layer = Layer.effect(
         lastRunAt: existingTask?.lastRunAt ?? null,
         lastRunStatus: existingTask?.lastRunStatus ?? "never",
         lastRunError: existingTask?.lastRunError ?? null,
+        lastRunMissed: existingTask?.lastRunMissed ?? false,
         runCount: existingTask?.runCount ?? 0,
       };
       yield* saveTask(

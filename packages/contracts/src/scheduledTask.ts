@@ -45,6 +45,14 @@ const ScheduledTaskFixedTimeSchedule = Schema.Struct({
   ),
 });
 
+const ScheduledTaskMonthlySchedule = Schema.Struct({
+  type: Schema.Literal("monthly"),
+  dayOfMonth: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 28 })).annotate({
+    description: "Day of month from 1 to 28 so every month is valid.",
+  }),
+  timeOfDay: TimeOfDay,
+});
+
 const ISO_WITH_OFFSET =
   /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -194,6 +202,7 @@ const ScheduledTaskUpsertWebhookSchedule = Schema.Struct({
 export const ScheduledTaskSchedule = Schema.Union([
   ScheduledTaskIntervalSchedule,
   ScheduledTaskFixedTimeSchedule,
+  ScheduledTaskMonthlySchedule,
   ScheduledTaskOnceSchedule,
   ScheduledTaskWebhookSchedule,
 ]);
@@ -209,6 +218,7 @@ export const ScheduledTaskUpsertSchedule = Schema.Union([
     }),
   }),
   ScheduledTaskFixedTimeSchedule,
+  ScheduledTaskMonthlySchedule,
   ScheduledTaskOnceSchedule,
   ScheduledTaskUpsertWebhookSchedule,
 ]);
@@ -238,6 +248,17 @@ export function scheduledTaskThreadMode(
   return task.threadMode ?? (task.threadId === null ? "new_thread" : "continue");
 }
 
+/** What to do when a due run is missed while the machine or server was asleep. */
+export const ScheduledTaskMissedRunPolicy = Schema.Literals(["skip", "run_on_wake"]);
+export type ScheduledTaskMissedRunPolicy = typeof ScheduledTaskMissedRunPolicy.Type;
+
+/** Existing tasks without a stored policy preserve the original skip behaviour. */
+export function scheduledTaskMissedRunPolicy(
+  task: Pick<ScheduledTask, "missedRunPolicy">,
+): ScheduledTaskMissedRunPolicy {
+  return task.missedRunPolicy ?? "skip";
+}
+
 export const ScheduledTask = Schema.Struct({
   id: ScheduledTaskId,
   title: TrimmedNonEmptyString,
@@ -247,6 +268,7 @@ export const ScheduledTask = Schema.Struct({
   projectId: ProjectId,
   threadId: Schema.NullOr(ThreadId),
   threadMode: Schema.optional(ScheduledTaskThreadMode),
+  missedRunPolicy: Schema.optional(ScheduledTaskMissedRunPolicy),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
@@ -259,6 +281,7 @@ export const ScheduledTask = Schema.Struct({
   lastRunAt: Schema.NullOr(IsoDateTime),
   lastRunStatus: ScheduledTaskRunStatus,
   lastRunError: Schema.NullOr(Schema.String),
+  lastRunMissed: Schema.optional(Schema.Boolean),
   runCount: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   webhook: Schema.optional(ScheduledTaskWebhookEndpoint),
   /** Why the task cannot run regardless of `enabled`, such as a managed policy refusing webhooks. */
@@ -294,6 +317,8 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   unbindThread: Schema.optional(Schema.Boolean),
   /** Omitted: keep the stored mode, or derive it from `threadId` for a new or rebound task. */
   threadMode: Schema.optional(ScheduledTaskThreadMode),
+  /** Omitted: keep the stored policy, or default to `"skip"` for new tasks. */
+  missedRunPolicy: Schema.optional(ScheduledTaskMissedRunPolicy),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
