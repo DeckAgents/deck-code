@@ -3,19 +3,11 @@ import {
   type GeneratedDocument,
   type ScopedThreadRef,
 } from "@deckcode/contracts";
-import { resolveAssetUrl } from "@deckcode/client-runtime/state/assets";
-import { squashAtomCommandFailure } from "@deckcode/client-runtime/state/runtime";
 import { DownloadIcon, ExternalLinkIcon, FolderOpenIcon, XIcon } from "lucide-react";
 import { msg } from "gt-react";
 import { useState } from "react";
 
 import { m } from "~/i18n/messages";
-import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
-import { assetEnvironment } from "~/state/assets";
-import { readPreparedConnection } from "~/state/session";
-import { useFileContextMenu } from "~/fileContextMenu";
-import { downloadMedia } from "~/components/media/mediaContent";
-import { toastManager } from "~/components/ui/toast";
 import { useResizeDrag } from "~/hooks/useResizeDrag";
 import { RightPanelResizeHandle } from "~/components/preview/RightPanelResizeHandle";
 import { cn } from "~/lib/utils";
@@ -28,6 +20,7 @@ import {
   persistPanelWidth,
   readStoredPanelWidth,
 } from "./panelWidth";
+import { useDocumentFileActions } from "./useDocumentFileActions";
 
 /**
  * The right-hand document panel of a notebook chat: one tab per open document, a filename
@@ -59,55 +52,12 @@ export function DocumentPanel(props: {
       if (moved) persistPanelWidth(finalWidth);
     },
   }));
-  const fileContextMenu = useFileContextMenu(props.environmentId);
-  const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
-    reportFailure: false,
-    refresh: true,
-  });
-
-  const openNative = () => {
-    void fileContextMenu.activate("open", fileActionTarget());
-  };
-  const openFolder = () => {
-    void fileContextMenu.activate("reveal-in-folder", fileActionTarget());
-  };
-  const save = async () => {
-    try {
-      const connection = readPreparedConnection(props.environmentId);
-      if (!connection) {
-        throw new Error(m(msg("Reconnect to this environment and try again.")));
-      }
-      const result = await createAssetUrl({
-        environmentId: props.environmentId,
-        input: {
-          resource: {
-            _tag: "media-file",
-            threadId: doc.threadId,
-            path: doc.absolutePath,
-            disposition: "attachment",
-          },
-        },
-      });
-      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-      const url = resolveAssetUrl(connection.httpBaseUrl, result.value.relativeUrl);
-      if (!url) throw new Error(m(msg("The environment returned an invalid media URL.")));
-      await downloadMedia(url, doc.fileName);
-    } catch (cause) {
-      toastManager.add({
-        type: "error",
-        title: m(msg("Could not download this file")),
-        description: cause instanceof Error ? cause.message : undefined,
-      });
-    }
-  };
-
-  const fileActionTarget = () => ({
-    environmentId: props.environmentId,
-    filePath: doc.absolutePath,
-    workspaceRoot: props.workspaceRoot ?? undefined,
-  });
-  const canOpenNative = fileContextMenu.capabilities.canOpenDefault;
-  const canOpenFolder = fileContextMenu.capabilities.revealLabel !== undefined;
+  const fileActions = useDocumentFileActions(props.environmentId);
+  const openNative = () => fileActions.openNative(doc, props.workspaceRoot);
+  const openFolder = () => fileActions.openFolder(doc, props.workspaceRoot);
+  const save = () => void fileActions.download(doc);
+  const canOpenNative = fileActions.canOpenNative;
+  const canOpenFolder = fileActions.canOpenFolder;
   const viewerProps = {
     document: doc,
     environmentId: props.environmentId,
@@ -115,7 +65,7 @@ export function DocumentPanel(props: {
     workspaceRoot: props.workspaceRoot,
     canOpenNative,
     canOpenFolder,
-    onDownload: () => void save(),
+    onDownload: save,
     onOpenNative: openNative,
     onOpenFolder: openFolder,
   };
@@ -185,7 +135,11 @@ export function DocumentPanel(props: {
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
           {doc.fileName}
         </span>
-        <HeaderAction label={m(msg("Download"))} icon={<DownloadIcon aria-hidden />} onClick={() => void save()} />
+        <HeaderAction
+          label={m(msg("Download"))}
+          icon={<DownloadIcon aria-hidden />}
+          onClick={save}
+        />
         <HeaderAction
           label={m(msg("Open in native app"))}
           icon={<ExternalLinkIcon aria-hidden />}
@@ -193,7 +147,7 @@ export function DocumentPanel(props: {
           onClick={openNative}
         />
         <HeaderAction
-          label={fileContextMenu.capabilities.revealLabel ?? m(msg("Open folder"))}
+          label={fileActions.revealLabel ?? m(msg("Open folder"))}
           icon={<FolderOpenIcon aria-hidden />}
           disabled={!canOpenFolder}
           onClick={openFolder}
