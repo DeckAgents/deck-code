@@ -2,7 +2,7 @@
 
 Update this file at the end of every wave. A fresh session must be able to resume from it alone.
 
-> NEXT ACTION: Wave 2 threads 5 (document panel) and 6 (memory settings page) running; when one finishes, spawn 7 (desktop shell). Merge wave 2 in order 5, 6, 7 with gates after each.
+> NEXT ACTION: Build thread 7 (desktop shell) in `w2-7-desktop`, merge into `feat/chat-side` with gates, then create `w3-8-sharing` for thread 8 (sharing).
 
 ## Environment changes (2024 session, after Phase 0)
 
@@ -54,9 +54,9 @@ Update this file at the end of every wave. A fresh session must be able to resum
 | 1    | 2 conversation/composer    | `w1-2-notebook-chat`    | MERGED (7597f3db)                        |
 | 1    | 3 documents/builders       | `w1-3-documents`        | MERGED (e64c91f7, orchestrator takeover) |
 | 1    | 4 memory engine            | `w1-4-memory-engine`    | MERGED (a3a10c73)                        |
-| 2    | 5 document panel           | `w2-5-panel`            | running                                  |
-| 2    | 6 memory settings page     | `w2-6-memory-ui`        | running                                  |
-| 2    | 7 desktop shell            | `w2-7-desktop`          | queued (2-subagent cap)                  |
+| 2    | 5 document panel           | `w2-5-panel`            | MERGED (17fc331)                         |
+| 2    | 6 memory settings page     | `w2-6-memory-ui`        | MERGED (c0764a1)                         |
+| 2    | 7 desktop shell            | `w2-7-desktop`          | in progress (solo)                       |
 | 3    | 8 sharing                  | —                       | blocked on wave 2                        |
 
 ## Failure log
@@ -81,6 +81,10 @@ Update this file at the end of every wave. A fresh session must be able to resum
 - Verified: web + server typecheck, 21 tests / 5 files, lint clean.
 
 ## Merge log (continued)
+
+- Wave 2 thread 5 (`17fc331`) and thread 6 (`c0764a1`) merged into `feat/chat-side` with `--no-ff` (clean merges).
+  Gates after thread 6 merge: root `pnpm typecheck` 39/39 successful (EXIT=0, after fixing `ws.memoryListFacts`
+  to hoist `Effect.fn` out of object literal); server tests 8 files / 61 tests pass; web tests 9 files / 51 tests pass.
 
 - Thread 3 takeover: two failed attempts (stall + continuation stall). Orchestrator fixed the test harness
   (@effect/vitest layer idiom, provideMerge so FileSystem/Path/HomeDirectory stay in context), removed dead

@@ -1473,13 +1473,11 @@ const isMemoryFactSavedStoredEvent = (
   stored.aggregateKind === "project" &&
   stored.type === "project.memory-fact-saved";
 
-const toMemoryRequestError =
-  (operation: string) =>
-  (cause: unknown) =>
-    new MemoryRequestError({
-      operation,
-      detail: cause instanceof Error ? cause.message : "The memory store request failed.",
-    });
+const toMemoryRequestError = (operation: string) => (cause: unknown) =>
+  new MemoryRequestError({
+    operation,
+    detail: cause instanceof Error ? cause.message : "The memory store request failed.",
+  });
 
 /** Keeps storage internals out of the wire; the settings page only renders the readable fields. */
 const toMemoryFactView = (
@@ -2090,6 +2088,21 @@ export const layerWsRpc = (
         return yield* mutateProjectWithClone(projectService, projectCloneTracker, mutation);
       });
 
+      const listMemoryFacts = Effect.fn("ws.memoryListFacts")(function* () {
+        const facts = yield* chatMemory.listFacts();
+        const ownerProjectIds = [
+          ...new Set(
+            facts.flatMap((fact) => (fact.ownerProjectId === null ? [] : [fact.ownerProjectId])),
+          ),
+        ];
+        const containers =
+          ownerProjectIds.length === 0
+            ? []
+            : yield* projectStore.list({ projectIds: ownerProjectIds });
+        const containerTitles = new Map(containers.map((row) => [row.projectId, row.title]));
+        return { facts: facts.map((fact) => toMemoryFactView(fact, containerTitles)) };
+      });
+
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -2121,43 +2134,22 @@ export const layerWsRpc = (
         [WS_METHODS.skillsImport]: (input) => skills.importFromUrl(input),
         [WS_METHODS.skillsDelete]: (input) => skills.delete(input),
         [WS_METHODS.memoryListFacts]: () =>
-          Effect.fn("ws.memoryListFacts")(function* () {
-            const facts = yield* chatMemory.listFacts();
-            const ownerProjectIds = [
-              ...new Set(
-                facts.flatMap((fact) =>
-                  fact.ownerProjectId === null ? [] : [fact.ownerProjectId],
-                ),
-              ),
-            ];
-            const containers =
-              ownerProjectIds.length === 0
-                ? []
-                : yield* projectStore.list({ projectIds: ownerProjectIds });
-            const containerTitles = new Map(containers.map((row) => [row.projectId, row.title]));
-            return { facts: facts.map((fact) => toMemoryFactView(fact, containerTitles)) };
-          })().pipe(Effect.mapError(toMemoryRequestError(WS_METHODS.memoryListFacts))),
+          listMemoryFacts().pipe(Effect.mapError(toMemoryRequestError(WS_METHODS.memoryListFacts))),
         [WS_METHODS.memoryDeleteFact]: (input) =>
-          chatMemory
-            .deleteFact(input.factId)
-            .pipe(
-              Effect.map((deleted) => ({ deleted })),
-              Effect.mapError(toMemoryRequestError(WS_METHODS.memoryDeleteFact)),
-            ),
+          chatMemory.deleteFact(input.factId).pipe(
+            Effect.map((deleted) => ({ deleted })),
+            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryDeleteFact)),
+          ),
         [WS_METHODS.memoryForgetEverything]: () =>
-          chatMemory
-            .forgetEverything()
-            .pipe(
-              Effect.map((forgotten) => ({ forgotten })),
-              Effect.mapError(toMemoryRequestError(WS_METHODS.memoryForgetEverything)),
-            ),
+          chatMemory.forgetEverything().pipe(
+            Effect.map((forgotten) => ({ forgotten })),
+            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryForgetEverything)),
+          ),
         [WS_METHODS.memoryGetSettings]: () =>
-          chatMemory
-            .getSettings()
-            .pipe(
-              Effect.map((settings) => ({ enabled: settings.enabled })),
-              Effect.mapError(toMemoryRequestError(WS_METHODS.memoryGetSettings)),
-            ),
+          chatMemory.getSettings().pipe(
+            Effect.map((settings) => ({ enabled: settings.enabled })),
+            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryGetSettings)),
+          ),
         [WS_METHODS.memorySetEnabled]: (input) =>
           chatMemory
             .setEnabled(input.enabled)
