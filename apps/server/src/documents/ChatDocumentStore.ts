@@ -52,7 +52,38 @@ const ChatDocumentDbRow = Schema.Struct({
   deletedAt: Schema.NullOr(Schema.String),
 });
 
+const ChatDocumentWithContainerDbRow = Schema.Struct({
+  ...ChatDocumentDbRow.fields,
+  containerTitle: Schema.NullOr(Schema.String),
+  containerKind: Schema.NullOr(Schema.String),
+  containerIsDefaultChat: Schema.NullOr(Schema.Int),
+});
+
 const decodeRow = Schema.decodeUnknownSync(ChatDocumentDbRow);
+const decodeLiveRow = Schema.decodeUnknownSync(ChatDocumentWithContainerDbRow);
+
+const toGeneratedDocument = (row: typeof ChatDocumentDbRow.Type): GeneratedDocument => ({
+  documentId: row.documentId,
+  projectId: row.projectId,
+  threadId: row.threadId,
+  fileName: row.fileName,
+  format: row.format,
+  template: row.template,
+  relativePath: row.relativePath,
+  absolutePath: row.absolutePath,
+  sizeBytes: row.sizeBytes,
+  buildId: row.buildId,
+  createdAt: row.createdAt,
+  updatedAt: row.updatedAt,
+  deletedAt: row.deletedAt,
+});
+
+export interface LiveChatDocument {
+  readonly document: GeneratedDocument;
+  readonly containerTitle: string | null;
+  readonly containerKind: "chat" | "code";
+  readonly isDefaultChat: boolean;
+}
 
 export interface RegisterDocumentInput {
   readonly projectId: ProjectId;
@@ -95,6 +126,13 @@ export class ChatDocumentStore extends Context.Service<
     readonly listByThread: (
       threadId: ThreadId,
     ) => Effect.Effect<ReadonlyArray<GeneratedDocument>, ChatDocumentStoreError>;
+    /** Every live document across all containers, joined with its project metadata. */
+    readonly listAllLive: () => Effect.Effect<
+      ReadonlyArray<LiveChatDocument>,
+      ChatDocumentStoreError
+    >;
+    /** Soft-deletes a live document row; leaves the generated file on disk untouched. */
+    readonly softDelete: (documentId: DocumentId) => Effect.Effect<boolean, ChatDocumentStoreError>;
     /** Notebooks are projects with `kind = 'chat'`; absent kind reads as `'code'`. */
     readonly projectKind: (
       projectId: ProjectId,
@@ -262,7 +300,64 @@ export const make = Effect.gen(function* () {
       WHERE thread_id = ${threadId} AND deleted_at IS NULL
       ORDER BY updated_at DESC
     `.pipe(mapError("listByThread"));
-    return rows.map((row) => decodeRow(row));
+    return rows.map((row) => toGeneratedDocument(decodeRow(row)));
+  });
+
+  const listAllLive: ChatDocumentStore["Service"]["listAllLive"] = Effect.fn(
+    "ChatDocumentStore.listAllLive",
+  )(function* () {
+    const rows = yield* sql`
+      SELECT
+        d.document_id AS "documentId",
+        d.project_id AS "projectId",
+        d.thread_id AS "threadId",
+        d.logical_name AS "logicalName",
+        d.file_name AS "fileName",
+        d.format,
+        d.template,
+        d.relative_path AS "relativePath",
+        d.absolute_path AS "absolutePath",
+        d.size_bytes AS "sizeBytes",
+        d.build_id AS "buildId",
+        d.created_at AS "createdAt",
+        d.updated_at AS "updatedAt",
+        d.deleted_at AS "deletedAt",
+        p.title AS "containerTitle",
+        p.kind AS "containerKind",
+        p.is_default_chat AS "containerIsDefaultChat"
+      FROM chat_documents d
+      LEFT JOIN projection_projects p ON p.project_id = d.project_id
+      WHERE d.deleted_at IS NULL
+      ORDER BY d.updated_at DESC, d.created_at DESC, d.document_id DESC
+    `.pipe(NodeSqliteClient.readOnly, mapError("listAllLive"));
+    return rows.map((raw) => {
+      const row = decodeLiveRow(raw);
+      return {
+        document: toGeneratedDocument(row),
+        containerTitle: row.containerTitle,
+        containerKind: row.containerKind === "chat" ? ("chat" as const) : ("code" as const),
+        isDefaultChat: row.containerIsDefaultChat === 1,
+      };
+    });
+  });
+
+  const softDelete: ChatDocumentStore["Service"]["softDelete"] = Effect.fn(
+    "ChatDocumentStore.softDelete",
+  )(function* (documentId) {
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const existing = yield* sql<{ readonly documentId: string }>`
+      SELECT document_id AS "documentId"
+      FROM chat_documents
+      WHERE document_id = ${documentId} AND deleted_at IS NULL
+      LIMIT 1
+    `.pipe(mapError("softDelete.check"));
+    if (existing.length === 0) return false;
+    yield* sql`
+      UPDATE chat_documents
+      SET deleted_at = ${now}, updated_at = ${now}
+      WHERE document_id = ${documentId} AND deleted_at IS NULL
+    `.pipe(Effect.asVoid, mapError("softDelete.update"));
+    return true;
   });
 
   const projectKind: ChatDocumentStore["Service"]["projectKind"] = Effect.fn(
@@ -276,7 +371,15 @@ export const make = Effect.gen(function* () {
     return Option.some(row.kind === "chat" ? ("chat" as const) : ("code" as const));
   });
 
-  return ChatDocumentStore.of({ findLive, register, get, listByThread, projectKind });
+  return ChatDocumentStore.of({
+    findLive,
+    register,
+    get,
+    listByThread,
+    listAllLive,
+    softDelete,
+    projectKind,
+  });
 });
 
 export const layer = Layer.effect(ChatDocumentStore, make);

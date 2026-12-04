@@ -11,21 +11,27 @@ import {
   type ChatPanelState,
 } from "./documentPanelRules";
 
+/** Detached panel key for the `/artifacts` page; never collides with scoped thread keys. */
+export const ARTIFACTS_PANEL_KEY = "artifacts";
+
 /**
- * The document panel's per-chat state, kept for the whole client session. Chat-side panel state
- * is per `threadId` (the width is global and persists separately), so switching chats reads the
- * state of the chat being entered. A thread key is the same scoped key the shell already uses.
+ * The document panel's per-chat (and detached page) state, kept for the whole client session.
+ * Chat-side panel state is per `threadId` (the width is global and persists separately), so
+ * switching chats reads the state of the chat being entered. Detached pages such as `/artifacts`
+ * pass a detached panel key (e.g. `ARTIFACTS_PANEL_KEY`) and share the same open/close rules.
  */
 export interface DocumentPanelStoreState {
   readonly chats: Readonly<Record<string, ChatPanelState>>;
   /** Latest known record per document identity, so rebuilds refresh size and timestamps. */
   readonly documents: Readonly<Record<string, Readonly<Record<string, GeneratedDocument>>>>;
   /** Folds the documents a chat's timeline carries into its state; idempotent. */
-  appearDocuments: (threadKey: string, documents: ReadonlyArray<GeneratedDocument>) => void;
-  /** A `Created …` line was clicked, or the panel reopens a document explicitly. */
-  openDocument: (threadKey: string, document: GeneratedDocument) => void;
-  closePanel: (threadKey: string) => void;
-  closeTab: (threadKey: string, documentId: string) => void;
+  appearDocuments: (panelKey: string, documents: ReadonlyArray<GeneratedDocument>) => void;
+  /** A `Created ...` line or Artifacts row was clicked, or the panel reopens a document explicitly. */
+  openDocument: (panelKey: string, document: GeneratedDocument) => void;
+  closePanel: (panelKey: string) => void;
+  closeTab: (panelKey: string, documentId: string) => void;
+  /** Removes a deleted document from a panel key, closing its tab if open. */
+  removeDocument: (panelKey: string, documentId: string) => void;
 }
 
 export const useDocumentPanelStore = create<DocumentPanelStoreState>()((set) => ({
@@ -57,7 +63,10 @@ export const useDocumentPanelStore = create<DocumentPanelStoreState>()((set) => 
   openDocument: (threadKey, document) => {
     set((state) => {
       const previous = state.chats[threadKey];
-      const nextChat = documentOpened(previous ?? chatStateWithDocuments(undefined, [document]), document.documentId);
+      const nextChat = documentOpened(
+        previous ?? chatStateWithDocuments(undefined, [document]),
+        document.documentId,
+      );
       const known = state.documents[threadKey] ?? {};
       return {
         chats: { ...state.chats, [threadKey]: nextChat },
@@ -79,13 +88,36 @@ export const useDocumentPanelStore = create<DocumentPanelStoreState>()((set) => 
     });
   },
 
-  closeTab: (threadKey, documentId) => {
+  closeTab: (panelKey, documentId) => {
     set((state) => {
-      const previous = state.chats[threadKey];
+      const previous = state.chats[panelKey];
       if (previous === undefined) return state;
       const nextChat = tabClosed(previous, documentId);
       if (nextChat === previous) return state;
-      return { chats: { ...state.chats, [threadKey]: nextChat } };
+      return { chats: { ...state.chats, [panelKey]: nextChat } };
+    });
+  },
+
+  removeDocument: (panelKey, documentId) => {
+    set((state) => {
+      const previous = state.chats[panelKey];
+      const known = state.documents[panelKey];
+      const hasKnown = known !== undefined && documentId in known;
+      const hasSeen = previous !== undefined && previous.seenDocumentIds.includes(documentId);
+      if (!hasKnown && !hasSeen) return state;
+
+      let nextDocuments = state.documents;
+      if (hasKnown) {
+        const rest: Record<string, GeneratedDocument> = { ...known };
+        delete rest[documentId];
+        nextDocuments = { ...state.documents, [panelKey]: rest };
+      }
+
+      const nextChat = hasSeen ? tabClosed(previous, documentId) : previous;
+      return {
+        chats: nextChat === undefined ? state.chats : { ...state.chats, [panelKey]: nextChat },
+        documents: nextDocuments,
+      };
     });
   },
 }));

@@ -1,5 +1,10 @@
-import type { EnvironmentId, ScopedThreadRef } from "@deckcode/contracts";
-import { scopedThreadKey } from "@deckcode/client-runtime/environment";
+import type {
+  EnvironmentId,
+  GeneratedDocument,
+  ProjectId,
+  ScopedThreadRef,
+} from "@deckcode/contracts";
+import { scopeThreadRef, scopedThreadKey } from "@deckcode/client-runtime/environment";
 import { useEffect, useState } from "react";
 
 import { observeResize } from "~/lib/observeResize";
@@ -11,8 +16,73 @@ import { DocumentPanel } from "./DocumentPanel";
 import { activeTabId, panelIsOpen } from "./documentPanelRules";
 import { useDocumentPanelStore } from "./documentPanelStore";
 
-/** Below this content width the panel overlays the conversation instead of shrinking it. */
+/** Below this content width the panel overlays the page instead of shrinking it. */
 const OVERLAY_CONTENT_WIDTH = 900;
+
+function usePanelOverlay(open: boolean, layoutElement: HTMLElement | null): boolean {
+  const [overlay, setOverlay] = useState(false);
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- derives the overlay decision from the measured content width, only when it changes
+  useEffect(() => {
+    if (!open) return;
+    if (layoutElement === null) return;
+    const measure = () => {
+      const next = layoutElement.clientWidth < OVERLAY_CONTENT_WIDTH;
+      setOverlay((previous) => (previous === next ? previous : next));
+    };
+    measure();
+    return observeResize(layoutElement, measure);
+  }, [open, layoutElement]);
+  return overlay;
+}
+
+function PanelHostBody(props: {
+  readonly panelKey: string | null;
+  readonly enabled: boolean;
+  readonly environmentId: EnvironmentId;
+  readonly resolveThreadRef: (document: GeneratedDocument) => ScopedThreadRef | null;
+  readonly resolveWorkspaceRoot: (document: GeneratedDocument) => string | null;
+  readonly layoutElement: HTMLElement | null;
+}) {
+  const chat = useDocumentPanelStore((state) =>
+    props.panelKey === null ? undefined : state.chats[props.panelKey],
+  );
+  const keyDocuments = useDocumentPanelStore((state) =>
+    props.panelKey === null ? undefined : state.documents[props.panelKey],
+  );
+
+  const open = props.enabled && chat !== undefined && panelIsOpen(chat);
+  const document = (() => {
+    if (!open || chat === undefined || props.panelKey === null) return null;
+    const documentId = activeTabId(chat);
+    return documentId === null ? null : (keyDocuments?.[documentId] ?? null);
+  })();
+
+  const overlay = usePanelOverlay(open, props.layoutElement);
+  const threadRef = document === null ? null : props.resolveThreadRef(document);
+
+  if (!open || props.panelKey === null || document === null || threadRef === null) return null;
+
+  const panelKey = props.panelKey;
+  const closedTabs = new Set(chat?.closedTabIds ?? []);
+  const visibleDocuments = (chat?.seenDocumentIds ?? [])
+    .filter((id) => !closedTabs.has(id))
+    .map((id) => keyDocuments?.[id])
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
+
+  return (
+    <DocumentPanel
+      document={document}
+      documents={visibleDocuments}
+      threadRef={threadRef}
+      environmentId={props.environmentId}
+      workspaceRoot={props.resolveWorkspaceRoot(document)}
+      overlay={overlay}
+      onOpenTab={(opened) => useDocumentPanelStore.getState().openDocument(panelKey, opened)}
+      onCloseTab={(documentId) => useDocumentPanelStore.getState().closeTab(panelKey, documentId)}
+      onClosePanel={() => useDocumentPanelStore.getState().closePanel(panelKey)}
+    />
+  );
+}
 
 /**
  * Mounts the notebook chat's document panel beside the conversation: it derives the chat's
@@ -38,54 +108,40 @@ export function DocumentPanelHost(props: {
     useDocumentPanelStore.getState().appearDocuments(threadKey, documents);
   }, [isNotebook, threadKey, props.timelineEntries]);
 
-  const chat = useDocumentPanelStore((state) =>
-    threadKey === null ? undefined : state.chats[threadKey],
-  );
-  const threadDocuments = useDocumentPanelStore((state) =>
-    threadKey === null ? undefined : state.documents[threadKey],
-  );
-
-  const open = isNotebook && chat !== undefined && panelIsOpen(chat);
-  const document = (() => {
-    if (!open || chat === undefined || threadKey === null) return null;
-    const documentId = activeTabId(chat);
-    return documentId === null ? null : (threadDocuments?.[documentId] ?? null);
-  })();
-
-  const [overlay, setOverlay] = useState(false);
-  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- derives the overlay decision from the measured content width, only when it changes
-  useEffect(() => {
-    if (!open) return;
-    const element = props.layoutElement;
-    if (element === null) return;
-    const measure = () => {
-      const next = element.clientWidth < OVERLAY_CONTENT_WIDTH;
-      setOverlay((previous) => (previous === next ? previous : next));
-    };
-    measure();
-    return observeResize(element, measure);
-  }, [open, props.layoutElement]);
-
-  if (!open || threadKey === null || props.threadRef === null || document === null) return null;
-
-  // Tabs follow the chat's document order without the closed ones.
-  const closedTabs = new Set(chat?.closedTabIds ?? []);
-  const visibleDocuments = (chat?.seenDocumentIds ?? [])
-    .filter((id) => !closedTabs.has(id))
-    .map((id) => threadDocuments?.[id])
-    .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
-
   return (
-    <DocumentPanel
-      document={document}
-      documents={visibleDocuments}
-      threadRef={props.threadRef}
+    <PanelHostBody
+      panelKey={threadKey}
+      enabled={isNotebook}
       environmentId={props.environmentId}
-      workspaceRoot={props.workspaceRoot}
-      overlay={overlay}
-      onOpenTab={(opened) => useDocumentPanelStore.getState().openDocument(threadKey, opened)}
-      onCloseTab={(documentId) => useDocumentPanelStore.getState().closeTab(threadKey, documentId)}
-      onClosePanel={() => useDocumentPanelStore.getState().closePanel(threadKey)}
+      resolveThreadRef={() => props.threadRef}
+      resolveWorkspaceRoot={() => props.workspaceRoot}
+      layoutElement={props.layoutElement}
+    />
+  );
+}
+
+/**
+ * Detached document panel host for pages outside a chat thread (such as `/artifacts`).
+ * Reuses the exact `DocumentPanel`, `DocumentViewer`, width persistence, and open/close rules
+ * under a detached panel key without navigating away from the current page.
+ */
+export function DetachedDocumentPanelHost(props: {
+  readonly panelKey: string;
+  readonly environmentId: EnvironmentId;
+  readonly resolveWorkspaceRoot: (
+    projectId: ProjectId,
+    document: GeneratedDocument,
+  ) => string | null;
+  readonly layoutElement: HTMLElement | null;
+}) {
+  return (
+    <PanelHostBody
+      panelKey={props.panelKey}
+      enabled
+      environmentId={props.environmentId}
+      resolveThreadRef={(document) => scopeThreadRef(props.environmentId, document.threadId)}
+      resolveWorkspaceRoot={(document) => props.resolveWorkspaceRoot(document.projectId, document)}
+      layoutElement={props.layoutElement}
     />
   );
 }

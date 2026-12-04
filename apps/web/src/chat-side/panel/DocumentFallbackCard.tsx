@@ -8,6 +8,7 @@ import {
   FileSpreadsheetIcon,
   FileTextIcon,
   FolderOpenIcon,
+  GlobeIcon,
   PresentationIcon,
 } from "lucide-react";
 import { msg } from "gt-react";
@@ -15,21 +16,26 @@ import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import { Button } from "~/components/ui/button";
 
-/** The icon a document format reads as; shared by the tabs and the fallback card. */
-export function DocumentFormatIcon({ format, className }: {
+/** The icon a document format reads as; shared by tabs, fallback card, and Artifacts rows. */
+export function DocumentFormatIcon({
+  format,
+  className,
+}: {
   readonly format: GeneratedDocument["format"];
   readonly className?: string | undefined;
 }) {
   const Icon =
-    format === "docx"
+    format === "docx" || format === "md" || format === "pdf"
       ? FileTextIcon
-      : format === "xlsx"
+      : format === "xlsx" || format === "csv"
         ? FileSpreadsheetIcon
         : format === "pptx"
           ? PresentationIcon
-          : format === "zip"
-            ? FileArchiveIcon
-            : FileIcon;
+          : format === "html"
+            ? GlobeIcon
+            : format === "zip"
+              ? FileArchiveIcon
+              : FileIcon;
   return <Icon className={className ?? "size-4 shrink-0 text-icon-muted"} aria-hidden />;
 }
 

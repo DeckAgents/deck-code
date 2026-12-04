@@ -11,8 +11,17 @@ import {
   tabClosed,
   visibleTabIds,
 } from "./documentPanelRules";
-import { activePanelDocument, useDocumentPanelStore } from "./documentPanelStore";
-import { clampPanelWidth, persistPanelWidth, readStoredPanelWidth, type WidthStorage } from "./panelWidth";
+import {
+  ARTIFACTS_PANEL_KEY,
+  activePanelDocument,
+  useDocumentPanelStore,
+} from "./documentPanelStore";
+import {
+  clampPanelWidth,
+  persistPanelWidth,
+  readStoredPanelWidth,
+  type WidthStorage,
+} from "./panelWidth";
 
 function document(fileName: string, documentId = `doc-${fileName}`): GeneratedDocument {
   return {
@@ -139,6 +148,55 @@ describe("document panel store", () => {
     // The record still refreshes, so a later open shows the current file.
     store.getState().openDocument("t1", rebuilt);
     expect(store.getState().documents["t1"]?.["doc-Report.docx"]?.sizeBytes).toBe(99);
+  });
+
+  it("supports a detached panel key for open, switch, tab close, panel close, and removal without touching thread state", () => {
+    const store = useDocumentPanelStore;
+    store.setState({ chats: {}, documents: {} });
+
+    const threadDoc = document("ThreadNotes.docx");
+    const artifactA = document("Q4Budget.xlsx", "doc-budget");
+    const artifactB = document("LaunchDeck.pptx", "doc-deck");
+
+    // Thread panel state stays isolated from the detached Artifacts panel key.
+    store.getState().appearDocuments("env:thread-1", [threadDoc]);
+    expect(activePanelDocument(store.getState(), ARTIFACTS_PANEL_KEY)).toBeNull();
+
+    // Clicking an artifact row opens it in the detached panel.
+    store.getState().openDocument(ARTIFACTS_PANEL_KEY, artifactA);
+    expect(activePanelDocument(store.getState(), ARTIFACTS_PANEL_KEY)?.documentId).toBe(
+      "doc-budget",
+    );
+
+    // Clicking a second artifact opens a tab and switches to it.
+    store.getState().openDocument(ARTIFACTS_PANEL_KEY, artifactB);
+    expect(activePanelDocument(store.getState(), ARTIFACTS_PANEL_KEY)?.documentId).toBe("doc-deck");
+    expect(visibleTabIds(store.getState().chats[ARTIFACTS_PANEL_KEY]!)).toEqual([
+      "doc-budget",
+      "doc-deck",
+    ]);
+
+    // Switching back to the first artifact activates its tab.
+    store.getState().openDocument(ARTIFACTS_PANEL_KEY, artifactA);
+    expect(activePanelDocument(store.getState(), ARTIFACTS_PANEL_KEY)?.documentId).toBe(
+      "doc-budget",
+    );
+
+    // Removing the active document closes its tab and falls back to the remaining tab.
+    store.getState().removeDocument(ARTIFACTS_PANEL_KEY, "doc-budget");
+    expect(activePanelDocument(store.getState(), ARTIFACTS_PANEL_KEY)?.documentId).toBe("doc-deck");
+    expect(store.getState().documents[ARTIFACTS_PANEL_KEY]?.["doc-budget"]).toBeUndefined();
+
+    // Closing the panel hides it without disturbing the thread panel.
+    store.getState().closePanel(ARTIFACTS_PANEL_KEY);
+    expect(activePanelDocument(store.getState(), ARTIFACTS_PANEL_KEY)).toBeNull();
+    expect(activePanelDocument(store.getState(), "env:thread-1")?.documentId).toBe(
+      "doc-ThreadNotes.docx",
+    );
+
+    // Clicking an artifact row again reopens the detached panel.
+    store.getState().openDocument(ARTIFACTS_PANEL_KEY, artifactB);
+    expect(activePanelDocument(store.getState(), ARTIFACTS_PANEL_KEY)?.documentId).toBe("doc-deck");
   });
 });
 
