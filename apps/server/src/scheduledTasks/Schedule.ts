@@ -3,11 +3,20 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
 const MINUTE_MS = 60_000;
+const MAX_MONTHLY_DAY = 28;
 
 export function parseTimeOfDay(value: string): { hour: number; minute: number } | null {
   const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
   if (!match) return null;
   return { hour: Number(match[1]), minute: Number(match[2]) };
+}
+
+function clampMonthlyDay(dayOfMonth: number): number | null {
+  if (!Number.isFinite(dayOfMonth)) return null;
+  const whole = Math.trunc(dayOfMonth);
+  if (whole < 1) return 1;
+  if (whole > MAX_MONTHLY_DAY) return MAX_MONTHLY_DAY;
+  return whole;
 }
 
 export function nextScheduledRunAt(
@@ -25,6 +34,30 @@ export function nextScheduledRunAt(
   if (schedule.type === "interval") {
     // Intervals advance elapsed time, including across daylight-saving changes.
     return DateTime.addDuration(from, Math.max(schedule.everyMs, MIN_SCHEDULED_TASK_INTERVAL_MS));
+  }
+  if (schedule.type === "monthly") {
+    const time = parseTimeOfDay(schedule.timeOfDay);
+    const day = clampMonthlyDay(schedule.dayOfMonth);
+    if (time === null || day === null) return null;
+    const parts = DateTime.toParts(from);
+    for (let monthOffset = 0; monthOffset <= 2; monthOffset += 1) {
+      const zeroBasedMonth = parts.month - 1 + monthOffset;
+      const year = parts.year + Math.floor(zeroBasedMonth / 12);
+      const month = (zeroBasedMonth % 12) + 1;
+      const candidate = DateTime.setParts(from, {
+        year,
+        month,
+        day,
+        hour: time.hour,
+        minute: time.minute,
+        second: 0,
+        millisecond: 0,
+      });
+      if (DateTime.toEpochMillis(candidate) > DateTime.toEpochMillis(from)) {
+        return candidate;
+      }
+    }
+    return null;
   }
 
   const time = parseTimeOfDay(schedule.timeOfDay);
@@ -57,6 +90,18 @@ export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedul
   }
   if (a.type === "webhook") return b.type === "webhook";
   if (a.type === "once") return b.type === "once" && Date.parse(a.runAt) === Date.parse(b.runAt);
+  if (a.type === "monthly") {
+    if (b.type !== "monthly") return false;
+    const aTime = parseTimeOfDay(a.timeOfDay);
+    const bTime = parseTimeOfDay(b.timeOfDay);
+    return (
+      aTime !== null &&
+      bTime !== null &&
+      clampMonthlyDay(a.dayOfMonth) === clampMonthlyDay(b.dayOfMonth) &&
+      aTime.hour === bTime.hour &&
+      aTime.minute === bTime.minute
+    );
+  }
   if (b.type !== "fixed_time") return false;
   // Compare parsed times so padded-hour edits do not reschedule pending runs.
   const aTime = parseTimeOfDay(a.timeOfDay);
@@ -72,11 +117,15 @@ export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedul
 
 const MISSED_FIXED_TIME_GRACE_MS = 10 * MINUTE_MS;
 
+export function isOverdueBeyondGrace(dueAt: DateTime.DateTime, now: DateTime.DateTime): boolean {
+  return DateTime.toEpochMillis(now) - DateTime.toEpochMillis(dueAt) > MISSED_FIXED_TIME_GRACE_MS;
+}
+
 export function isMissedFixedTimeRun(
   schedule: ScheduledTaskSchedule,
   dueAt: DateTime.DateTime,
   now: DateTime.DateTime,
 ): boolean {
-  if (schedule.type !== "fixed_time") return false;
-  return DateTime.toEpochMillis(now) - DateTime.toEpochMillis(dueAt) > MISSED_FIXED_TIME_GRACE_MS;
+  if (schedule.type !== "fixed_time" && schedule.type !== "monthly") return false;
+  return isOverdueBeyondGrace(dueAt, now);
 }
