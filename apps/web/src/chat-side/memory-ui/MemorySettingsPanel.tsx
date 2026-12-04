@@ -173,7 +173,7 @@ export function MemorySettingsPanel() {
         <SettingsRow
           title={gt("Remember across conversations")}
           description={gt(
-            "Save helpful details from your chats and notebooks. Turning this off stops saving and using memory.",
+            "Save helpful details from your chats and notebooks. Chats without a notebook remember only personal facts. Turning this off stops saving and using memory.",
           )}
           control={
             <Switch
