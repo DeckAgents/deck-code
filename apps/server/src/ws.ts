@@ -109,6 +109,9 @@ import {
   ThreadId,
   ProjectId,
   type TerminalMetadataStreamEvent,
+  type ChatDocumentContainer,
+  ChatDocumentRequestError,
+  DEFAULT_CHAT_CONTAINER_TITLE,
   type MemoryFactView,
   MemoryRequestError,
   type PullRequestRef,
@@ -188,6 +191,7 @@ import {
 } from "./orchestration-v2/WireProjection.ts";
 import { dedupeSnapshotBodies } from "@deckcode/shared/orchestrationV2DedupedBodies";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
+import * as ChatDocumentStore from "./documents/ChatDocumentStore.ts";
 import * as ChatMemoryStore from "./memory/ChatMemoryStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
@@ -1479,6 +1483,12 @@ const toMemoryRequestError = (operation: string) => (cause: unknown) =>
     detail: cause instanceof Error ? cause.message : "The memory store request failed.",
   });
 
+const toChatDocumentRequestError = (operation: string) => (cause: unknown) =>
+  new ChatDocumentRequestError({
+    operation,
+    detail: cause instanceof Error ? cause.message : "The chat document store request failed.",
+  });
+
 /** Keeps storage internals out of the wire; the settings page only renders the readable fields. */
 const toMemoryFactView = (
   fact: ChatMemoryStore.MemoryFactRecord,
@@ -1520,6 +1530,9 @@ export const layerWsRpc = (
       // The memory store is stateless SQL over the same connection; built per socket it shares the
       // engine's own layer semantics without re-wiring the server-wide composition.
       const chatMemory = yield* ChatMemoryStore.make.pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+      );
+      const chatDocuments = yield* ChatDocumentStore.make.pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
       );
       const projectService = yield* ProjectService.ProjectService;
@@ -2103,6 +2116,26 @@ export const layerWsRpc = (
         return { facts: facts.map((fact) => toMemoryFactView(fact, containerTitles)) };
       });
 
+      const listChatDocuments = Effect.fn("ws.chatDocumentsList")(function* () {
+        const rows = yield* chatDocuments.listAllLive();
+        const containersById = new Map<ProjectId, ChatDocumentContainer>();
+        for (const row of rows) {
+          if (!containersById.has(row.document.projectId)) {
+            containersById.set(row.document.projectId, {
+              projectId: row.document.projectId,
+              title: row.isDefaultChat
+                ? DEFAULT_CHAT_CONTAINER_TITLE
+                : (row.containerTitle ?? DEFAULT_CHAT_CONTAINER_TITLE),
+              isDefaultChat: row.isDefaultChat,
+            });
+          }
+        }
+        return {
+          documents: rows.map((row) => row.document),
+          containers: [...containersById.values()],
+        };
+      });
+
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -2169,6 +2202,15 @@ export const layerWsRpc = (
                 .pipe(Stream.filter(isMemoryFactSavedStoredEvent));
             }),
           ).pipe(Stream.mapError(toMemoryRequestError(WS_METHODS.memorySubscribeSaved))),
+        [WS_METHODS.chatDocumentsList]: () =>
+          listChatDocuments().pipe(
+            Effect.mapError(toChatDocumentRequestError(WS_METHODS.chatDocumentsList)),
+          ),
+        [WS_METHODS.chatDocumentsDelete]: (input) =>
+          chatDocuments.softDelete(input.documentId).pipe(
+            Effect.map((deleted) => ({ deleted })),
+            Effect.mapError(toChatDocumentRequestError(WS_METHODS.chatDocumentsDelete)),
+          ),
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,
@@ -3188,6 +3230,13 @@ export const layerWsRpc = (
           }),
         [WS_METHODS.projectsEnsureScratch]: () =>
           managedFolders.ensureScratchProject.pipe(
+            Effect.mapError(
+              (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+            ),
+          ),
+        [WS_METHODS.projectsEnsureDefaultChat]: () =>
+          projectService.ensureDefaultChatContainer().pipe(
+            Effect.map((project) => ({ projectId: project.id })),
             Effect.mapError(
               (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
             ),

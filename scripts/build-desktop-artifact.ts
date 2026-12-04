@@ -1006,6 +1006,8 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/apple-speech/**/*",
   "!apps/desktop/prod-resources/speech-models",
   "!apps/desktop/prod-resources/speech-models/**/*",
+  "!apps/desktop/prod-resources/opencode",
+  "!apps/desktop/prod-resources/opencode/**/*",
   "!apps/desktop/prod-resources/windows-server",
   "!apps/desktop/prod-resources/windows-server/**/*",
   "!apps/desktop/prod-resources/wsl-runtime.tar.gz",
@@ -1131,6 +1133,9 @@ export const LINUX_BROWSER_SECRET_EXTRA_RESOURCES = [
 ] as const;
 export const MAC_APPLE_SPEECH_EXTRA_RESOURCES = [
   { from: "apps/desktop/prod-resources/apple-speech", to: "apple-speech" },
+] as const;
+export const BUNDLED_OPENCODE_EXTRA_RESOURCES = [
+  { from: "apps/desktop/prod-resources/opencode", to: "opencode" },
 ] as const;
 
 export interface MacPasskeySigningConfiguration {
@@ -2639,6 +2644,92 @@ export class BundledSpeechModelDownloadError extends Schema.TaggedError<BundledS
   }
 }
 
+export class BundledOpenCodeStageError extends Schema.TaggedError<BundledOpenCodeStageError>()(
+  "BundledOpenCodeStageError",
+  {
+    sourcePath: Schema.String,
+    detail: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Bundled OpenCode binary (${this.sourcePath}) could not be staged: ${this.detail}`;
+  }
+}
+
+export function bundledOpenCodeExecutableName(platform: typeof BuildPlatform.Type): string {
+  return platform === "win" ? "opencode.exe" : "opencode";
+}
+
+/**
+ * Stages a pre-verified OpenCode binary into `prod-resources/opencode/` with a `.sha256` sidecar
+ * when `DECKCODE_BUNDLED_OPENCODE_PATH` is configured. Otherwise leaves the installer slim so
+ * OpenCode is downloaded once at install time.
+ */
+export const stageBundledOpenCode = Effect.fn("stageBundledOpenCode")(function* (input: {
+  readonly stageResourcesDir: string;
+  readonly platform: typeof BuildPlatform.Type;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const sourcePath = (yield* Config.String("DECKCODE_BUNDLED_OPENCODE_PATH").pipe(
+    Config.withDefault(""),
+    Effect.orDie,
+  )).trim();
+  if (sourcePath.length === 0) {
+    return { bundled: false as const, sizeBytes: 0 };
+  }
+  const expectedSha256 = (yield* Config.String("DECKCODE_BUNDLED_OPENCODE_SHA256").pipe(
+    Config.withDefault(""),
+    Effect.orDie,
+  ))
+    .trim()
+    .toLowerCase();
+
+  const bytes = yield* fs.readFile(sourcePath).pipe(
+    Effect.mapError(
+      (cause) =>
+        new BundledOpenCodeStageError({
+          sourcePath,
+          detail: cause instanceof Error ? cause.message : String(cause),
+        }),
+    ),
+  );
+  const actualSha256 = NodeCrypto.createHash("sha256").update(bytes).digest("hex").toLowerCase();
+  if (expectedSha256.length > 0 && actualSha256 !== expectedSha256) {
+    return yield* new BundledOpenCodeStageError({
+      sourcePath,
+      detail: `SHA-256 mismatch: expected ${expectedSha256}, got ${actualSha256}`,
+    });
+  }
+
+  const exeName = bundledOpenCodeExecutableName(input.platform);
+  const targetDir = path.join(input.stageResourcesDir, "opencode");
+  const targetPath = path.join(targetDir, exeName);
+  const sidecarPath = `${targetPath}.sha256`;
+  yield* fs.makeDirectory(targetDir, { recursive: true });
+  yield* Effect.tryPromise({
+    try: () => NodeFSP.writeFile(targetPath, bytes, { mode: 0o755 }),
+    catch: (cause) =>
+      new BundledOpenCodeStageError({
+        sourcePath,
+        detail: cause instanceof Error ? cause.message : String(cause),
+      }),
+  });
+  yield* fs.writeFileString(sidecarPath, `${actualSha256}  ${exeName}\n`).pipe(
+    Effect.mapError(
+      (cause) =>
+        new BundledOpenCodeStageError({
+          sourcePath,
+          detail: cause instanceof Error ? cause.message : String(cause),
+        }),
+    ),
+  );
+  yield* Effect.log(
+    `[desktop-artifact] Staged bundled OpenCode binary (${bytes.byteLength} bytes, sha256=${actualSha256.slice(0, 12)}...).`,
+  );
+  return { bundled: true as const, sizeBytes: bytes.byteLength };
+});
+
 async function downloadBundledSpeechModel(input: {
   readonly url: string;
   readonly filename: string;
@@ -2984,6 +3075,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     | undefined,
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
+  openCodeBundled = false,
 ) {
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
@@ -3016,6 +3108,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     extraResources: [
       ...DESKTOP_EXTRA_RESOURCES,
       { from: "apps/desktop/prod-resources/speech-models", to: "speech-models" },
+      ...(openCodeBundled ? BUNDLED_OPENCODE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_CAPTURE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_BROWSER_SECRET_EXTRA_RESOURCES : []),
       ...(platform === "mac" ? MAC_APPLE_SPEECH_EXTRA_RESOURCES : []),
@@ -4065,6 +4158,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     verbose: options.verbose,
   });
   yield* stageBundledSpeechModels({ stageResourcesDir });
+  const stagedOpenCode = yield* stageBundledOpenCode({
+    stageResourcesDir,
+    platform: options.platform,
+  });
 
   yield* assertPlatformBuildResources(
     options.platform,
@@ -4168,6 +4265,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
         : undefined,
       bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
       options.arch,
+      stagedOpenCode.bundled,
     ),
     dependencies: stageDependencies,
     devDependencies: {

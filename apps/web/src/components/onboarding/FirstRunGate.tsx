@@ -6,6 +6,11 @@ import { useGT } from "gt-react";
 import { useEffect, useState } from "react";
 
 import {
+  hasResolvedFreeOpenCodeModel,
+  resolveFirstRunDecisionWithFreeEngine,
+  usePerModeDefaultModels,
+} from "../../chat-side/free-engine";
+import {
   ensureClientSettingsHydrated,
   useClientSettings,
   useClientSettingsHydrationStatus,
@@ -22,7 +27,11 @@ import {
 import { useAllEnvironmentShellsBootstrapped, useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { environmentProjects } from "../../state/projects";
-import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../../state/server";
+import {
+  primaryServerConfigAtom,
+  primaryServerProvidersAtom,
+  primaryServerWelcomeAtom,
+} from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import { environmentThreadShells } from "../../state/threads";
 import { Button } from "../ui/button";
@@ -85,9 +94,11 @@ export function FirstRunGate({
   const threadCount = useAtomValue(threadCountAtom);
   const soleThread = useAtomValue(soleThreadAtom);
   const serverConfig = useAtomValue(primaryServerConfigAtom);
+  const serverProviders = useAtomValue(primaryServerProvidersAtom);
   const serverWelcome = useAtomValue(primaryServerWelcomeAtom);
   const primaryShellLive = useAtomValue(primaryShellLiveAtom);
   const workspaceEvidenceLive = useAtomValue(workspaceEvidenceLiveAtom);
+  const freeModelResolved = hasResolvedFreeOpenCodeModel(serverProviders);
   const [gateState, setGateState] = useState<FirstRunGateState>(() => ({
     decision:
       (!enabled && !hostedStatic) || (hydrated && onboardingCompletedAt !== null)
@@ -96,6 +107,7 @@ export function FirstRunGate({
     stalled: false,
   }));
   const { decision, stalled } = gateState;
+  usePerModeDefaultModels(hydrated && !hostedStatic);
   const settingsReadFailed = hydrationStatus === "failed" || hydrationStatus === "retrying";
   // The server's sole cwd-bootstrap project/thread still counts as fresh so npx deck users see onboarding.
   const serverCwd = serverConfig?.cwd ?? null;
@@ -113,7 +125,7 @@ export function FirstRunGate({
       threads: soleThread === null ? [] : [soleThread],
     });
 
-  const { decision: nextDecision, persistCompletion } = hostedStatic
+  const baseDecision = hostedStatic
     ? resolveHostedFirstRunDecision(hydrated)
     : resolveFirstRunDecision({
         enabled,
@@ -132,6 +144,11 @@ export function FirstRunGate({
         projectCount: projects.length,
         threadCount,
       });
+  const { decision: nextDecision, persistCompletion } = resolveFirstRunDecisionWithFreeEngine({
+    decision: baseDecision.decision,
+    persistCompletion: baseDecision.persistCompletion,
+    freeModelResolved,
+  });
 
   if (hydrated) {
     const transitioned = transitionFirstRunGateState(gateState, {

@@ -1,4 +1,4 @@
-import { ProviderInstanceId, ThreadId } from "@deckcode/contracts";
+import { type NotebookKind, ProviderInstanceId, ThreadId } from "@deckcode/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -10,6 +10,7 @@ import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { CHAT_MODE_MCP_CAPABILITY } from "./chatToolPolicy.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpProviderSession from "@deckcode/provider-core/server/mcpSession";
 import { routineSpan } from "@deckcode/shared/observability";
@@ -21,6 +22,8 @@ export interface McpCredentialRequest {
   readonly browserToolsAvailable?: boolean;
   readonly capabilities?: ReadonlySet<McpInvocationContext.McpCapability>;
   readonly subagent?: boolean;
+  /** Owning project's kind; `"chat"` restricts capabilities and advertised MCP tools. */
+  readonly projectKind?: NotebookKind | undefined;
 }
 
 export interface McpIssuedCredential {
@@ -125,7 +128,17 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
       const providerSessionId = yield* random.uuidV4();
       const rawToken = yield* random.randomBytes(32).pipe(Effect.map(tokenFromBytes), Effect.orDie);
       const tokenHash = yield* hashToken(rawToken);
-      const browserToolsAvailable = request.browserToolsAvailable ?? true;
+      const isChatMode = request.projectKind === "chat";
+      const browserToolsAvailable = isChatMode ? false : (request.browserToolsAvailable ?? true);
+      const capabilities = isChatMode
+        ? new Set<McpInvocationContext.McpCapability>([CHAT_MODE_MCP_CAPABILITY])
+        : new Set<McpInvocationContext.McpCapability>([
+            "orchestration",
+            "worktree",
+            "pull-requests",
+            "issues",
+            ...(request.capabilities ?? (browserToolsAvailable ? (["preview"] as const) : [])),
+          ]);
       const scope: McpInvocationContext.McpThreadInvocationScope = {
         environmentId,
         requestNamespace: providerSessionId,
@@ -136,13 +149,8 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
           subagent: request.subagent === true,
         },
         client: undefined,
-        capabilities: new Set<McpInvocationContext.McpCapability>([
-          "orchestration",
-          "worktree",
-          "pull-requests",
-          "issues",
-          ...(request.capabilities ?? (browserToolsAvailable ? (["preview"] as const) : [])),
-        ]),
+        capabilities,
+        ...(request.projectKind === undefined ? {} : { projectKind: request.projectKind }),
         issuedAt: issuedAlive.wallMs,
       };
       yield* SynchronizedRef.update(state, ({ records }) => {
@@ -243,6 +251,15 @@ export const layer = Layer.effect(McpSessionRegistry, make);
 
 export const touchActiveMcpThread = (threadId: ThreadId): Effect.Effect<void> =>
   activeMcpSessionRegistry ? activeMcpSessionRegistry.touch(threadId) : Effect.void;
+
+export const resolveActiveMcpProjectKind = (
+  authorizationHeader: string | undefined,
+): Effect.Effect<NotebookKind | undefined> => {
+  if (!activeMcpSessionRegistry || authorizationHeader === undefined) return Effect.undefined;
+  const rawToken = authorizationHeader.replace(/^Bearer\s+/i, "").trim();
+  if (rawToken.length === 0) return Effect.undefined;
+  return activeMcpSessionRegistry.resolve(rawToken).pipe(Effect.map((scope) => scope?.projectKind));
+};
 
 export const __testing = {
   make: makeWithOptions,

@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { isElectron } from "../env";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { ChatEmptyHero } from "../chat-side/notebooks/ChatEmptyHero";
+import { useEnsureDefaultChatContainer } from "../chat-side/notebooks/useEnsureDefaultChatContainer";
 import { filterChatSideProjects } from "../chat-side/mode/chatSideMode";
 import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
@@ -23,7 +24,7 @@ import {
   useProjects,
   useVisibleThreadShells,
 } from "../state/entities";
-import { useEnvironments } from "../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
@@ -42,12 +43,20 @@ function IndexDraftLanding() {
   const { available, mode } = useChatSideMode();
   const threads = useVisibleThreadShells();
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const handleNewThread = useNewThreadHandler();
+  const ensureDefaultChatContainer = useEnsureDefaultChatContainer();
   const router = useRouter();
   // Read at effect time; this page can stay mounted while the router is already navigating away.
   const isStillOnIndex = useEffectEvent(() => router.state.location.pathname === "/");
   const startedAttemptRef = useRef<number | null>(null);
+  const ensuredAttemptRef = useRef<number | null>(null);
   const [startState, setStartState] = useState({ failed: false, retryRequest: 0 });
+  const [defaultContainerState, setDefaultContainerState] = useState({
+    ensuring: false,
+    failed: false,
+    retryRequest: 0,
+  });
 
   const showNotebooks = available && mode === "chat";
   const mostRecentProject =
@@ -59,6 +68,7 @@ function IndexDraftLanding() {
       "updated_at",
     )[0] ?? null;
   const attempt = startState.retryRequest;
+  const ensureAttempt = defaultContainerState.retryRequest;
 
   // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index
   useEffect(() => {
@@ -82,6 +92,48 @@ function IndexDraftLanding() {
       });
   }, [attempt, handleNewThread, mostRecentProject]);
 
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- lazily ensures the default Chats container and opens a ready composer on a fresh Chat-mode profile
+  useEffect(() => {
+    if (
+      !showNotebooks ||
+      mostRecentProject !== null ||
+      !bootstrapped ||
+      primaryEnvironmentId === null ||
+      ensuredAttemptRef.current === ensureAttempt ||
+      !isStillOnIndex()
+    ) {
+      return;
+    }
+    ensuredAttemptRef.current = ensureAttempt;
+    setDefaultContainerState((state) => ({ ...state, ensuring: true, failed: false }));
+    void ensureDefaultChatContainer(primaryEnvironmentId, { silent: true })
+      .then((projectRef) => {
+        if (!isStillOnIndex()) return;
+        if (projectRef === null) {
+          setDefaultContainerState((state) => ({ ...state, ensuring: false, failed: true }));
+          return;
+        }
+        return handleNewThread(projectRef, { replace: true }).then((opened) => {
+          if (opened === null && isStillOnIndex()) {
+            setDefaultContainerState((state) => ({ ...state, ensuring: false, failed: true }));
+          }
+        });
+      })
+      .catch(() => {
+        if (isStillOnIndex()) {
+          setDefaultContainerState((state) => ({ ...state, ensuring: false, failed: true }));
+        }
+      });
+  }, [
+    bootstrapped,
+    ensureAttempt,
+    ensureDefaultChatContainer,
+    handleNewThread,
+    mostRecentProject,
+    primaryEnvironmentId,
+    showNotebooks,
+  ]);
+
   if (mostRecentProject !== null) {
     return startState.failed ? (
       <DraftStartError
@@ -94,8 +146,26 @@ function IndexDraftLanding() {
       />
     ) : null;
   }
-  if (available && mode === "chat") {
-    return bootstrapped ? <ChatEmptyHero /> : null;
+  if (showNotebooks) {
+    if (!bootstrapped || (primaryEnvironmentId !== null && !defaultContainerState.failed)) {
+      return null;
+    }
+    return (
+      <ChatEmptyHero
+        starting={defaultContainerState.ensuring}
+        onStartChat={
+          primaryEnvironmentId === null
+            ? undefined
+            : () => {
+                setDefaultContainerState((state) => ({
+                  ensuring: true,
+                  failed: false,
+                  retryRequest: state.retryRequest + 1,
+                }));
+              }
+        }
+      />
+    );
   }
   // A pending environment cannot prove the workspace is empty.
   return bootstrapped ? <NoProjectsHero /> : null;

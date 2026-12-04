@@ -54,6 +54,7 @@ import {
   toolOutcome,
 } from "../telemetry/ProviderDimensions.ts";
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { isMcpToolAllowedForProjectKind } from "./chatToolPolicy.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
@@ -398,7 +399,9 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const forge =
       limited.thread === undefined
         ? undefined
-        : yield* Cache.get(forgeOfThread, limited.thread.threadId);
+        : limited.projectKind === "chat"
+          ? false
+          : yield* Cache.get(forgeOfThread, limited.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
     return {
       ...limited,
@@ -1443,6 +1446,44 @@ const provideRegistrationServices = <Services>() =>
     ),
   );
 
+/** Refuses coding-only MCP tools when invoked from a `"chat"` project thread. */
+const withProjectKindToolGuard = Effect.fn("McpHttpServer.withProjectKindToolGuard")(function* <
+  A,
+  E,
+  R,
+>(registration: Effect.Effect<A, E, R>) {
+  const server = yield* McpServer.McpServer;
+  const addTool: McpServer.McpServer["Service"]["addTool"] = Effect.fn("McpServer.addTool", {
+    attributes: routineSpan,
+  })(function (options) {
+    const toolName = options.tool.name;
+    const handle = Effect.fnUntraced(function* (payload: unknown) {
+      const scopeOption = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
+      const scope = Option.getOrUndefined(scopeOption);
+      if (
+        scope?.projectKind === "chat" &&
+        !isMcpToolAllowedForProjectKind(toolName, "chat", {
+          exposureMode: scope.toolExposure,
+        })
+      ) {
+        return new McpSchema.CallToolResult({
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: `Tool '${toolName}' is not available in chat mode.`,
+            },
+          ],
+        });
+      }
+      return yield* options.handle(payload);
+    });
+    return server.addTool({ ...options, handle });
+  });
+  const guardedServer = McpServer.McpServer.of({ ...server, addTool });
+  return yield* registration.pipe(Effect.provideService(McpServer.McpServer, guardedServer));
+});
+
 /**
  * Tools declare their handler services as request-level dependencies. Those
  * built with the server are provided here; `McpInvocationContext` is left to
@@ -1456,8 +1497,13 @@ export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, 
     withToolAnalytics(
       withToolResultCapture(
         withToolSpans(
-          withClientInput(
-            withAdvertisedSchemas(toolkit, McpServer.registerToolkit(decodeAsAdvertised(toolkit))),
+          withProjectKindToolGuard(
+            withClientInput(
+              withAdvertisedSchemas(
+                toolkit,
+                McpServer.registerToolkit(decodeAsAdvertised(toolkit)),
+              ),
+            ),
           ),
         ),
       ),
@@ -1476,9 +1522,9 @@ const imageToolRegistration = <Tools extends Record<string, Tool.Any>, A, E, R, 
   register: Effect.Effect<A, E, R>,
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
 ) =>
-  Layer.effectDiscard(withToolAnalytics(withToolResultCapture(withToolSpans(register)))).pipe(
-    Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)),
-  );
+  Layer.effectDiscard(
+    withToolAnalytics(withToolResultCapture(withToolSpans(withProjectKindToolGuard(register)))),
+  ).pipe(Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)));
 
 export const layerHtmlToolkit = Layer.mergeAll(
   toolkitRegistration(HtmlRenderToolkit, HtmlHandlers.layerRender),
@@ -1720,6 +1766,13 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
             new McpSchema.InvalidParams({ message: `Cannot invoke '${name}' via tool_call.` }),
           );
         }
+        if (invocation.projectKind === "chat" && !isMcpToolAllowedForProjectKind(name, "chat")) {
+          return Effect.fail(
+            new McpSchema.InvalidParams({
+              message: `Tool '${name}' is not available in chat mode.`,
+            }),
+          );
+        }
         const rawArgs = record?.arguments;
         if (
           rawArgs !== undefined &&
@@ -1804,12 +1857,20 @@ const layerDeferredListing = McpServer.visibility(
     return Effect.fnUntraced(function* ({ method, target, headers }: McpServer.MiddlewareOptions) {
       if (method !== "tools/list") return true;
       const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
-      const providerSessionId = Option.getOrUndefined(scope)?.thread?.providerSessionId;
+      const scopeValue = Option.getOrUndefined(scope);
+      const providerSessionId = scopeValue?.thread?.providerSessionId;
+      const projectKind = scopeValue?.projectKind;
       const mode = parseMcpToolExposureMode(headers[MCP_TOOL_EXPOSURE_HEADER]);
+      if (
+        projectKind === "chat" &&
+        !isMcpToolAllowedForProjectKind(target, "chat", { exposureMode: mode })
+      ) {
+        return false;
+      }
       if (mode === undefined || providerSessionId === undefined) {
         return target !== McpToolExposure.TOOL_SEARCH && target !== McpToolExposure.TOOL_CALL;
       }
-      return exposure.isListed(providerSessionId, target, mode);
+      return exposure.isListed(providerSessionId, target, mode, projectKind);
     });
   }),
   { global: true },

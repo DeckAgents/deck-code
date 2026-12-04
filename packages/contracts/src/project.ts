@@ -183,6 +183,8 @@ export const Project = Schema.Struct({
   title: TrimmedNonEmptyString,
   /** "chat" is a notebook: a project without a repository that holds conversations and files. */
   kind: Schema.optional(Schema.Literals(["chat", "code"])),
+  /** The profile's one default chat container. Absent means false. */
+  isDefaultChat: Schema.optional(Schema.Boolean),
   workspaceRoot: TrimmedNonEmptyString,
   repositoryIdentity: Schema.optional(Schema.NullOr(RepositoryIdentity)),
   faviconPath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
@@ -212,6 +214,8 @@ export const ProjectCreatePayload = Schema.Struct({
   title: TrimmedNonEmptyString,
   /** "chat" marks a notebook; absent means a Code-side project. */
   kind: Schema.optional(Schema.Literals(["chat", "code"])),
+  /** Creates the profile's default chat container; absent means false. */
+  isDefaultChat: Schema.optional(Schema.Boolean),
   workspaceRoot: TrimmedNonEmptyString,
   createWorkspaceRootIfMissing: Schema.optional(Schema.Boolean),
   defaultThreadEnvMode: Schema.optional(Schema.NullOr(ThreadEnvMode)),

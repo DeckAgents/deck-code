@@ -146,6 +146,44 @@ export const GeneratedDocument = Schema.Struct({
 });
 export type GeneratedDocument = typeof GeneratedDocument.Type;
 
+export const ChatDocumentContainer = Schema.Struct({
+  projectId: ProjectId,
+  title: Schema.String,
+  isDefaultChat: Schema.Boolean,
+});
+export type ChatDocumentContainer = typeof ChatDocumentContainer.Type;
+
+export const ChatDocumentListInput = Schema.Struct({});
+export type ChatDocumentListInput = typeof ChatDocumentListInput.Type;
+
+export const ChatDocumentListResult = Schema.Struct({
+  documents: Schema.Array(GeneratedDocument),
+  containers: Schema.Array(ChatDocumentContainer),
+});
+export type ChatDocumentListResult = typeof ChatDocumentListResult.Type;
+
+export const ChatDocumentDeleteInput = Schema.Struct({
+  documentId: DocumentId,
+});
+export type ChatDocumentDeleteInput = typeof ChatDocumentDeleteInput.Type;
+
+export const ChatDocumentDeleteResult = Schema.Struct({
+  deleted: Schema.Boolean,
+});
+export type ChatDocumentDeleteResult = typeof ChatDocumentDeleteResult.Type;
+
+export class ChatDocumentRequestError extends Schema.TaggedError<ChatDocumentRequestError>()(
+  "ChatDocumentRequestError",
+  {
+    operation: Schema.String,
+    detail: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Chat document request '${this.operation}' failed: ${this.detail}`;
+  }
+}
+
 export const DocumentBuildErrorCode = Schema.Literals([
   "unsupported_format",
   "invalid_content",
@@ -282,6 +320,9 @@ export const CHAT_SIDE_FIRST_USE_NOTE_KEY = "deckcode.chatSide.memoryFirstUseNot
 export const DEFAULT_CHAT_SIDE_MODE: ChatSideMode = "chat";
 export const DEFAULT_PANEL_WIDTH = 420;
 export const DOCUMENTS_DIRECTORY_NAME = "Deck Code";
+/** The container a chat lands in when the profile has no notebook to put it in. */
+export const DEFAULT_CHAT_CONTAINER_TITLE = "Chats";
+export const DEFAULT_CHAT_CONTAINER_FOLDER = "Chats";
 export const CHAT_SIDE_FEATURE_FLAG = "chat_side";
 
 /** Whether a project row is a notebook. Absent `kind` is a Code-side project. */

@@ -454,6 +454,11 @@ import {
   TextGeneratorError,
 } from "./settings.ts";
 import {
+  ChatDocumentDeleteInput,
+  ChatDocumentDeleteResult,
+  ChatDocumentListInput,
+  ChatDocumentListResult,
+  ChatDocumentRequestError,
   MemoryDeleteFactResult,
   MemoryForgetEverythingResult,
   MemoryListFactsResult,
@@ -538,6 +543,7 @@ export const WS_METHODS = {
   projectsWriteFile: "projects.writeFile",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
+  projectsEnsureDefaultChat: "projects.ensureDefaultChat",
   projectsCreateNew: "projects.createNew",
   projectsCreateNotebook: "projects.createNotebook",
   projectsCreateFromThread: "projects.createFromThread",
@@ -784,6 +790,9 @@ export const WS_METHODS = {
   memoryGetSettings: "memory.getSettings",
   memorySetEnabled: "memory.setEnabled",
   memorySubscribeSaved: "memory.subscribeSaved",
+
+  chatDocumentsList: "chatDocuments.list",
+  chatDocumentsDelete: "chatDocuments.delete",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
@@ -1845,6 +1854,12 @@ const WsProjectsEnsureScratchRpc = Rpc.make(WS_METHODS.projectsEnsureScratch, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsEnsureDefaultChatRpc = Rpc.make(WS_METHODS.projectsEnsureDefaultChat, {
+  payload: Schema.Struct({}),
+  success: ProjectEnsureScratchResult,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
   payload: ProjectCreateNewInput,
   success: ProjectCreateNewResult,
@@ -2689,6 +2704,18 @@ const WsMemorySubscribeSavedRpc = Rpc.make(WS_METHODS.memorySubscribeSaved, {
   stream: true,
 });
 
+const WsChatDocumentsListRpc = Rpc.make(WS_METHODS.chatDocumentsList, {
+  payload: ChatDocumentListInput,
+  success: ChatDocumentListResult,
+  error: Schema.Union([ChatDocumentRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsChatDocumentsDeleteRpc = Rpc.make(WS_METHODS.chatDocumentsDelete, {
+  payload: ChatDocumentDeleteInput,
+  success: ChatDocumentDeleteResult,
+  error: Schema.Union([ChatDocumentRequestError, EnvironmentAuthorizationError]),
+});
+
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "deck/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -2730,6 +2757,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsMemoryGetSettingsRpc,
   WsMemorySetEnabledRpc,
   WsMemorySubscribeSavedRpc,
+  WsChatDocumentsListRpc,
+  WsChatDocumentsDeleteRpc,
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
@@ -2875,6 +2904,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
   WsProjectsEnsureScratchRpc,
+  WsProjectsEnsureDefaultChatRpc,
   WsProjectsCreateNewRpc,
   WsProjectsCreateNotebookRpc,
   WsProjectsCreateFromThreadRpc,

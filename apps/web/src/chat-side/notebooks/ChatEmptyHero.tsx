@@ -1,13 +1,18 @@
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { T, useGT } from "gt-react";
-import { BookOpenIcon } from "lucide-react";
 
 import { isElectron } from "../../env";
+import { Button } from "../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 
-export function ChatEmptyHero() {
+export interface ChatEmptyHeroProps {
+  readonly onStartChat?: (() => void) | undefined;
+  readonly starting?: boolean | undefined;
+}
+
+export function ChatEmptyHero({ onStartChat, starting = false }: ChatEmptyHeroProps) {
   const gt = useGT();
   const contentArea = workspaceAreaProps("home", 1, gt("Home"));
   return (
@@ -22,23 +27,18 @@ export function ChatEmptyHero() {
           <div className="w-full max-w-lg px-8 py-12">
             <EmptyHeader className="max-w-none">
               <EmptyTitle>
-                <T>Pick a notebook or start a new chat.</T>
+                <T>Ready when you are.</T>
               </EmptyTitle>
               <EmptyDescription>
-                <T>
-                  Notebooks keep conversations and generated files together. New files are saved
-                  under Documents/Deck Code.
-                </T>
+                <T>Ask a question, think something through, or ask for a document.</T>
               </EmptyDescription>
-              <a
-                href="https://deckcode.app/docs/notebooks"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-              >
-                <BookOpenIcon className="size-3.5" />
-                <T>Learn about notebooks</T>
-              </a>
+              {onStartChat ? (
+                <div className="mt-5 flex justify-center">
+                  <Button size="sm" disabled={starting} onClick={onStartChat}>
+                    {starting ? <T>Opening chat...</T> : <T>Start chatting</T>}
+                  </Button>
+                </div>
+              ) : null}
             </EmptyHeader>
           </div>
         </Empty>

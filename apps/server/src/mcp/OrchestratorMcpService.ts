@@ -71,6 +71,7 @@ import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@deckc
 import { backgroundWorkHoldsCompletion } from "@deckcode/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@deckcode/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@deckcode/shared/projectSettings";
+import { resolveEffectiveProjectDefaultModelSelection } from "../orchestration-v2/modeModelRouting.ts";
 import { formatThreadLink } from "@deckcode/shared/threadLinks";
 import { threadPullRequestUpdatedAtMs } from "@deckcode/shared/threadPullRequests";
 import {
@@ -1386,8 +1387,10 @@ const make = Effect.gen(function* () {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
     );
-    const selection = resolveProjectSettings(settings, project.id, project).settings
-      .defaultModelSelection;
+    const selection = resolveEffectiveProjectDefaultModelSelection({
+      projectKind: project.kind,
+      resolvedSettings: resolveProjectSettings(settings, project.id, project),
+    });
     if (selection === null)
       return yield* failure(
         "invalid_request",

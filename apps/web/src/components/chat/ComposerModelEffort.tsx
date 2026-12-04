@@ -14,6 +14,12 @@ import { type ReactNode, useRef } from "react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import {
+  FreeEngineModelLine,
+  UnreachableProviderNotice,
+  formatComposerOneLineModel,
+  type ComposerOneLineModelDisplay,
+} from "~/chat-side/free-engine";
+import {
   Menu,
   MenuPopup,
   MenuRadioGroup,
@@ -521,6 +527,19 @@ function PermissionsMenu(props: {
   );
 }
 
+export { FreeEngineModelLine, UnreachableProviderNotice, formatComposerOneLineModel };
+
+/** Describes the one-line composer picker label ("Free (OpenCode)" or "<Provider> / <Model>"). */
+export function describeComposerModelLine(input: {
+  readonly driver: string | null | undefined;
+  readonly providerLabel: string | null | undefined;
+  readonly modelSlug: string | null | undefined;
+  readonly modelLabel: string | null | undefined;
+  readonly reachable: boolean;
+}): ComposerOneLineModelDisplay {
+  return formatComposerOneLineModel(input);
+}
+
 /** The model picker's footer: effort, speed, and options on the left, permissions on the right. */
 export function ComposerPickerFooter(props: {
   traits: TraitsSelectionInput | null;
@@ -529,7 +548,17 @@ export function ComposerPickerFooter(props: {
   onRuntimeModeChange: (mode: RuntimeMode) => void;
   /** Notebooks have no engine approvals, so the footer drops the permissions control. */
   showPermissions?: boolean;
+  /** Shows one plain sentence plus an "Add a key" action when no provider is reachable. */
+  providerUnreachable?: boolean;
+  onAddKey?: () => void;
 }) {
+  if (props.providerUnreachable) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
+        <UnreachableProviderNotice {...(props.onAddKey ? { onAddKey: props.onAddKey } : {})} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
       {props.traits ? <EffortAndOptionsControls traits={props.traits} /> : null}

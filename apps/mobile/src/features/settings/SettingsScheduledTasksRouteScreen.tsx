@@ -139,6 +139,14 @@ function describeSchedule(
   }
   if (task.schedule.type === "interval")
     return formatScheduledTaskInterval(task.schedule.everyMs, resolve);
+  if (task.schedule.type === "monthly") {
+    const zone = scheduleTimeZoneLabel(timeZone, task.nextRunAt);
+    const time = formatTime(task.schedule.timeOfDay);
+    const days = resolve(msg("Monthly on day {day}", { day: task.schedule.dayOfMonth }));
+    return zone === undefined
+      ? resolve(msg("{days} at {time}", { days, time }))
+      : resolve(msg("{days} at {time} {zone}", { days, time, zone }));
+  }
   const days = task.schedule.weekdays?.length
     ? repeatLabel(task.schedule.weekdays, resolve, locale)
     : resolve(msg("Every day"));

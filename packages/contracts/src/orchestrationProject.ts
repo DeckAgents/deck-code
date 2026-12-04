@@ -10,6 +10,8 @@ export const OrchestrationProjectShell = Schema.Struct({
   title: TrimmedNonEmptyString,
   /** "chat" marks a notebook; absent means a Code-side project. */
   kind: Schema.optional(Schema.Literals(["chat", "code"])),
+  /** The profile's default chat container; absent means false. */
+  isDefaultChat: Schema.optional(Schema.Boolean),
   // Set once someone renames the project. A folder-default title can equal the
   // repository name, so grouped labels need this to tell a chosen name apart.
   hasCustomTitle: Schema.optional(Schema.Boolean),

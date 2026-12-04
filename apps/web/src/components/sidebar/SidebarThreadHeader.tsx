@@ -1,6 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { FolderPlusIcon, SquarePenIcon } from "lucide-react";
+import { ClockIcon, FileTextIcon, FolderPlusIcon, SquarePenIcon } from "lucide-react";
 
 import { resolveChatSideActionLabels } from "../../chat-side/mode/chatSideMode";
 import { ChatSideModeSwitch } from "../../chat-side/mode/ChatSideModeSwitch";
@@ -36,56 +36,77 @@ function CustomizeBlocksIcon() {
 export interface SidebarThreadHeaderProps {
   onNewConversation: () => void;
   onNewProject: () => void;
-  onNewNotebook: () => void;
   newProjectPending?: boolean;
-  newNotebookPending?: boolean;
 }
 
 export function SidebarThreadHeader({
   onNewConversation,
   onNewProject,
-  onNewNotebook,
   newProjectPending = false,
-  newNotebookPending = false,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
   const navigate = useNavigate();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const { isMobile, setOpenMobile } = useSidebar();
   const { mode } = useChatSideMode();
   const chatMode = mode === "chat";
   const actionLabels = resolveChatSideActionLabels(mode);
 
-  const handleCustomizeClick = () => {
+  const navigateTopRow = (to: "/customize" | "/schedules" | "/artifacts") => {
     if (isMobile) {
       setOpenMobile(false);
     }
-    void navigate({ to: "/customize" });
+    void navigate({ to });
   };
 
   return (
     <>
       <ChatSideModeSwitch />
       <SidebarMenu>
+        {chatMode ? null : (
+          <>
+            <SidebarMenuItem>
+              <SidebarMenuButton type="button" onClick={onNewConversation}>
+                <SquarePenIcon />
+                <span>{gt(actionLabels.newThread)}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton type="button" disabled={newProjectPending} onClick={onNewProject}>
+                <FolderPlusIcon />
+                <span>{gt(actionLabels.newProject)}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </>
+        )}
         <SidebarMenuItem>
-          <SidebarMenuButton type="button" onClick={onNewConversation}>
-            <SquarePenIcon />
-            <span>{gt(actionLabels.newThread)}</span>
+          <SidebarMenuButton
+            type="button"
+            isActive={pathname === "/customize"}
+            onClick={() => navigateTopRow("/customize")}
+          >
+            <CustomizeBlocksIcon />
+            <span>{gt("Customize")}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>
           <SidebarMenuButton
             type="button"
-            disabled={chatMode ? newNotebookPending : newProjectPending}
-            onClick={chatMode ? onNewNotebook : onNewProject}
+            isActive={pathname === "/schedules"}
+            onClick={() => navigateTopRow("/schedules")}
           >
-            <FolderPlusIcon />
-            <span>{gt(actionLabels.newProject)}</span>
+            <ClockIcon />
+            <span>{gt("Schedules")}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>
-          <SidebarMenuButton type="button" onClick={handleCustomizeClick}>
-            <CustomizeBlocksIcon />
-            <span>{gt("Customize")}</span>
+          <SidebarMenuButton
+            type="button"
+            isActive={pathname === "/artifacts"}
+            onClick={() => navigateTopRow("/artifacts")}
+          >
+            <FileTextIcon />
+            <span>{gt("Artifacts")}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>

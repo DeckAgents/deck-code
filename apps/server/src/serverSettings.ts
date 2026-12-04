@@ -1,5 +1,6 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  isProviderAvailable,
   ModelSelection,
   ProjectId,
   ProjectScript,
@@ -13,6 +14,7 @@ import {
   ProviderInstanceId,
   resolveProviderInstanceEnabled,
   ResponseStreamingMode,
+  type ServerProvider,
   ServerSettings,
   ServerSettingsError,
   type ServerSettingsPatch,
@@ -76,6 +78,210 @@ export {
   resolveReviewGuideModelSelection,
   resolveSourceControlWriterModelSelection,
 } from "@deckcode/shared/serverSettings";
+
+/** OpenCode gateways whose `-free` models require no API key. */
+export const OPENCODE_FREE_GATEWAYS: ReadonlySet<string> = new Set(["opencode", "opencode-go"]);
+
+const CODING_PROVIDER_PRIORITY: ReadonlyArray<string> = [
+  "claudeAgent",
+  "codex",
+  "cursor",
+  "antigravity",
+  "grok",
+  "pi",
+  "muse",
+  "kiro",
+  "openaiCompatible",
+  "opencode",
+];
+
+/** Returns true when a model slug belongs to an OpenCode gateway and ends in `-free`. */
+export function isOpenCodeFreeModelSlug(slug: string): boolean {
+  const slashIndex = slug.indexOf("/");
+  if (slashIndex <= 0) return false;
+  const gateway = slug.slice(0, slashIndex).trim();
+  const modelId = slug.slice(slashIndex + 1).trim();
+  return OPENCODE_FREE_GATEWAYS.has(gateway) && modelId.endsWith("-free");
+}
+
+function isReachableProvider(provider: ServerProvider): boolean {
+  return provider.enabled && isProviderAvailable(provider) && provider.models.length > 0;
+}
+
+/** Finds the first available free OpenCode model (preferring non-legacy models). */
+export function findFirstOpenCodeFreeModel(
+  providers: ReadonlyArray<ServerProvider>,
+): ModelSelection | null {
+  let legacyCandidate: ModelSelection | null = null;
+  for (const provider of providers) {
+    if (provider.driver !== "opencode" || !isReachableProvider(provider)) continue;
+    for (const model of provider.models) {
+      if (!isOpenCodeFreeModelSlug(model.slug)) continue;
+      if (!model.isLegacy) {
+        return { instanceId: provider.instanceId, model: model.slug };
+      }
+      if (legacyCandidate === null) {
+        legacyCandidate = { instanceId: provider.instanceId, model: model.slug };
+      }
+    }
+  }
+  return legacyCandidate;
+}
+
+function isSelectionReachable(
+  selection: ModelSelection | null | undefined,
+  providers: ReadonlyArray<ServerProvider>,
+): selection is ModelSelection {
+  if (!selection) return false;
+  const provider = providers.find((candidate) => candidate.instanceId === selection.instanceId);
+  if (!provider || !isReachableProvider(provider)) return false;
+  return provider.models.some((model) => model.slug === selection.model);
+}
+
+/** Finds the user's first configured available provider model (non-free or user default). */
+export function findFirstConfiguredProviderModel(
+  providers: ReadonlyArray<ServerProvider>,
+  settings: Pick<ServerSettings, "defaultModelSelection">,
+): ModelSelection | null {
+  if (isSelectionReachable(settings.defaultModelSelection, providers)) {
+    return settings.defaultModelSelection;
+  }
+  for (const provider of providers) {
+    if (!isReachableProvider(provider)) continue;
+    const preferred =
+      provider.models.find(
+        (model) =>
+          !model.isLegacy &&
+          !(provider.driver === "opencode" && isOpenCodeFreeModelSlug(model.slug)),
+      ) ??
+      provider.models.find(
+        (model) => !(provider.driver === "opencode" && isOpenCodeFreeModelSlug(model.slug)),
+      );
+    if (preferred) {
+      return { instanceId: provider.instanceId, model: preferred.slug };
+    }
+  }
+  return null;
+}
+
+/** Finds the best coding model across available providers (prefers dedicated coding providers). */
+export function findFirstCodingModel(
+  providers: ReadonlyArray<ServerProvider>,
+  settings: Pick<ServerSettings, "defaultModelSelection">,
+): ModelSelection | null {
+  if (isSelectionReachable(settings.defaultModelSelection, providers)) {
+    return settings.defaultModelSelection;
+  }
+  const reachable = providers.filter(isReachableProvider);
+  const rank = (driver: string) => {
+    const index = CODING_PROVIDER_PRIORITY.indexOf(driver);
+    return index === -1 ? CODING_PROVIDER_PRIORITY.length : index;
+  };
+  const sorted = reachable.toSorted((left, right) => rank(left.driver) - rank(right.driver));
+  for (const provider of sorted) {
+    const preferred =
+      provider.models.find(
+        (model) =>
+          !model.isLegacy &&
+          !(provider.driver === "opencode" && isOpenCodeFreeModelSlug(model.slug)),
+      ) ??
+      provider.models.find((model) => !model.isLegacy) ??
+      provider.models[0];
+    if (preferred) {
+      return { instanceId: provider.instanceId, model: preferred.slug };
+    }
+  }
+  return null;
+}
+
+export type FreeEngineChainResult =
+  | { readonly tier: "free_opencode"; readonly selection: ModelSelection }
+  | { readonly tier: "configured_provider"; readonly selection: ModelSelection }
+  | { readonly tier: "byok"; readonly selection: null };
+
+/**
+ * Ordered prompt-time chain:
+ * 1. OpenCode free model (ends in `-free` in an OPENCODE gateway)
+ * 2. User's configured provider, if any
+ * 3. Bring your own key (unreachable)
+ */
+export function resolveFreeEngineChain(input: {
+  readonly providers: ReadonlyArray<ServerProvider>;
+  readonly settings: Pick<ServerSettings, "defaultModelSelection">;
+}): FreeEngineChainResult {
+  const freeModel = findFirstOpenCodeFreeModel(input.providers);
+  if (freeModel !== null) {
+    return { tier: "free_opencode", selection: freeModel };
+  }
+  const configured = findFirstConfiguredProviderModel(input.providers, input.settings);
+  if (configured !== null) {
+    return { tier: "configured_provider", selection: configured };
+  }
+  return { tier: "byok", selection: null };
+}
+
+/** Resolves the Chat default model independently of `codeDefaultModelSelection`. */
+export function resolveChatDefaultModelSelection(
+  settings: Pick<ServerSettings, "chatDefaultModelSelection" | "defaultModelSelection">,
+  providers: ReadonlyArray<ServerProvider>,
+): ModelSelection | null {
+  if (settings.chatDefaultModelSelection !== null) {
+    return settings.chatDefaultModelSelection;
+  }
+  const resolved = resolveFreeEngineChain({ providers, settings });
+  return resolved.selection;
+}
+
+/** Resolves the Code default model independently of `chatDefaultModelSelection`. */
+export function resolveCodeDefaultModelSelection(
+  settings: Pick<ServerSettings, "codeDefaultModelSelection" | "defaultModelSelection">,
+  providers: ReadonlyArray<ServerProvider>,
+): ModelSelection | null {
+  if (settings.codeDefaultModelSelection !== null) {
+    return settings.codeDefaultModelSelection;
+  }
+  return findFirstCodingModel(providers, settings);
+}
+
+/**
+ * On a profile missing `chatDefaultModelSelection` or `codeDefaultModelSelection`, resolves and
+ * persists each mode's default independently. Chat and Code never share a default write.
+ */
+export const ensurePerModeDefaultModelSelections = Effect.fn(
+  "serverSettings.ensurePerModeDefaultModelSelections",
+)(function* (
+  settingsService: ServerSettingsService["Service"],
+  providers: ReadonlyArray<ServerProvider>,
+): Effect.fn.Return<ServerSettings, ServerSettingsError> {
+  const current = yield* settingsService.getSettings;
+  const patch: {
+    chatDefaultModelSelection?: ModelSelection;
+    codeDefaultModelSelection?: ModelSelection;
+  } = {};
+
+  if (current.chatDefaultModelSelection === null) {
+    const freeModel = findFirstOpenCodeFreeModel(providers);
+    if (freeModel !== null) {
+      patch.chatDefaultModelSelection = freeModel;
+    }
+  }
+
+  if (current.codeDefaultModelSelection === null) {
+    const codingModel = findFirstCodingModel(providers, current);
+    if (codingModel !== null) {
+      patch.codeDefaultModelSelection = codingModel;
+    }
+  }
+
+  if (
+    patch.chatDefaultModelSelection === undefined &&
+    patch.codeDefaultModelSelection === undefined
+  ) {
+    return current;
+  }
+
+  return yield* settingsService.updateSettings(patch);
+});
 
 const encodeServerSettings = Schema.encodeEffect(ServerSettings);
 const encodeServerSettingsJson = Schema.encodeUnknownEffect(fromJsonStringPretty(ServerSettings));

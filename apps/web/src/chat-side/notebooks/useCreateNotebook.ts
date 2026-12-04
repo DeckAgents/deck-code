@@ -1,3 +1,4 @@
+import { scopeProjectRef } from "@deckcode/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -7,6 +8,7 @@ import { msg } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "../../components/ui/toast";
 import { m } from "../../i18n/messages";
+import { waitForProject } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -16,7 +18,7 @@ function errorMessage(error: unknown): string {
     : m(msg("An error occurred."));
 }
 
-/** Creates a notebook folder and project; returns the new project id when the folder exists. */
+/** Creates a notebook folder and project; returns the new project id once loaded in the store. */
 export function useCreateNotebook() {
   const createNotebook = useAtomCommand(projectEnvironment.createNotebook, {
     reportFailure: false,
@@ -35,6 +37,9 @@ export function useCreateNotebook() {
       }
       return null;
     }
+    await waitForProject(scopeProjectRef(environmentId, result.value.projectId), 10_000).catch(
+      () => null,
+    );
     return result.value.projectId;
   };
 }

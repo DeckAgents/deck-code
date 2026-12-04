@@ -56,7 +56,9 @@ import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.
 import * as ProjectService from "../project/ProjectService.ts";
 import * as McpProviderSessions from "@deckcode/provider-core/server/McpProviderSessions";
 import * as ServerSettings from "../serverSettings.ts";
+import { mcpCapabilitiesForProjectKind } from "../mcp/chatToolPolicy.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
+import { normalizeProjectKind } from "./chatPersona.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import {
@@ -627,23 +629,36 @@ export const layerWithOptions = (
                 // Live providers build MCP clients once; reuse credentials across workspace handoffs.
                 const { browser: browserToolsAvailable, device: deviceToolsAvailable } =
                   yield* agentAccessSettings(threadId);
-                const capabilities = new Set<
-                  import("../mcp/McpInvocationContext.ts").McpCapability
-                >(["orchestration", "worktree", "pull-requests", "issues"]);
-                if (browserToolsAvailable) capabilities.add("preview");
-                if (deviceToolsAvailable) capabilities.add("device");
+                const threadRecord = yield* projectionStore.getThread(threadId).pipe(Effect.option);
+                const projectKind =
+                  Option.isSome(threadRecord) && Option.isSome(projectService)
+                    ? yield* projectService.value
+                        .getById(threadRecord.value.projectId, { includeDeleted: true })
+                        .pipe(
+                          Effect.map((project) =>
+                            normalizeProjectKind(Option.getOrUndefined(project)?.kind),
+                          ),
+                          Effect.orElseSucceed(() => "code" as const),
+                        )
+                    : ("code" as const);
                 const backgroundWait = yield* registry.get(providerInstanceId).pipe(
                   Effect.flatMap((adapter) => adapter.getCapabilities()),
                   Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),
                   Effect.option,
                 );
-                if (Option.getOrElse(backgroundWait, () => false)) {
-                  capabilities.add("background-wait");
-                }
-                const subagent = yield* projectionStore.getThread(threadId).pipe(
-                  Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
-                  Effect.orElseSucceed(() => false),
-                );
+                const effectiveBrowserTools =
+                  projectKind === "chat" ? false : browserToolsAvailable;
+                const effectiveDeviceTools = projectKind === "chat" ? false : deviceToolsAvailable;
+                const capabilities = mcpCapabilitiesForProjectKind({
+                  projectKind,
+                  browserToolsAvailable: effectiveBrowserTools,
+                  deviceToolsAvailable: effectiveDeviceTools,
+                  supportsBackgroundWait: Option.getOrElse(backgroundWait, () => false),
+                });
+                const subagent = Option.match(threadRecord, {
+                  onNone: () => false,
+                  onSome: (thread) => thread.lineage.relationshipToParent === "subagent",
+                });
                 const existing = yield* mcpSessions.read(threadId);
                 if (existing !== undefined) {
                   // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -663,10 +678,12 @@ export const layerWithOptions = (
                     resolved !== undefined &&
                     resolved.thread.threadId === threadId &&
                     resolved.thread.providerInstanceId === providerInstanceId &&
-                    resolved.capabilities.has("preview") === browserToolsAvailable &&
-                    resolved.capabilities.has("device") === deviceToolsAvailable &&
+                    normalizeProjectKind(resolved.projectKind) === projectKind &&
+                    resolved.capabilities.has("preview") === effectiveBrowserTools &&
+                    resolved.capabilities.has("device") === effectiveDeviceTools &&
                     // A failed capability read cannot tell that the live credential is wrong.
-                    (Option.isNone(backgroundWait) ||
+                    (projectKind === "chat" ||
+                      Option.isNone(backgroundWait) ||
                       resolved.capabilities.has("background-wait") === backgroundWait.value) &&
                     // A credential issued while the lineage read failed is replaced once it works.
                     (resolved.thread.subagent === true) === subagent
@@ -679,9 +696,10 @@ export const layerWithOptions = (
                 const credential = yield* mcpSessionRegistry.issue({
                   threadId,
                   providerInstanceId,
-                  browserToolsAvailable,
+                  browserToolsAvailable: effectiveBrowserTools,
                   capabilities,
                   subagent,
+                  projectKind,
                 });
                 yield* mcpSessions.set({
                   ...credential.config,

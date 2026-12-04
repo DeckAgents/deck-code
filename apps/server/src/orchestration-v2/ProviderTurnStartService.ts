@@ -78,6 +78,7 @@ import * as IdAllocator from "@deckcode/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectMemoryStore from "./ProjectMemoryStore.ts";
 import * as ChatMemoryStore from "../memory/ChatMemoryStore.ts";
+import { buildTurnPromptPreamble, normalizeProjectKind } from "./chatPersona.ts";
 import { unsentManualContinuationSource } from "@deckcode/shared/orchestrationV2ManualContinuation";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import {
@@ -1358,6 +1359,18 @@ export const layer: Layer.Layer<
           : yield* chatMemory
               .recallBlock({ projectId: projection.thread.projectId })
               .pipe(Effect.orElseSucceed(() => ""));
+      const projectKind = yield* projects
+        .getById(projection.thread.projectId, { includeDeleted: true })
+        .pipe(
+          Effect.map((project) => normalizeProjectKind(Option.getOrUndefined(project)?.kind)),
+          Effect.orElseSucceed(() => "code" as const),
+        );
+      // Chat-mode turns carry a warm, plain-language persona preamble; code turns stay empty.
+      const chatPersonaContext = buildTurnPromptPreamble({
+        projectKind,
+        isSlashCommand: slashCommand,
+        isSystemMessage: message.createdBy === "system",
+      });
       const tokenCap = yield* handoffTokenCapConfig.pipe(
         Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
       );
@@ -2183,6 +2196,7 @@ export const layer: Layer.Layer<
         sideChatHandoff !== undefined ||
         memoryContext !== "" ||
         chatMemoryContext !== "" ||
+        chatPersonaContext !== "" ||
         restartNote !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
@@ -2415,6 +2429,7 @@ export const layer: Layer.Layer<
             ...(sideChatContext === "" || sideChatHandoff === undefined ? [] : [sideChatHandoff]),
           ];
           const context = [
+            compact ? "" : chatPersonaContext,
             delivery.context,
             compact ? "" : memoryContext,
             compact ? "" : chatMemoryContext,

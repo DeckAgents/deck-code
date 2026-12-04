@@ -134,6 +134,8 @@ import Migration0120 from "./Migrations/120_ProjectMemory.ts";
 import Migration0121 from "./Migrations/121_ConnectorsAndSkills.ts";
 import Migration0122 from "./Migrations/122_ChatSide.ts";
 import Migration0123 from "./Migrations/123_ChatDocumentLogicalName.ts";
+import Migration0124 from "./Migrations/124_ChatV2.ts";
+import Migration0125 from "./Migrations/125_ScheduledTaskMonthly.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -260,6 +262,8 @@ const migrationEntries = [
   [121, "ConnectorsAndSkills", Migration0121],
   [122, "ChatSide", Migration0122],
   [123, "ChatDocumentLogicalName", Migration0123],
+  [124, "ChatV2", Migration0124],
+  [125, "ScheduledTaskMonthly", Migration0125],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

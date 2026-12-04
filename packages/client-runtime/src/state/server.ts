@@ -1520,6 +1520,12 @@ export function createServerEnvironmentAtoms<R, E>(
     scheduler: configScheduler,
     concurrency: configConcurrency,
   });
+  const chatDocumentsList = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:chat-documents:list",
+    tag: WS_METHODS.chatDocumentsList,
+    staleTimeMs: 0,
+    idleTtlMs: 60_000,
+  });
 
   return {
     configValueAtom,
@@ -1691,6 +1697,7 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:scheduled-tasks:live",
       tag: WS_METHODS.scheduledTasksSubscribe,
     }),
+    chatDocumentsList,
     // A cold transcript scan is measured in seconds, so keep the result around
     // long enough that switching windows or re-rendering does not rescan. With
     // nothing to show yet, the server's last scan answers first, then a plain
@@ -2030,6 +2037,14 @@ export function createServerEnvironmentAtoms<R, E>(
     createGuestShare: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:guest-share:create",
       tag: WS_METHODS.guestShareCreate,
+    }),
+    deleteChatDocument: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:chat-documents:delete",
+      tag: WS_METHODS.chatDocumentsDelete,
+      onSettled: (target, registry) =>
+        Effect.sync(() =>
+          registry.refresh(chatDocumentsList({ environmentId: target.environmentId, input: {} })),
+        ),
     }),
     // Off the config lane: answering a card must not queue behind settings
     // edits. One answer per card at a time.
