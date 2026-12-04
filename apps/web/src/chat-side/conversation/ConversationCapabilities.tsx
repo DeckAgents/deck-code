@@ -47,6 +47,35 @@ export const NOTEBOOK_CONVERSATION_CAPABILITIES: ConversationCapabilities = {
   plainDocumentRows: true,
 };
 
+/** Explicit chrome visibility rules derived from a conversation's capabilities. */
+export interface ConversationChromePolicy {
+  readonly showDiffViewer: boolean;
+  readonly showBranchControls: boolean;
+  readonly showWorktreeControls: boolean;
+  readonly showTerminalEntryPoints: boolean;
+  readonly showPullRequestControls: boolean;
+  readonly showDeviceControls: boolean;
+  readonly showPreviewControls: boolean;
+  readonly showGitSlashAndMentions: boolean;
+  readonly showMultiModelWorktreeFanout: boolean;
+}
+
+export function resolveConversationChromePolicy(
+  capabilities: ConversationCapabilities,
+): ConversationChromePolicy {
+  return {
+    showDiffViewer: capabilities.workPanel,
+    showBranchControls: capabilities.workspaceControls,
+    showWorktreeControls: capabilities.workspaceControls,
+    showTerminalEntryPoints: capabilities.terminals,
+    showPullRequestControls: capabilities.workspaceControls && capabilities.workPanel,
+    showDeviceControls: capabilities.workPanel,
+    showPreviewControls: capabilities.workPanel,
+    showGitSlashAndMentions: capabilities.workspaceControls,
+    showMultiModelWorktreeFanout: capabilities.workspaceControls,
+  };
+}
+
 export const ConversationCapabilitiesCtx = createContext<ConversationCapabilities>(
   CODE_CONVERSATION_CAPABILITIES,
 );
@@ -77,8 +106,7 @@ export function ConversationCapabilitiesProvider({
   onOpenDocument?: ((document: GeneratedDocument) => void) | undefined;
   children: ReactNode;
 }) {
-  const value =
-    onOpenDocument === undefined ? capabilities : { ...capabilities, onOpenDocument };
+  const value = onOpenDocument === undefined ? capabilities : { ...capabilities, onOpenDocument };
   return (
     <ConversationCapabilitiesCtx.Provider value={value}>
       {children}

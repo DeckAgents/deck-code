@@ -5,6 +5,7 @@ import {
   CODE_CONVERSATION_CAPABILITIES,
   conversationCapabilitiesForProject,
   NOTEBOOK_CONVERSATION_CAPABILITIES,
+  resolveConversationChromePolicy,
 } from "./ConversationCapabilities";
 import {
   createdDocumentLineText,
@@ -72,6 +73,31 @@ describe("conversation capabilities", () => {
       terminals: false,
       workPanel: false,
       plainDocumentRows: true,
+    });
+  });
+
+  it("hides all coding chrome in chat mode and preserves everything in code mode", () => {
+    expect(resolveConversationChromePolicy(NOTEBOOK_CONVERSATION_CAPABILITIES)).toEqual({
+      showDiffViewer: false,
+      showBranchControls: false,
+      showWorktreeControls: false,
+      showTerminalEntryPoints: false,
+      showPullRequestControls: false,
+      showDeviceControls: false,
+      showPreviewControls: false,
+      showGitSlashAndMentions: false,
+      showMultiModelWorktreeFanout: false,
+    });
+    expect(resolveConversationChromePolicy(CODE_CONVERSATION_CAPABILITIES)).toEqual({
+      showDiffViewer: true,
+      showBranchControls: true,
+      showWorktreeControls: true,
+      showTerminalEntryPoints: true,
+      showPullRequestControls: true,
+      showDeviceControls: true,
+      showPreviewControls: true,
+      showGitSlashAndMentions: true,
+      showMultiModelWorktreeFanout: true,
     });
   });
 });
