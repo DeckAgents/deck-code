@@ -9,10 +9,16 @@ import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
 import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../state/entities";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
+import { filterChatSideProjects } from "../chat-side/mode/chatSideMode";
+import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
 import { useClientSettings } from "./useSettings";
 
 export function useSidebarProjectGroups() {
   const projects = useProjects();
+  const { available, mode } = useChatSideMode();
+  const showNotebooks = available && mode === "chat";
+  // A notebook is a project with kind "chat"; every other project belongs to Code mode.
+  const visibleProjects = filterChatSideProjects(projects, showNotebooks);
   // Activity order lags a running thread's streaming ticks until its next
   // real change; reading every tick re-rendered the whole sidebar with it.
   const threads = useQuietThreadShells();
@@ -24,7 +30,7 @@ export function useSidebarProjectGroups() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const resolve = useMessages();
   const orderedProjects = orderItemsByPreferredIds({
-    items: projects,
+    items: visibleProjects,
     preferredIds: projectOrder,
     getId: getProjectOrderKey,
     getPreferenceIds: (project) => [
@@ -37,7 +43,7 @@ export function useSidebarProjectGroups() {
   );
   const unsortedGroups = buildSidebarProjectSnapshots(
     {
-      projects: sortOrder === "manual" ? orderedProjects : projects,
+      projects: sortOrder === "manual" ? orderedProjects : visibleProjects,
       groupScratchProjects: true,
       settings: groupingSettings,
       primaryEnvironmentId,

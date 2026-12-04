@@ -1976,6 +1976,7 @@ export const layerWsRpc = (
           featureFlags: {
             secretProviders: featureFlags.secretProviders,
             tanstackSource: featureFlags.tanstackSource,
+            chatSide: featureFlags.chatSide,
           },
           ...Option.match(scratchWorkspaceRoot, {
             onNone: () => ({}),
@@ -3100,6 +3101,14 @@ export const layerWsRpc = (
         [WS_METHODS.projectsCreateNew]: (input) =>
           managedFolders
             .createNamedProject(input)
+            .pipe(
+              Effect.mapError(
+                (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+              ),
+            ),
+        [WS_METHODS.projectsCreateNotebook]: (input) =>
+          managedFolders
+            .createNotebook(input)
             .pipe(
               Effect.mapError(
                 (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),

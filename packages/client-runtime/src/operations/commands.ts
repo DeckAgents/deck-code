@@ -59,6 +59,8 @@ interface CommandMetadata {
 export interface CreateProjectInput extends CommandMetadata {
   readonly projectId: ProjectId;
   readonly title: string;
+  /** "chat" makes a notebook; absent means a Code-side project. */
+  readonly kind?: "chat" | "code";
   readonly workspaceRoot: string;
   readonly createWorkspaceRootIfMissing?: boolean;
   readonly defaultModelSelection?: ModelSelection | null;
@@ -448,6 +450,7 @@ export const createProject = Effect.fn("EnvironmentCommands.createProject")(func
     commandId: yield* allocateCommandId(input),
     projectId: input.projectId,
     title: input.title,
+    ...(input.kind === undefined ? {} : { kind: input.kind }),
     workspaceRoot: input.workspaceRoot,
     ...(input.createWorkspaceRootIfMissing === undefined
       ? {}

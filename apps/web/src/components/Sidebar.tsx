@@ -96,6 +96,9 @@ import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
+import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
+import { NewNotebookDialog } from "../chat-side/notebooks/NewNotebookDialog";
+import { useCreateNotebook } from "../chat-side/notebooks/useCreateNotebook";
 import {
   getProjectOrderKey,
   pickableProjectGroups,
@@ -963,6 +966,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const { handleNewThread } = newThreadContext;
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const { mode } = useChatSideMode();
+  const createNotebook = useCreateNotebook();
+  const [newNotebookOpen, setNewNotebookOpen] = useState(false);
+  const [newNotebookPending, setNewNotebookPending] = useState(false);
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
   const toggleThreadSelection = useThreadSelectionStore((s) => s.toggleThread);
   const rangeSelectTo = useThreadSelectionStore((s) => s.rangeSelectTo);
@@ -2878,6 +2885,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     : null;
 
   const startConversation = () => {
+    if (mode === "chat") {
+      const target = chosenProjectGroups[0] ?? projectGroups[0];
+      if (target === undefined) {
+        setNewNotebookOpen(true);
+        return;
+      }
+      if (isMobile) setOpenMobile(false);
+      void handleNewThread(scopeProjectRef(target.environmentId, target.id));
+      return;
+    }
     const environmentId = scratchEnvironmentId(primaryEnvironmentId);
     if (environmentId === null) {
       openCommandPalette({ open: "new-thread-in" });
@@ -2885,6 +2902,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     if (isMobile) setOpenMobile(false);
     void startScratchThread(environmentId);
+  };
+
+  const handleCreateNotebook = async (title: string) => {
+    const environmentId =
+      chosenProjectGroups[0]?.environmentId ??
+      projectGroups[0]?.environmentId ??
+      primaryEnvironmentId;
+    if (environmentId === undefined || environmentId === null) return;
+    setNewNotebookPending(true);
+    const projectId = await createNotebook(environmentId, title);
+    setNewNotebookPending(false);
+    if (projectId === null) return;
+    setNewNotebookOpen(false);
+    if (isMobile) setOpenMobile(false);
+    void handleNewThread(scopeProjectRef(environmentId, projectId));
   };
 
   return (
@@ -2901,7 +2933,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 if (isMobile) setOpenMobile(false);
                 void pickAndAddProjectFolder();
               }}
+              onNewNotebook={() => {
+                if (isMobile) setOpenMobile(false);
+                setNewNotebookOpen(true);
+              }}
               newProjectPending={isPickingProjectFolder}
+              newNotebookPending={newNotebookPending}
             />
           </SidebarGroup>
         }
@@ -3321,6 +3358,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         </SidebarGroup>
       </SidebarContent>
       <SidebarChromeFooter />
+      {newNotebookOpen ? (
+        <NewNotebookDialog
+          pending={newNotebookPending}
+          onCreate={(title) => {
+            void handleCreateNotebook(title);
+          }}
+          onOpenChange={setNewNotebookOpen}
+        />
+      ) : null}
     </SidebarFolderDrop>
   );
 }
