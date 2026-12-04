@@ -47,6 +47,10 @@ const chatScheduledTasksListAtom = environmentAtomList(
   (environmentId) => serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
 );
 
+const chatDocumentsListAtom = environmentAtomList("web-chat-list-documents", (environmentId) =>
+  serverEnvironment.chatDocumentsList({ environmentId, input: {} }),
+);
+
 export interface ChatsListProps {
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
@@ -90,6 +94,9 @@ export function ChatsList({
   const scheduledTaskQueries = useAtomValue(
     chatScheduledTasksListAtom(environmentIdsKey(activeScheduleEnvIds)),
   );
+  const chatDocumentQueries = useAtomValue(
+    chatDocumentsListAtom(environmentIdsKey(activeScheduleEnvIds)),
+  );
   const documentsByThreadKey = useDocumentPanelStore((state) => state.documents);
 
   const threadKeysWithFiles = new Set<string>();
@@ -98,6 +105,13 @@ export function ChatsList({
       threadKeysWithFiles.add(threadKey);
     }
   }
+  activeScheduleEnvIds.forEach((environmentId, index) => {
+    const query = chatDocumentQueries[index];
+    const data = query === undefined ? null : AsyncResult.getOrElse(query, () => null);
+    for (const doc of data?.documents ?? []) {
+      threadKeysWithFiles.add(scopedThreadKey(scopeThreadRef(environmentId, doc.threadId)));
+    }
+  });
 
   const tasksByEnvironment = activeScheduleEnvIds.map((environmentId, index) => {
     const query = scheduledTaskQueries[index];
