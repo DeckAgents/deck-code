@@ -404,6 +404,7 @@ import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
+import { DocumentPanelHost } from "../chat-side/panel/DocumentPanelHost";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
@@ -4247,6 +4248,16 @@ export default function ChatView(props: ChatViewProps) {
         </ChatRightPanel>
       ) : null}
 
+      {/* The notebook chat's document panel; the host renders nothing on the Code side. */}
+      {!embedded ? (
+        <DocumentPanelHost
+          threadRef={activeThreadRef}
+          environmentId={environmentId}
+          timelineEntries={timelineEntries}
+          workspaceRoot={activeProject?.workspaceRoot ?? null}
+          layoutElement={workspaceLayoutElement}
+        />
+      ) : null}
       <RevertConfirmHost
         threadKey={routeThreadKey}
         environmentId={environmentId}
