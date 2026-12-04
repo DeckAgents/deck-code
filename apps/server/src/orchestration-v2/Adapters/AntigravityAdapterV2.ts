@@ -17,6 +17,8 @@ import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ProviderHost from "@deckcode/provider-core/server/ProviderHost";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@deckcode/provider-core/server/runtimeInstructions";
+import * as McpSessionRegistry from "../../mcp/McpSessionRegistry.ts";
+import { CHAT_PERSONA_PREAMBLE } from "../chatPersona.ts";
 import type { AntigravityAuth } from "../../provider/AntigravityAuth.ts";
 import type * as AcpSessionRuntime from "@deckcode/provider-acp/server/AcpSessionRuntime";
 import {
@@ -155,8 +157,26 @@ export function makeAntigravityAcpAdapterFlavor(
   const { profileDirectory } = options;
   const antigravityClientFileRoots = (cwd: string | null) =>
     cwd === null ? [options.host.paths.attachmentsDir] : [cwd, options.host.paths.attachmentsDir];
+  const extractMcpAuthorizationHeader = (
+    servers: AcpAdapterV2RuntimeInput["httpMcpServers"],
+  ): string | undefined => {
+    if (servers === undefined) return undefined;
+    for (const server of servers) {
+      if (!("headers" in server) || !Array.isArray(server.headers)) continue;
+      const auth = server.headers.find(
+        (header) => header.name.toLowerCase() === "authorization" && header.value.length > 0,
+      );
+      if (auth !== undefined) return auth.value;
+    }
+    return undefined;
+  };
   const makeRuntime = Effect.fn("AntigravityAdapterV2.makeRuntime")(
     function* (input: AcpAdapterV2RuntimeInput) {
+      const projectKind = yield* McpSessionRegistry.resolveActiveMcpProjectKind(
+        extractMcpAuthorizationHeader(input.httpMcpServers),
+      );
+      const sessionSystemPromptAppend =
+        projectKind === "chat" ? CHAT_PERSONA_PREAMBLE : PULL_REQUEST_LINKING_INSTRUCTIONS;
       const scope = yield* Scope.fork(yield* Effect.scope);
       const runtime = yield* options
         .withProcess(
@@ -164,7 +184,7 @@ export function makeAntigravityAcpAdapterFlavor(
           options.makeRuntime({
             ...input,
             clientFileReads: true,
-            sessionSystemPromptAppend: PULL_REQUEST_LINKING_INSTRUCTIONS,
+            sessionSystemPromptAppend,
           }),
         )
         .pipe(Effect.provideService(Scope.Scope, scope));

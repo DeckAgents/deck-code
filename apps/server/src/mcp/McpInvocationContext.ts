@@ -5,6 +5,7 @@ import {
   McpCapabilityUnavailableError,
   OrchestratorMcpFailure,
   PreviewAutomationUnavailableError,
+  type ProjectKind,
   type ProviderInstanceId,
   type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
@@ -26,6 +27,7 @@ const ALL_MCP_CAPABILITIES = [
   "pull-requests",
   "issues",
   "background-wait",
+  "chat-mode",
 ] as const;
 export type McpCapability = (typeof ALL_MCP_CAPABILITIES)[number];
 
@@ -171,6 +173,8 @@ export interface McpInvocationScope {
   readonly forge?: boolean;
   /** Set from `deck-tool-exposure` when an ACP client defers optional Deck MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
+  /** Kind of the calling thread's owning project (`"chat"` restricts tool visibility and calls). */
+  readonly projectKind?: ProjectKind | undefined;
 }
 
 /**

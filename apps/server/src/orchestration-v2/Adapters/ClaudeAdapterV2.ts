@@ -232,6 +232,14 @@ import {
   DECK_CODE_ORCHESTRATION_INSTRUCTIONS,
 } from "@deckcode/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@deckcode/provider-core/server/runtimeInstructions";
+import type { ProjectKind } from "@deckcode/contracts";
+import {
+  CLAUDE_CHAT_BUILT_IN_TOOLS,
+  CLAUDE_CHAT_DISALLOWED_TOOLS,
+  CLAUDE_CHAT_MCP_ALLOWED_TOOLS,
+  isChatMcpSession,
+} from "../../mcp/chatToolPolicy.ts";
+import { buildTurnSystemPrompt, isChatProjectKind } from "../chatPersona.ts";
 import {
   mcpToolPresentation,
   normalizeMcpText,
@@ -2609,6 +2617,8 @@ export function makeClaudeQueryOptions(input: {
   readonly appendSystemPromptFileText?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
+  /** Owning project kind; `"chat"` replaces the coding preset with the warm chat persona and non-coding tools. */
+  readonly projectKind?: ProjectKind;
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
   const {
@@ -2646,7 +2656,13 @@ export function makeClaudeQueryOptions(input: {
   const threadIdentity: ClaudeAgentSdkThreadIdentity = input.resume
     ? { resume: input.nativeThreadId }
     : { sessionId: input.nativeThreadId };
-  const selectedTools = input.tools ?? CLAUDE_CODE_PRESET_TOOLS;
+  const isChatMode = isChatProjectKind(input.projectKind);
+  const selectedTools = isChatMode
+    ? CLAUDE_CHAT_BUILT_IN_TOOLS
+    : (input.tools ?? CLAUDE_CODE_PRESET_TOOLS);
+  const effectiveDisallowedTools = isChatMode
+    ? Array.from(new Set([...(input.disallowedTools ?? []), ...CLAUDE_CHAT_DISALLOWED_TOOLS]))
+    : input.disallowedTools;
   const selectionSettings =
     Object.keys(compiledSelection.settings).length === 0
       ? undefined
@@ -2720,7 +2736,9 @@ export function makeClaudeQueryOptions(input: {
     ...threadIdentity,
     ...(input.resumeSessionAt === undefined ? {} : { resumeSessionAt: input.resumeSessionAt }),
     ...(input.allowedTools === undefined ? {} : { allowedTools: [...input.allowedTools] }),
-    ...(input.disallowedTools === undefined ? {} : { disallowedTools: [...input.disallowedTools] }),
+    ...(effectiveDisallowedTools === undefined
+      ? {}
+      : { disallowedTools: [...effectiveDisallowedTools] }),
     ...(input.canUseTool === undefined ? {} : { canUseTool: input.canUseTool }),
     ...(input.allowDangerouslySkipPermissions === true
       ? { allowDangerouslySkipPermissions: true }
@@ -2749,26 +2767,32 @@ export function makeClaudeQueryOptions(input: {
       : {}),
     ...(input.environment === undefined ? {} : { env: input.environment }),
     ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
-    systemPrompt: {
-      type: "preset" as const,
-      preset: "claude_code" as const,
-      append: [
-        buildRuntimeInstructions({
-          harness: "Claude Code",
-          agentFeedback,
-          runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
-        }) +
-          (input.mcpServers === undefined
-            ? ""
-            : DECK_CODE_ORCHESTRATION_INSTRUCTIONS +
-              CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
-              CLAUDE_SEND_TO_USER_INSTRUCTIONS +
-              (deviceInstructions
-                ? `\n${DECK_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
-                : "")),
-        ...launchAppendSystemPrompt,
-      ].join("\n\n"),
-    },
+    systemPrompt: isChatMode
+      ? buildTurnSystemPrompt({
+          projectKind: "chat",
+          codePrompt: "",
+          extraAppend: launchAppendSystemPrompt,
+        })
+      : {
+          type: "preset" as const,
+          preset: "claude_code" as const,
+          append: [
+            buildRuntimeInstructions({
+              harness: "Claude Code",
+              agentFeedback,
+              runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
+            }) +
+              (input.mcpServers === undefined
+                ? ""
+                : DECK_CODE_ORCHESTRATION_INSTRUCTIONS +
+                  CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
+                  CLAUDE_SEND_TO_USER_INSTRUCTIONS +
+                  (deviceInstructions
+                    ? `\n${DECK_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
+                    : "")),
+            ...launchAppendSystemPrompt,
+          ].join("\n\n"),
+        },
     ...(deviceInstructions || input.onStop !== undefined
       ? {
           hooks: {
@@ -2922,9 +2946,11 @@ export function claudeMcpQueryOverrides(input: {
   if (session === undefined) {
     return input.allowedTools === undefined ? {} : { allowedTools: input.allowedTools };
   }
-  const mcpAllowedTools = input.readOnlySandbox
-    ? CLAUDE_READ_ONLY_DECK_MCP_ALLOWED_TOOLS
-    : [CLAUDE_DECK_MCP_TOOL_WILDCARD];
+  const mcpAllowedTools = isChatMcpSession(session)
+    ? CLAUDE_CHAT_MCP_ALLOWED_TOOLS
+    : input.readOnlySandbox
+      ? CLAUDE_READ_ONLY_DECK_MCP_ALLOWED_TOOLS
+      : [CLAUDE_DECK_MCP_TOOL_WILDCARD];
   return {
     allowedTools: Array.from(new Set([...(input.allowedTools ?? []), ...mcpAllowedTools])),
     mcpServers: {
@@ -4126,9 +4152,11 @@ export function claudeEffectiveQueryPolicyKey(
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"],
+  projectKind?: ProjectKind,
 ): string {
   return JSON.stringify({
     workspace,
+    ...(projectKind === "chat" ? { projectKind } : {}),
     runtimePolicy: claudeRuntimeQueryPolicyKey({
       ...queryPolicy,
       ...(mcpOverrides.allowedTools === undefined
@@ -14057,10 +14085,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ? {}
               : { allowedTools: queryPolicy.allowedTools }),
           });
+          const projectKind: ProjectKind = isChatMcpSession(mcpSession) ? "chat" : "code";
           const queryPolicyKey = claudeEffectiveQueryPolicyKey(
             queryPolicy,
             mcpOverrides,
             turnInput.runtimePolicy.workspace,
+            projectKind,
           );
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
@@ -14280,6 +14310,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
+            ...(projectKind === "chat" ? { projectKind } : {}),
           });
           const resolvedTurnCwd = yield* fileSystem
             .realPath(turnInput.runtimePolicy.cwd ?? ".")

@@ -1,6 +1,13 @@
+import type { ProjectKind } from "@deckcode/contracts";
 import type { McpToolExposureMode } from "@deckcode/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+
+import {
+  CHAT_DIRECT_MCP_TOOLS,
+  CHAT_PROXY_DIRECT_MCP_TOOLS,
+  isMcpToolAllowedForProjectKind,
+} from "./chatToolPolicy.ts";
 
 export const TOOL_SEARCH = "tool_search";
 export const TOOL_CALL = "tool_call";
@@ -41,12 +48,16 @@ export class McpToolExposure extends Context.Service<
     readonly search: (
       providerSessionId: string,
       query: string,
-      options?: { readonly mode?: McpToolExposureMode | undefined },
+      options?: {
+        readonly mode?: McpToolExposureMode | undefined;
+        readonly projectKind?: ProjectKind | undefined;
+      },
     ) => Effect.Effect<ReadonlyArray<ListedTool>>;
     readonly isListed: (
       providerSessionId: string,
       tool: string,
       mode?: McpToolExposureMode,
+      projectKind?: ProjectKind,
     ) => boolean;
   }
 >()("deck/mcp/McpToolExposure") {}
@@ -106,6 +117,7 @@ export const make = (
           (tool) =>
             tool.name !== TOOL_SEARCH &&
             tool.name !== TOOL_CALL &&
+            isMcpToolAllowedForProjectKind(tool.name, options?.projectKind) &&
             (tool.isEnabled === undefined || tool.isEnabled()),
         )
         .map((tool) => ({ tool, score: score(tool, terms) }))
@@ -149,9 +161,18 @@ export const make = (
       }
       return found.map(({ name, description }) => ({ name, description }));
     }),
-    isListed: (providerSessionId, tool, mode = "deferred") =>
-      mode === "deferred-proxy"
+    isListed: (providerSessionId, tool, mode = "deferred", projectKind) => {
+      if (projectKind === "chat") {
+        if (!isMcpToolAllowedForProjectKind(tool, "chat", { exposureMode: mode })) {
+          return false;
+        }
+        return mode === "deferred-proxy"
+          ? CHAT_PROXY_DIRECT_MCP_TOOLS.has(tool)
+          : CHAT_DIRECT_MCP_TOOLS.has(tool) || loaded.get(providerSessionId)?.has(tool) === true;
+      }
+      return mode === "deferred-proxy"
         ? PROXY_DIRECT_TOOLS.has(tool)
-        : DIRECT_TOOLS.has(tool) || loaded.get(providerSessionId)?.has(tool) === true,
+        : DIRECT_TOOLS.has(tool) || loaded.get(providerSessionId)?.has(tool) === true;
+    },
   });
 };
