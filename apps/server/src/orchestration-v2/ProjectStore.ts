@@ -273,6 +273,8 @@ export const make = Effect.gen(function* () {
           deletedAt: null,
         }).pipe(mapError("apply"));
       }
+      // Memory fact saves are not project state; the shell never changes for them.
+      if (event.type === "project.memory-fact-saved") return;
       const existing = yield* get(event.payload.projectId, { includeDeleted: true });
       if (Option.isNone(existing)) return;
       const row = existing.value;

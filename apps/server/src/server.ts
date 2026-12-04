@@ -244,6 +244,9 @@ import * as ProjectMemoryStore from "./orchestration-v2/ProjectMemoryStore.ts";
 import * as DocumentStorage from "./documents/DocumentStorage.ts";
 import { layer as layerChatDocumentStore } from "./documents/ChatDocumentStore.ts";
 import * as ProjectMemoryExtractor from "./orchestration-v2/ProjectMemoryExtractor.ts";
+import * as ChatMemoryStore from "./memory/ChatMemoryStore.ts";
+import * as ChatMemoryExtractor from "./memory/ChatMemoryExtractor.ts";
+import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
@@ -694,6 +697,17 @@ const layerProjectMemoryWorker = Layer.effectDiscard(
   ProjectMemoryExtractor.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(ProjectionStoreV2.layer), Layer.provide(ProjectMemoryStore.layer));
 
+// The chat-side memory engine: extracts durable facts when a conversation settles, and — like the
+// episodic extractor above — hangs off the orchestration event stream. Shares the memoized
+// event-store instance so its first-save events reach the shell stream's publisher.
+const layerChatMemoryWorker = Layer.effectDiscard(
+  ChatMemoryExtractor.make.pipe(Effect.flatMap((service) => service.start())),
+).pipe(
+  Layer.provide(ProjectionStoreV2.layer),
+  Layer.provide(ChatMemoryStore.layer),
+  Layer.provide(OrchestrationEventStore.layer),
+);
+
 const layerThreadPullRequestWorker = Layer.effectDiscard(
   ThreadPullRequestService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(layerPullRequestService));
@@ -751,6 +765,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
   layerProjectMemoryWorker,
+  layerChatMemoryWorker,
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),
