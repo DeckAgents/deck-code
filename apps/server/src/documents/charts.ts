@@ -1,6 +1,11 @@
-import * as Canvas from "@napi-rs/canvas";
+import type * as Canvas from "@napi-rs/canvas";
 
 import type { DocumentBlock } from "@deckcode/contracts";
+
+let canvasModulePromise: Promise<typeof import("@napi-rs/canvas")> | undefined;
+
+const loadCanvas = (): Promise<typeof import("@napi-rs/canvas")> =>
+  (canvasModulePromise ??= import("@napi-rs/canvas"));
 
 /**
  * Charts and diagrams render to PNG through @napi-rs/canvas (already the PDF stack's rasterizer
@@ -224,7 +229,8 @@ const drawPieChart = (ctx: Canvas.SKRSContext2D, spec: ChartSpec, top: number): 
   });
 };
 
-export const renderChartPng = (spec: ChartSpec): Promise<Buffer> => {
+export const renderChartPng = async (spec: ChartSpec): Promise<Buffer> => {
+  const Canvas = await loadCanvas();
   const canvas = Canvas.createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = BACKGROUND;
@@ -264,7 +270,8 @@ const diagramLevels = (spec: DiagramSpec): Map<string, number> => {
   return levels;
 };
 
-export const renderDiagramPng = (spec: DiagramSpec): Promise<Buffer> => {
+export const renderDiagramPng = async (spec: DiagramSpec): Promise<Buffer> => {
+  const Canvas = await loadCanvas();
   const levels = diagramLevels(spec);
   const byLevel = new Map<number, string[]>();
   for (const node of spec.nodes) {
