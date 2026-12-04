@@ -2,7 +2,14 @@
 
 Update this file at the end of every wave. A fresh session must be able to resume from it alone.
 
-> NEXT ACTION: Wave 1 (threads 1–4) running in worktrees under `D:\deckcode-worktrees\`; when two finish, spawn threads 3 and 4 (max 2 active subagents).
+> NEXT ACTION: Wait for thread 1 (switch/sidebar) to finish, then merge wave 1 in order 1, 2, 3, 4 on `feat/chat-side` via the integration worktree, re-running the gates after each merge; spawn thread 4 as soon as a subagent slot frees.
+
+## Environment changes (2024 session, after Phase 0)
+
+- The main checkout `D:\Deck code` was switched back to `main` by something outside this session (release commits
+  `be16b72d`/`0510cc3a` are ahead; nothing of ours was lost — `feat/chat-side` retains all Phase 0 commits at `c076dd60`).
+- To avoid fighting over the main checkout, integration merges now happen in a dedicated worktree:
+  `D:\deckcode-worktrees\integration` checked out at `feat/chat-side`. Do not check `feat/chat-side` out in `D:\Deck code`.
 
 ## Where things are
 
@@ -44,13 +51,24 @@ Update this file at the end of every wave. A fresh session must be able to resum
 | Wave | Thread                     | Worktree                | Status                  |
 | ---- | -------------------------- | ----------------------- | ----------------------- |
 | 1    | 1 switch/sidebar/notebooks | `w1-1-switch-notebooks` | running                 |
-| 1    | 2 conversation/composer    | `w1-2-notebook-chat`    | running                 |
-| 1    | 3 documents/builders       | `w1-3-documents`        | queued (2-subagent cap) |
+| 1    | 2 conversation/composer    | `w1-2-notebook-chat`    | done, commit `e7e519eb` |
+| 1    | 3 documents/builders       | `w1-3-documents`        | running                 |
 | 1    | 4 memory engine            | `w1-4-memory-engine`    | queued (2-subagent cap) |
 | 2    | 5 document panel           | —                       | blocked on wave 1       |
 | 2    | 6 memory settings page     | —                       | blocked on wave 1       |
 | 2    | 7 desktop shell            | —                       | blocked on wave 1       |
 | 3    | 8 sharing                  | —                       | blocked on wave 2       |
+
+## Thread 2 result notes (merge-time)
+
+- Commit `e7e519eb feat(notebooks): add text-only notebook conversation surface` on `chat-side/2-notebook-chat`.
+- New module `apps/web/src/chat-side/conversation/` (capabilities model, empty state, created-document lines,
+  notebook thread creation); integrates into `ChatView.tsx`, `ThreadRouteView.tsx`, `ChatComposer.tsx`,
+  `ComposerControlsBar.tsx`, `ComposerModelEffort.tsx`, `TimelineWorkEntryRow.tsx`, `useComposerSend.ts`,
+  and `apps/server/src/orchestration-v2/Orchestrator.ts` (rejects branch/worktree on notebook threads).
+- Depends on thread 1 landing `kind` in the project shell/projection for notebooks to activate; its parser is
+  tolerant of several document-result shapes until thread 3 lands the real contract.
+- Verified: web + server typecheck, 21 tests / 5 files, lint clean.
 
 ## Pending
 
