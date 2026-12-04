@@ -816,6 +816,55 @@
       "name": "iobuffer",
       "license": "MIT",
       "sourceUrl": "https://github.com/image-js/iobuffer"
+    },
+    {
+      "name": "binary",
+      "version": "0.3.0",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/substack/node-binary",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) James Halliday"]
+      }
+    },
+    {
+      "name": "buffers",
+      "version": "0.1.1",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/substack/node-buffers",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) James Halliday"]
+      }
+    },
+    {
+      "name": "chainsaw",
+      "version": "0.1.0",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/substack/node-chainsaw",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) James Halliday"]
+      }
+    },
+    {
+      "name": "https",
+      "version": "1.0.0",
+      "license": "ISC",
+      "generatedNotice": {
+        "licenseId": "ISC",
+        "copyrights": ["Copyright (c) hardus van der berg"]
+      }
+    },
+    {
+      "name": "saxes",
+      "version": "5.0.1",
+      "license": "ISC",
+      "sourceUrl": "https://github.com/lddubeau/saxes",
+      "generatedNotice": {
+        "licenseId": "ISC",
+        "copyrights": ["Copyright (c) Louis-Dominique Dubeau"]
+      }
     }
   ]
 }
