@@ -296,6 +296,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.memoryGetSettings]: "memory",
   [WS_METHODS.memorySetEnabled]: "memory",
   [WS_METHODS.memorySubscribeSaved]: "memory",
+  [WS_METHODS.chatDocumentsList]: "documents",
+  [WS_METHODS.chatDocumentsDelete]: "documents",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

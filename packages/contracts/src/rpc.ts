@@ -454,6 +454,11 @@ import {
   TextGeneratorError,
 } from "./settings.ts";
 import {
+  ChatDocumentDeleteInput,
+  ChatDocumentDeleteResult,
+  ChatDocumentListInput,
+  ChatDocumentListResult,
+  ChatDocumentRequestError,
   MemoryDeleteFactResult,
   MemoryForgetEverythingResult,
   MemoryListFactsResult,
@@ -785,6 +790,9 @@ export const WS_METHODS = {
   memoryGetSettings: "memory.getSettings",
   memorySetEnabled: "memory.setEnabled",
   memorySubscribeSaved: "memory.subscribeSaved",
+
+  chatDocumentsList: "chatDocuments.list",
+  chatDocumentsDelete: "chatDocuments.delete",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
@@ -2696,6 +2704,18 @@ const WsMemorySubscribeSavedRpc = Rpc.make(WS_METHODS.memorySubscribeSaved, {
   stream: true,
 });
 
+const WsChatDocumentsListRpc = Rpc.make(WS_METHODS.chatDocumentsList, {
+  payload: ChatDocumentListInput,
+  success: ChatDocumentListResult,
+  error: Schema.Union([ChatDocumentRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsChatDocumentsDeleteRpc = Rpc.make(WS_METHODS.chatDocumentsDelete, {
+  payload: ChatDocumentDeleteInput,
+  success: ChatDocumentDeleteResult,
+  error: Schema.Union([ChatDocumentRequestError, EnvironmentAuthorizationError]),
+});
+
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "deck/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -2737,6 +2757,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsMemoryGetSettingsRpc,
   WsMemorySetEnabledRpc,
   WsMemorySubscribeSavedRpc,
+  WsChatDocumentsListRpc,
+  WsChatDocumentsDeleteRpc,
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,

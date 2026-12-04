@@ -146,6 +146,44 @@ export const GeneratedDocument = Schema.Struct({
 });
 export type GeneratedDocument = typeof GeneratedDocument.Type;
 
+export const ChatDocumentContainer = Schema.Struct({
+  projectId: ProjectId,
+  title: Schema.String,
+  isDefaultChat: Schema.Boolean,
+});
+export type ChatDocumentContainer = typeof ChatDocumentContainer.Type;
+
+export const ChatDocumentListInput = Schema.Struct({});
+export type ChatDocumentListInput = typeof ChatDocumentListInput.Type;
+
+export const ChatDocumentListResult = Schema.Struct({
+  documents: Schema.Array(GeneratedDocument),
+  containers: Schema.Array(ChatDocumentContainer),
+});
+export type ChatDocumentListResult = typeof ChatDocumentListResult.Type;
+
+export const ChatDocumentDeleteInput = Schema.Struct({
+  documentId: DocumentId,
+});
+export type ChatDocumentDeleteInput = typeof ChatDocumentDeleteInput.Type;
+
+export const ChatDocumentDeleteResult = Schema.Struct({
+  deleted: Schema.Boolean,
+});
+export type ChatDocumentDeleteResult = typeof ChatDocumentDeleteResult.Type;
+
+export class ChatDocumentRequestError extends Schema.TaggedError<ChatDocumentRequestError>()(
+  "ChatDocumentRequestError",
+  {
+    operation: Schema.String,
+    detail: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Chat document request '${this.operation}' failed: ${this.detail}`;
+  }
+}
+
 export const DocumentBuildErrorCode = Schema.Literals([
   "unsupported_format",
   "invalid_content",
