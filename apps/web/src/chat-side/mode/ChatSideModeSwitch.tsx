@@ -1,3 +1,4 @@
+import { Code2Icon, MessageSquareIcon } from "lucide-react";
 import { useRef } from "react";
 import { useGT } from "gt-react";
 import type { ChatSideMode } from "@deckcode/contracts";
@@ -50,11 +51,16 @@ export function ChatSideModeSwitch() {
             }}
             className={
               selected
-                ? "cursor-pointer rounded-sm bg-sidebar-row-hover px-2 py-1 text-xs font-medium text-sidebar-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
-                : "cursor-pointer rounded-sm px-2 py-1 text-xs font-medium text-sidebar-muted-foreground outline-none transition-colors hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+                ? "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-sm bg-sidebar-row-hover px-2 py-1 text-xs font-medium text-sidebar-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+                : "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium text-sidebar-muted-foreground outline-none transition-colors hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
             }
           >
-            {gt(label)}
+            {option === "chat" ? (
+              <MessageSquareIcon aria-hidden className="size-3.5 shrink-0" />
+            ) : (
+              <Code2Icon aria-hidden className="size-3.5 shrink-0" />
+            )}
+            <span>{gt(label)}</span>
           </button>
         );
       })}
