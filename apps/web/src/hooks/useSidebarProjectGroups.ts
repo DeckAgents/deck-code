@@ -11,6 +11,7 @@ import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../s
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { filterChatSideProjects } from "../chat-side/mode/chatSideMode";
 import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
+import { isDefaultChatContainer } from "../chat-side/notebooks/defaultChatContainer";
 import { useClientSettings } from "./useSettings";
 
 export function useSidebarProjectGroups() {
@@ -18,7 +19,10 @@ export function useSidebarProjectGroups() {
   const { available, mode } = useChatSideMode();
   const showNotebooks = available && mode === "chat";
   // A notebook is a project with kind "chat"; every other project belongs to Code mode.
-  const visibleProjects = filterChatSideProjects(projects, showNotebooks);
+  // The default Chats container is never listed as a notebook.
+  const visibleProjects = showNotebooks
+    ? filterChatSideProjects(projects, true).filter((project) => !isDefaultChatContainer(project))
+    : filterChatSideProjects(projects, false);
   // Activity order lags a running thread's streaming ticks until its next
   // real change; reading every tick re-rendered the whole sidebar with it.
   const threads = useQuietThreadShells();

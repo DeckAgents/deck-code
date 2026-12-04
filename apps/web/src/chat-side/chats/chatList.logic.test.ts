@@ -31,7 +31,10 @@ const PROJECTS: readonly ChatListProjectLike[] = [
 ];
 
 function makeThread(
-  overrides: Partial<ChatListThreadLike> & { readonly id: string; readonly title: string },
+  overrides: Omit<Partial<ChatListThreadLike>, "id"> & {
+    readonly id: string;
+    readonly title: string;
+  },
 ): ChatListThreadLike {
   return {
     environmentId: ENV_ID,

@@ -15,7 +15,7 @@ const ENV_A = EnvironmentId.make("env-a");
 const ENV_B = EnvironmentId.make("env-b");
 
 function makeProject(
-  overrides: Partial<ChatContainerProjectLike> & { readonly id: string },
+  overrides: Omit<Partial<ChatContainerProjectLike>, "id"> & { readonly id: string },
 ): ChatContainerProjectLike {
   return {
     environmentId: ENV_A,

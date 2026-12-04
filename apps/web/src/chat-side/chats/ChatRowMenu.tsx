@@ -35,7 +35,7 @@ export function ChatRowMenu({ chatTitle, disabled = false, onRename, onDelete }:
         {CHAT_ROW_MENU_ACTIONS.map((action) => (
           <MenuItem
             key={action.id}
-            variant={action.destructive ? "destructive" : "default"}
+            variant={action.id === "delete" ? "destructive" : "default"}
             onClick={(event) => {
               event.stopPropagation();
               if (action.id === "rename") {
