@@ -5,6 +5,7 @@ import {
   CODE_CONVERSATION_CAPABILITIES,
   conversationCapabilitiesForProject,
   NOTEBOOK_CONVERSATION_CAPABILITIES,
+  resolveConversationChromePolicy,
 } from "./ConversationCapabilities";
 import {
   createdDocumentLineText,
@@ -16,7 +17,12 @@ import {
   parseNotebookModelLine,
   resolveNotebookModelLine,
 } from "./notebookModelLine";
-import { buildNotebookThreadCreation } from "./notebookThreadCreation";
+import {
+  buildNotebookThreadCreation,
+  resolveConversationModelSelection,
+  resolveEffectiveConversationDefaultModelSelection,
+  resolveModeDefaultModelSelection,
+} from "./notebookThreadCreation";
 
 function document(fileName: string, documentId = `doc-${fileName}`): GeneratedDocument {
   return {
@@ -67,6 +73,31 @@ describe("conversation capabilities", () => {
       terminals: false,
       workPanel: false,
       plainDocumentRows: true,
+    });
+  });
+
+  it("hides all coding chrome in chat mode and preserves everything in code mode", () => {
+    expect(resolveConversationChromePolicy(NOTEBOOK_CONVERSATION_CAPABILITIES)).toEqual({
+      showDiffViewer: false,
+      showBranchControls: false,
+      showWorktreeControls: false,
+      showTerminalEntryPoints: false,
+      showPullRequestControls: false,
+      showDeviceControls: false,
+      showPreviewControls: false,
+      showGitSlashAndMentions: false,
+      showMultiModelWorktreeFanout: false,
+    });
+    expect(resolveConversationChromePolicy(CODE_CONVERSATION_CAPABILITIES)).toEqual({
+      showDiffViewer: true,
+      showBranchControls: true,
+      showWorktreeControls: true,
+      showTerminalEntryPoints: true,
+      showPullRequestControls: true,
+      showDeviceControls: true,
+      showPreviewControls: true,
+      showGitSlashAndMentions: true,
+      showMultiModelWorktreeFanout: true,
     });
   });
 });
@@ -193,5 +224,66 @@ describe("notebook thread creation", () => {
         interactionMode: "default",
       }).modelSelection,
     ).toEqual(fallback);
+  });
+
+  it("routes defaults by project kind with thread > project > mode default > shared default precedence", () => {
+    const threadPick = { instanceId: "claude", model: "opus" } as ModelSelection;
+    const projectPick = { instanceId: "codex", model: "codex-5" } as ModelSelection;
+    const chatDefault = { instanceId: "opencode", model: "zen-free" } as ModelSelection;
+    const codeDefault = { instanceId: "claude", model: "sonnet" } as ModelSelection;
+    const sharedDefault = { instanceId: "codex", model: "mini" } as ModelSelection;
+    const settings = {
+      defaultModelSelection: sharedDefault,
+      chatDefaultModelSelection: chatDefault,
+      codeDefaultModelSelection: codeDefault,
+    };
+
+    expect(resolveModeDefaultModelSelection(settings, "chat")).toEqual(chatDefault);
+    expect(resolveModeDefaultModelSelection(settings, "code")).toEqual(codeDefault);
+    expect(resolveModeDefaultModelSelection(settings, undefined)).toEqual(codeDefault);
+    expect(
+      resolveModeDefaultModelSelection({ ...settings, chatDefaultModelSelection: null }, "chat"),
+    ).toEqual(sharedDefault);
+
+    expect(
+      resolveConversationModelSelection({
+        projectKind: "chat",
+        threadModelSelection: threadPick,
+        projectOverrideModelSelection: projectPick,
+        settings,
+      }),
+    ).toEqual(threadPick);
+    expect(
+      resolveConversationModelSelection({
+        projectKind: "chat",
+        threadModelSelection: null,
+        projectOverrideModelSelection: projectPick,
+        settings,
+      }),
+    ).toEqual(projectPick);
+    expect(
+      resolveConversationModelSelection({
+        projectKind: "chat",
+        threadModelSelection: null,
+        projectOverrideModelSelection: null,
+        settings,
+      }),
+    ).toEqual(chatDefault);
+
+    expect(
+      resolveEffectiveConversationDefaultModelSelection({
+        projectKind: "chat",
+        resolvedSettings: { settings, sources: { defaultModelSelection: "environment" } },
+      }),
+    ).toEqual(chatDefault);
+    expect(
+      resolveEffectiveConversationDefaultModelSelection({
+        projectKind: "chat",
+        resolvedSettings: {
+          settings: { ...settings, defaultModelSelection: projectPick },
+          sources: { defaultModelSelection: "project" },
+        },
+      }),
+    ).toEqual(projectPick);
   });
 });

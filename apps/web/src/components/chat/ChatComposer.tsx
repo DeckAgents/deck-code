@@ -13,7 +13,10 @@ import {
   resolveRuntimeModeOptions,
   runtimeModeDenial,
 } from "./runtimeModeConfig";
-import { useConversationCapabilities } from "../../chat-side/conversation/ConversationCapabilities";
+import {
+  resolveConversationChromePolicy,
+  useConversationCapabilities,
+} from "../../chat-side/conversation/ConversationCapabilities";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -643,6 +646,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Notebooks keep text, files, slash commands and the model picker, and lose engine approvals
   // and folder attachments.
   const conversation = useConversationCapabilities();
+  const chromePolicy = resolveConversationChromePolicy(conversation);
+  const effectiveTerminalOpen = chromePolicy.showTerminalEntryPoints && terminalOpen;
+  const effectiveGitCwd = chromePolicy.showGitSlashAndMentions ? gitCwd : null;
+  const effectivePullRequestProjectId = chromePolicy.showPullRequestControls
+    ? pullRequestProjectId
+    : null;
+  const effectivePullRequestRepository = chromePolicy.showPullRequestControls
+    ? pullRequestRepository
+    : null;
+  const effectiveThreadPullRequests = chromePolicy.showPullRequestControls
+    ? threadPullRequests
+    : undefined;
   const {
     activePendingProgress: incomingPendingProgress,
     activePendingResolvedAnswers,
@@ -825,7 +840,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       )?.attachment;
       if (queuedFile && isQueuedFileAttachment(queuedFile)) onFileOpen(queuedFile);
     },
-    openMention: (path: string) => useRightPanelStore.getState().openFile(routeThreadRef, path),
+    openMention: (path: string) => {
+      if (!conversation.workPanel) return;
+      useRightPanelStore.getState().openFile(routeThreadRef, path);
+    },
     expandVideo: (fileId: string) => {
       const file = composerFiles.find((candidate) => candidate.id === fileId);
       if (file && isVideoAttachment(file)) {
@@ -1264,11 +1282,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerTrigger,
     environmentId,
     linkedEnvironments,
-    gitCwd,
+    gitCwd: effectiveGitCwd,
     activeThreadId,
-    pullRequestProjectId,
-    pullRequestRepository,
-    threadPullRequests,
+    pullRequestProjectId: effectivePullRequestProjectId,
+    pullRequestRepository: effectivePullRequestRepository,
+    threadPullRequests: effectiveThreadPullRequests,
     sideChatAvailable: props.sideChatAvailable === true,
     sideChatDisabledReason: props.sideChatDisabledReason ?? null,
     freshSessionAvailable: props.onFreshSession !== undefined,
@@ -2770,7 +2788,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
       <ComposerControlsBar
         environmentId={environmentId}
-        workspaceCwd={gitCwd}
+        workspaceCwd={effectiveGitCwd}
         routeKind={typeof composerDraftTarget === "string" ? "draft" : routeKind}
         routeThreadRef={routeThreadRef}
         draftId={typeof composerDraftTarget === "string" ? composerDraftTarget : draftId}
@@ -2798,7 +2816,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onOpenProviderSetup={onOpenProviderSetup}
         providerCatalogPending={providerCatalogPending}
         isSendBusy={isSendBusy}
-        multipleModelsEnabled={routeKind === "draft" && supportsMultipleModels}
+        multipleModelsEnabled={
+          chromePolicy.showMultiModelWorktreeFanout &&
+          routeKind === "draft" &&
+          supportsMultipleModels
+        }
         multipleModelSelections={multipleModelSelections}
         onMultipleModelSelectionsChange={handleMultipleModelSelectionsChangeStable}
         selectedModelSelection={selectedModelSelection}
@@ -2810,7 +2832,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         providerInstanceEntries={providerInstanceEntries}
         keybindings={keybindings}
         modelOptionsByInstance={modelOptionsByInstance}
-        terminalOpen={terminalOpen}
+        terminalOpen={effectiveTerminalOpen}
         modelPickerOpen={isComposerModelPickerOpen}
         onModelPickerOpenChange={setIsComposerModelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
@@ -3111,7 +3133,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     event: React.ClipboardEvent<HTMLElement>,
     readClipboard: (plainTextOnly: boolean) => PastedComposerClipboard,
   ) => {
-    const { files, folders } = splitTransferredFiles(event.clipboardData);
+    const { files, folders: rawFolders } = splitTransferredFiles(event.clipboardData);
+    const folders = conversation.folderAttachments ? rawFolders : [];
     const plainText = event.clipboardData.getData("text/plain");
     const bypassAutoAttachment = consumePasteAsTextShortcut(pasteAsTextShortcutUntilRef);
     const paste = readClipboard(bypassAutoAttachment);
