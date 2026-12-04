@@ -8,6 +8,8 @@ import { ProjectScript, ProjectTrackedFolders, ReceivedProjectIcon } from "./pro
 export const OrchestrationProjectShell = Schema.Struct({
   id: ProjectId,
   title: TrimmedNonEmptyString,
+  /** "chat" marks a notebook; absent means a Code-side project. */
+  kind: Schema.optional(Schema.Literals(["chat", "code"])),
   // Set once someone renames the project. A folder-default title can equal the
   // repository name, so grouped labels need this to tell a chosen name apart.
   hasCustomTitle: Schema.optional(Schema.Boolean),
