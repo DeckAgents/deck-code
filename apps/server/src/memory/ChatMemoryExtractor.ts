@@ -1,18 +1,50 @@
-import { EventId, type MessageId, type RunId, ThreadId } from "@deckcode/contracts";
+import {
+  EventId,
+  type ExtractedMemoryFact,
+  type MessageId,
+  type RunId,
+  ThreadId,
+} from "@deckcode/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A fresh event id has no other identity.
 import * as NodeCrypto from "node:crypto";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
 import { forkParked } from "../serverActivation.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import { isSlashCommandMessage } from "../orchestration-v2/ContextHandoffDelivery.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ChatMemoryStore from "./ChatMemoryStore.ts";
 import { extractFactCandidates } from "./FactExtractor.ts";
+
+export interface ContainerMemoryScope {
+  readonly isDefaultChat: boolean;
+}
+
+/**
+ * Coerces a candidate fact's scope for the container that produced it. Chats in the default
+ * container ("Chats") have no notebook to own work facts, so every extracted fact becomes personal
+ * (persisted with `ownerProjectId: null`). Ordinary notebooks and code projects keep both personal
+ * and container-owned work facts.
+ */
+export const scopeExtractedFactForContainer = (
+  fact: ExtractedMemoryFact,
+  container: ContainerMemoryScope,
+): ExtractedMemoryFact =>
+  container.isDefaultChat && fact.scope !== "personal" ? { ...fact, scope: "personal" } : fact;
+
+export const coerceFactsForContainer = (
+  facts: ReadonlyArray<ExtractedMemoryFact>,
+  container: ContainerMemoryScope,
+): ReadonlyArray<ExtractedMemoryFact> =>
+  container.isDefaultChat
+    ? facts.map((fact) => scopeExtractedFactForContainer(fact, container))
+    : facts;
 
 /**
  * Chat-side memory extraction: on each completed run, store up to 5 atomic facts from the user's
@@ -22,6 +54,7 @@ import { extractFactCandidates } from "./FactExtractor.ts";
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const projects = yield* ProjectStore.ProjectStoreV2;
   const memories = yield* ChatMemoryStore.ChatMemoryStore;
   const eventStore = yield* OrchestrationEventStore.OrchestrationEventStore;
 
@@ -47,11 +80,15 @@ export const make = Effect.gen(function* () {
     }
     const candidates = extractFactCandidates(userMessage.text);
     if (candidates.length === 0) return;
+    const project = yield* projects.get(thread.projectId, { includeDeleted: true });
+    const scopedCandidates = coerceFactsForContainer(candidates, {
+      isDefaultChat: Option.isSome(project) && project.value.isDefaultChat,
+    });
     const result = yield* memories.saveFacts({
       projectId: thread.projectId,
       threadId,
       sourceLabel: `chat: ${thread.title}`,
-      facts: candidates,
+      facts: scopedCandidates,
     });
     // One first-save event per new fact; dedup refreshes and refusals stay silent.
     for (const fact of result.saved) {
@@ -103,5 +140,5 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  return { start };
+  return { capture, start };
 });

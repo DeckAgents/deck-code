@@ -20,6 +20,7 @@ layer(ChatMemoryStore.layer.pipe(Layer.provide(Sqlite.layerMemory)), { buildPerT
     const NOTEBOOK_A = ProjectId.make("proj-notebook-a");
     const NOTEBOOK_B = ProjectId.make("proj-notebook-b");
     const CODE_PROJECT = ProjectId.make("proj-code");
+    const DEFAULT_CHAT = ProjectId.make("proj-default-chats");
     const THREAD_A = ThreadId.make("thread-a");
 
     const preference = (text: string) => ({
@@ -29,7 +30,11 @@ layer(ChatMemoryStore.layer.pipe(Layer.provide(Sqlite.layerMemory)), { buildPerT
       importance: 2,
     });
 
-    const savePreference = (store: ChatMemoryStore.ChatMemoryStore["Service"], text: string, now: DateTime.Utc) =>
+    const savePreference = (
+      store: ChatMemoryStore.ChatMemoryStore["Service"],
+      text: string,
+      now: DateTime.Utc,
+    ) =>
       store.saveFacts({
         projectId: NOTEBOOK_A,
         threadId: THREAD_A,
@@ -38,15 +43,17 @@ layer(ChatMemoryStore.layer.pipe(Layer.provide(Sqlite.layerMemory)), { buildPerT
         now,
       });
 
-    it.effect("recalls a personal fact learned in notebook A inside notebook B and a code project", () =>
-      Effect.gen(function* () {
-        const storeValue = yield* ChatMemoryStore.ChatMemoryStore;
-        yield* savePreference(storeValue, "I prefer short answers", SIXTY_DAYS_AGO);
-        const inB = yield* storeValue.recallBlock({ projectId: NOTEBOOK_B, now: NOW });
-        const inCode = yield* storeValue.recallBlock({ projectId: CODE_PROJECT, now: NOW });
-        expect(inB).toContain("I prefer short answers");
-        expect(inCode).toContain("I prefer short answers");
-      }),
+    it.effect(
+      "recalls a personal fact learned in notebook A inside notebook B and a code project",
+      () =>
+        Effect.gen(function* () {
+          const storeValue = yield* ChatMemoryStore.ChatMemoryStore;
+          yield* savePreference(storeValue, "I prefer short answers", SIXTY_DAYS_AGO);
+          const inB = yield* storeValue.recallBlock({ projectId: NOTEBOOK_B, now: NOW });
+          const inCode = yield* storeValue.recallBlock({ projectId: CODE_PROJECT, now: NOW });
+          expect(inB).toContain("I prefer short answers");
+          expect(inCode).toContain("I prefer short answers");
+        }),
     );
 
     it.effect("never recalls a work fact outside its own container", () =>
@@ -56,7 +63,14 @@ layer(ChatMemoryStore.layer.pipe(Layer.provide(Sqlite.layerMemory)), { buildPerT
           projectId: NOTEBOOK_A,
           threadId: THREAD_A,
           sourceLabel: "chat: Research",
-          facts: [{ text: "We use pnpm in this project", scope: "work", kind: "convention", importance: 2 }],
+          facts: [
+            {
+              text: "We use pnpm in this project",
+              scope: "work",
+              kind: "convention",
+              importance: 2,
+            },
+          ],
           now: SIXTY_DAYS_AGO,
         });
         const inA = yield* storeValue.recallBlock({ projectId: NOTEBOOK_A, now: NOW });
@@ -66,10 +80,67 @@ layer(ChatMemoryStore.layer.pipe(Layer.provide(Sqlite.layerMemory)), { buildPerT
       }),
     );
 
+    it.effect(
+      "returns personal facts for the default container and never leaks work facts from notebooks or code projects",
+      () =>
+        Effect.gen(function* () {
+          const storeValue = yield* ChatMemoryStore.ChatMemoryStore;
+          yield* savePreference(storeValue, "I prefer short answers", SIXTY_DAYS_AGO);
+          yield* storeValue.saveFacts({
+            projectId: NOTEBOOK_A,
+            threadId: THREAD_A,
+            sourceLabel: "chat: Notebook A",
+            facts: [
+              {
+                text: "We decided to present on Friday",
+                scope: "work",
+                kind: "decision",
+                importance: 2,
+              },
+            ],
+            now: SIXTY_DAYS_AGO,
+          });
+          yield* storeValue.saveFacts({
+            projectId: CODE_PROJECT,
+            threadId: null,
+            sourceLabel: "project: Code App",
+            facts: [
+              {
+                text: "We use pnpm in this repository",
+                scope: "work",
+                kind: "convention",
+                importance: 2,
+              },
+            ],
+            now: SIXTY_DAYS_AGO,
+          });
+
+          const inDefault = yield* storeValue.recallBlock({ projectId: DEFAULT_CHAT, now: NOW });
+          const inNotebookB = yield* storeValue.recallBlock({ projectId: NOTEBOOK_B, now: NOW });
+          const inNotebookA = yield* storeValue.recallBlock({ projectId: NOTEBOOK_A, now: NOW });
+
+          expect(inDefault).toContain("I prefer short answers");
+          expect(inDefault).not.toContain("We decided to present on Friday");
+          expect(inDefault).not.toContain("We use pnpm in this repository");
+
+          expect(inNotebookB).toContain("I prefer short answers");
+          expect(inNotebookB).not.toContain("We decided to present on Friday");
+          expect(inNotebookB).not.toContain("We use pnpm in this repository");
+
+          expect(inNotebookA).toContain("I prefer short answers");
+          expect(inNotebookA).toContain("We decided to present on Friday");
+          expect(inNotebookA).not.toContain("We use pnpm in this repository");
+        }),
+    );
+
     it.effect("honors a deletion from the very next recall", () =>
       Effect.gen(function* () {
         const storeValue = yield* ChatMemoryStore.ChatMemoryStore;
-        const { saved } = yield* savePreference(storeValue, "I prefer short answers", SIXTY_DAYS_AGO);
+        const { saved } = yield* savePreference(
+          storeValue,
+          "I prefer short answers",
+          SIXTY_DAYS_AGO,
+        );
         const before = yield* storeValue.recallBlock({ projectId: NOTEBOOK_B, now: NOW });
         const removed = yield* storeValue.deleteFact(saved[0]!.factId, NOW);
         const after = yield* storeValue.recallBlock({ projectId: NOTEBOOK_B, now: NOW });
@@ -82,7 +153,11 @@ layer(ChatMemoryStore.layer.pipe(Layer.provide(Sqlite.layerMemory)), { buildPerT
     it.effect("refuses a fake API key instead of storing it", () =>
       Effect.gen(function* () {
         const storeValue = yield* ChatMemoryStore.ChatMemoryStore;
-        const refused = yield* savePreference(storeValue, "My API key is sk-test-1234567890abcdef", NOW);
+        const refused = yield* savePreference(
+          storeValue,
+          "My API key is sk-test-1234567890abcdef",
+          NOW,
+        );
         const rows = yield* storeValue.listFacts({ now: NOW });
         expect(refused.saved).toHaveLength(0);
         expect(refused.refused).toEqual([
@@ -115,7 +190,14 @@ layer(ChatMemoryStore.layer.pipe(Layer.provide(Sqlite.layerMemory)), { buildPerT
             projectId,
             threadId: null,
             sourceLabel: "chat: Setup",
-            facts: [{ text: "We use pnpm in this project", scope: "work", kind: "convention", importance: 2 }],
+            facts: [
+              {
+                text: "We use pnpm in this project",
+                scope: "work",
+                kind: "convention",
+                importance: 2,
+              },
+            ],
             now: NOW,
           });
         }
@@ -130,7 +212,11 @@ layer(ChatMemoryStore.layer.pipe(Layer.provide(Sqlite.layerMemory)), { buildPerT
     it.effect("drops stale personal facts from recall without deleting them", () =>
       Effect.gen(function* () {
         const storeValue = yield* ChatMemoryStore.ChatMemoryStore;
-        const { saved } = yield* savePreference(storeValue, "I prefer short answers", ONE_HUNDRED_DAYS_AGO);
+        const { saved } = yield* savePreference(
+          storeValue,
+          "I prefer short answers",
+          ONE_HUNDRED_DAYS_AGO,
+        );
         const block = yield* storeValue.recallBlock({ projectId: NOTEBOOK_A, now: NOW });
         const rows = yield* storeValue.listFacts({ includeDeleted: true, now: NOW });
         // Excluded from prompts...
