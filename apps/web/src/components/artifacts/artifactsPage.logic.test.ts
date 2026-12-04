@@ -12,9 +12,10 @@ import {
 } from "./artifactsPage.logic";
 
 function makeDoc(
-  overrides: Partial<GeneratedDocument> & {
+  overrides: Omit<Partial<GeneratedDocument>, "documentId" | "projectId" | "threadId"> & {
     readonly documentId: string;
     readonly projectId: string;
+    readonly threadId?: string;
     readonly fileName: string;
     readonly format: DocumentFormat;
   },

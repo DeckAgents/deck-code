@@ -23,7 +23,7 @@ export function useDocumentFileActions(environmentId: EnvironmentId | null) {
   });
 
   const fileActionTarget = (doc: GeneratedDocument, workspaceRoot: string | null) => ({
-    environmentId: environmentId ?? undefined,
+    environmentId,
     filePath: doc.absolutePath,
     workspaceRoot: workspaceRoot ?? undefined,
   });
