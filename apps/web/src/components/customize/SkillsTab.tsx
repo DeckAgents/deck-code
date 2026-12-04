@@ -8,7 +8,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
   BotIcon,
-  EllipsisIcon,
   FileTextIcon,
   FolderGit2Icon,
   GlobeIcon,
@@ -37,17 +36,12 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import {
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuTrigger,
-} from "../ui/menu";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
+import { EmptyCard, HeroCard, ListRow } from "../page-kit";
 
 const SCOPE_ORDER: ReadonlyArray<SkillScope> = ["global", "project", "builtin"];
 
@@ -95,61 +89,48 @@ function SkillRow({
   const gt = useGT();
 
   return (
-    <div className="group flex items-center justify-between gap-3.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/35">
-      <div className="flex min-w-0 flex-1 items-center gap-3.5">
-        <SkillScopeIcon scope={skill.scope} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate font-medium text-foreground text-sm">{skill.name}</span>
-            <Badge size="sm" variant="outline">
-              <span className="capitalize">{skill.source}</span>
-            </Badge>
-            <Menu>
-              <MenuTrigger
-                render={
-                  <Button
-                    aria-label={gt("Manage {name}", { name: skill.name })}
-                    size="icon-xs"
-                    variant="ghost"
-                  />
-                }
-              >
-                <EllipsisIcon className="size-4" />
-              </MenuTrigger>
-              <MenuPopup align="start">
-                <MenuItem onClick={() => onEdit(skill)}>
-                  <PencilIcon className="size-3.5" />
+    <ListRow
+      icon={<SkillScopeIcon scope={skill.scope} />}
+      title={skill.name}
+      badge={
+        <Badge size="sm" variant="outline">
+          <span className="capitalize">{skill.source}</span>
+        </Badge>
+      }
+      menu={{
+        label: gt("Manage {name}", { name: skill.name }),
+        items: (
+          <>
+            <MenuItem onClick={() => onEdit(skill)}>
+              <PencilIcon className="size-3.5" />
+              <span>
+                <T>Edit SKILL.md</T>
+              </span>
+            </MenuItem>
+            {skill.scope !== "builtin" ? (
+              <>
+                <MenuSeparator />
+                <MenuItem variant="destructive" onClick={() => onDelete(skill)}>
+                  <Trash2Icon className="size-3.5" />
                   <span>
-                    <T>Edit SKILL.md</T>
+                    <T>Delete</T>
                   </span>
                 </MenuItem>
-                {skill.scope !== "builtin" ? (
-                  <>
-                    <MenuSeparator />
-                    <MenuItem variant="destructive" onClick={() => onDelete(skill)}>
-                      <Trash2Icon className="size-3.5" />
-                      <span>
-                        <T>Delete</T>
-                      </span>
-                    </MenuItem>
-                  </>
-                ) : null}
-              </MenuPopup>
-            </Menu>
-          </div>
-          <p className="truncate text-muted-foreground text-xs">
-            {skill.description || gt("No description provided.")}
-          </p>
-        </div>
-      </div>
-
-      <Switch
-        aria-label={gt("Toggle {name}", { name: skill.name })}
-        checked={skill.enabled}
-        size="sm"
-        onCheckedChange={(checked) => onToggle(skill, checked)}
-      />
-    </div>
+              </>
+            ) : null}
+          </>
+        ),
+      }}
+      meta={skill.description || gt("No description provided.")}
+      trailing={
+        <Switch
+          aria-label={gt("Toggle {name}", { name: skill.name })}
+          checked={skill.enabled}
+          size="sm"
+          onCheckedChange={(checked) => onToggle(skill, checked)}
+        />
+      }
+    />
   );
 }
 
@@ -201,8 +182,7 @@ export function SkillsTab({
   const filteredSkills = skills.filter((skill) => {
     if (!needle) return true;
     return (
-      skill.name.toLowerCase().includes(needle) ||
-      skill.description.toLowerCase().includes(needle)
+      skill.name.toLowerCase().includes(needle) || skill.description.toLowerCase().includes(needle)
     );
   });
 
@@ -216,7 +196,9 @@ export function SkillsTab({
     setSkillName("");
     setSkillDescription("");
     setSkillScope("global");
-    setSkillBody("# Instructions\n\nDescribe step-by-step how the agent should perform this skill.");
+    setSkillBody(
+      "# Instructions\n\nDescribe step-by-step how the agent should perform this skill.",
+    );
     setEditorOpen(true);
   };
 
@@ -366,52 +348,37 @@ export function SkillsTab({
       ) : null}
 
       {needle.length === 0 ? (
-        <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border/80 bg-card/60 md:grid-cols-12">
-          <div className="customize-hero-backdrop relative flex min-h-48 items-center justify-center overflow-hidden p-6 md:col-span-6">
-            <div className="flex items-center gap-4">
-              <button
-                aria-label={gt("Create with Agent")}
-                className="flex size-14 -rotate-6 translate-y-1 items-center justify-center rounded-2xl border border-primary bg-background/85 p-3 shadow-lg ring-2 ring-primary/40 backdrop-blur-sm transition-transform hover:scale-105"
-                type="button"
-                onClick={handleCreateWithAgent}
-              >
-                <BotIcon className="size-7 text-foreground" />
-              </button>
-              <button
-                aria-label={gt("Create Manually")}
-                className="flex size-14 rotate-3 -translate-y-2 items-center justify-center rounded-2xl border border-border/60 bg-background/85 p-3 opacity-85 shadow-lg backdrop-blur-sm transition-transform hover:scale-105 hover:opacity-100"
-                type="button"
-                onClick={openCreateManual}
-              >
-                <FileTextIcon className="size-7 text-foreground" />
-              </button>
-              <button
-                aria-label={gt("Import from GitHub / URL")}
-                className="flex size-14 -rotate-3 translate-y-2 items-center justify-center rounded-2xl border border-border/60 bg-background/85 p-3 opacity-85 shadow-lg backdrop-blur-sm transition-transform hover:scale-105 hover:opacity-100"
-                type="button"
-                onClick={() => {
-                  setImportPreview(null);
-                  setImportOpen(true);
-                }}
-              >
-                <LinkIcon className="size-7 text-foreground" />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-center gap-3 p-6 md:col-span-6">
-            <div className="text-xs font-medium text-muted-foreground">
-              <T>Skill Studio</T>
-            </div>
-            <div className="text-xl font-semibold tracking-tight text-foreground">
-              <T>Build & Install Skills</T>
-            </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              <T>
-                Teach your agents repeatable workflows with SKILL.md playbooks, or import skills directly from GitHub.
-              </T>
-            </p>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
+        <HeroCard
+          artActions={[
+            {
+              icon: <BotIcon className="size-7 text-foreground" />,
+              label: gt("Create with Agent"),
+              onClick: handleCreateWithAgent,
+            },
+            {
+              icon: <FileTextIcon className="size-7 text-foreground" />,
+              label: gt("Create Manually"),
+              onClick: openCreateManual,
+            },
+            {
+              icon: <LinkIcon className="size-7 text-foreground" />,
+              label: gt("Import from GitHub / URL"),
+              onClick: () => {
+                setImportPreview(null);
+                setImportOpen(true);
+              },
+            },
+          ]}
+          eyebrow={<T>Skill Studio</T>}
+          title={<T>Build & Install Skills</T>}
+          body={
+            <T>
+              Teach your agents repeatable workflows with SKILL.md playbooks, or import skills
+              directly from GitHub.
+            </T>
+          }
+          actions={
+            <>
               <Button size="sm" onClick={handleCreateWithAgent}>
                 <BotIcon className="size-3.5" />
                 <span>
@@ -449,9 +416,9 @@ export function SkillsTab({
                   </MenuItem>
                 </MenuPopup>
               </Menu>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
       ) : null}
 
       {query.isPending && skills.length === 0 ? (
@@ -462,24 +429,24 @@ export function SkillsTab({
           </span>
         </div>
       ) : groupedSections.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-14 text-center">
-          <div className="text-muted-foreground text-sm">
-            <T>No skills found.</T>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" onClick={handleCreateWithAgent}>
-              <BotIcon className="size-3.5" />
-              <span>
-                <T>Create with Agent</T>
-              </span>
-            </Button>
-            <Button size="sm" variant="outline" onClick={openCreateManual}>
-              <span>
-                <T>Create Manually</T>
-              </span>
-            </Button>
-          </div>
-        </div>
+        <EmptyCard
+          message={<T>No skills found.</T>}
+          actions={
+            <>
+              <Button size="sm" onClick={handleCreateWithAgent}>
+                <BotIcon className="size-3.5" />
+                <span>
+                  <T>Create with Agent</T>
+                </span>
+              </Button>
+              <Button size="sm" variant="outline" onClick={openCreateManual}>
+                <span>
+                  <T>Create Manually</T>
+                </span>
+              </Button>
+            </>
+          }
+        />
       ) : (
         <div className="flex flex-col gap-8">
           {groupedSections.map((section) => {
@@ -600,7 +567,8 @@ export function SkillsTab({
             </DialogTitle>
             <DialogDescription>
               <T>
-                Paste a GitHub repo, folder URL, or direct link to a SKILL.md file to preview before installing.
+                Paste a GitHub repo, folder URL, or direct link to a SKILL.md file to preview before
+                installing.
               </T>
             </DialogDescription>
           </DialogHeader>

@@ -282,6 +282,9 @@ export const CHAT_SIDE_FIRST_USE_NOTE_KEY = "deckcode.chatSide.memoryFirstUseNot
 export const DEFAULT_CHAT_SIDE_MODE: ChatSideMode = "chat";
 export const DEFAULT_PANEL_WIDTH = 420;
 export const DOCUMENTS_DIRECTORY_NAME = "Deck Code";
+/** The container a chat lands in when the profile has no notebook to put it in. */
+export const DEFAULT_CHAT_CONTAINER_TITLE = "Chats";
+export const DEFAULT_CHAT_CONTAINER_FOLDER = "Chats";
 export const CHAT_SIDE_FEATURE_FLAG = "chat_side";
 
 /** Whether a project row is a notebook. Absent `kind` is a Code-side project. */

@@ -40,6 +40,8 @@ export const ApplicationProjectCreatedPayload = Schema.Struct({
   title: TrimmedNonEmptyString,
   /** "chat" marks a notebook; absent means a Code-side project. */
   kind: Schema.optional(Schema.Literals(["chat", "code"])),
+  /** The profile's default chat container; absent means false. */
+  isDefaultChat: Schema.optional(Schema.Boolean),
   workspaceRoot: TrimmedNonEmptyString,
   repositoryIdentity: Schema.optional(Schema.NullOr(RepositoryIdentity)),
   defaultModelSelection: Schema.NullOr(ModelSelection),

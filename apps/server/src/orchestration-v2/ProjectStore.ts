@@ -35,6 +35,8 @@ export const ProjectRow = Schema.Struct({
   title: Schema.String,
   /** "chat" marks a notebook; absent means a Code-side project. */
   kind: Schema.optional(Schema.Literals(["chat", "code"])),
+  /** The profile's one default chat container. */
+  isDefaultChat: Schema.Boolean,
   hasCustomTitle: Schema.Boolean,
   workspaceRoot: Schema.String,
   defaultModelSelection: Schema.NullOr(ModelSelection),
@@ -56,6 +58,7 @@ const ProjectDbRow = Schema.Struct({
   ...ProjectRow.fields,
   defaultModelSelection: Schema.NullOr(Schema.fromJsonString(ModelSelection)),
   hasCustomTitle: Schema.BooleanFromBit,
+  isDefaultChat: Schema.BooleanFromBit,
   autoPull: Schema.BooleanFromBit,
   projectIcon: Schema.NullOr(Schema.fromJsonString(StoredProjectIcon)),
   scripts: Schema.fromJsonString(Schema.Array(ProjectScript)),
@@ -67,6 +70,7 @@ function toShell(row: ProjectRow): OrchestrationProjectShell {
     id: row.projectId,
     title: row.title,
     kind: row.kind ?? "code",
+    isDefaultChat: row.isDefaultChat,
     hasCustomTitle: row.hasCustomTitle,
     workspaceRoot: row.workspaceRoot,
     repositoryIdentity: null,
@@ -127,6 +131,7 @@ export const make = Effect.gen(function* () {
       SELECT
         project_id AS "projectId",
         kind,
+        is_default_chat AS "isDefaultChat",
         title,
         has_custom_title AS "hasCustomTitle",
         workspace_root AS "workspaceRoot",
@@ -162,6 +167,7 @@ export const make = Effect.gen(function* () {
           INSERT INTO projection_projects (
             project_id,
             kind,
+            is_default_chat,
             title,
             has_custom_title,
             workspace_root,
@@ -181,6 +187,7 @@ export const make = Effect.gen(function* () {
           VALUES (
             ${encoded.projectId},
             ${encoded.kind ?? "code"},
+            ${encoded.isDefaultChat ? 1 : 0},
             ${encoded.title},
             ${encoded.hasCustomTitle},
             ${encoded.workspaceRoot},
@@ -205,6 +212,7 @@ export const make = Effect.gen(function* () {
               ELSE excluded.title
             END,
             kind = excluded.kind,
+            is_default_chat = MAX(projection_projects.is_default_chat, excluded.is_default_chat),
             has_custom_title = MAX(projection_projects.has_custom_title, excluded.has_custom_title),
             workspace_root = excluded.workspace_root,
             default_model_selection_json = excluded.default_model_selection_json,
@@ -257,6 +265,7 @@ export const make = Effect.gen(function* () {
         return yield* upsertRow({
           projectId: payload.projectId,
           title: payload.title,
+          isDefaultChat: payload.isDefaultChat === true,
           hasCustomTitle: false,
           workspaceRoot: payload.workspaceRoot,
           defaultModelSelection: payload.defaultModelSelection,

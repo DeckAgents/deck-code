@@ -25,6 +25,8 @@ export interface ProjectCreateCommand {
   readonly title: string;
   /** "chat" makes a notebook; absent means a Code-side project. */
   readonly kind?: NotebookKind;
+  /** Marks the profile's single default chat container. */
+  readonly isDefaultChat?: boolean;
   readonly defaultThreadEnvMode?: ThreadEnvMode | null;
   readonly workspaceRoot: string;
   readonly scripts?: ReadonlyArray<ProjectScript>;
@@ -166,6 +168,7 @@ export function planProjectCommand(input: {
           projectId: command.projectId,
           title: command.title,
           ...(command.kind === undefined ? {} : { kind: command.kind }),
+          ...(command.isDefaultChat === undefined ? {} : { isDefaultChat: command.isDefaultChat }),
           ...(command.defaultThreadEnvMode === undefined
             ? {}
             : { defaultThreadEnvMode: command.defaultThreadEnvMode }),
@@ -186,6 +189,14 @@ export function planProjectCommand(input: {
     case "project.meta.update": {
       const project = activeProject;
       if (project === undefined) return missingProject();
+      if (project.isDefaultChat) {
+        if (command.title !== undefined && command.title !== project.title) {
+          return invariant("The default Chats container cannot be renamed.");
+        }
+        if (command.archived === true) {
+          return invariant("The default Chats container cannot be archived.");
+        }
+      }
       if (
         command.projectIcon?.kind === "monogram" &&
         Array.from(monogramSegmenter.segment(command.projectIcon.text)).length > 2
@@ -241,6 +252,9 @@ export function planProjectCommand(input: {
 
     case "project.delete": {
       if (activeProject === undefined) return missingProject();
+      if (activeProject.isDefaultChat) {
+        return invariant("The default Chats container cannot be deleted.");
+      }
       // Thread children are deleted by ProjectService before this event commits.
       return Result.succeed({
         ...base,

@@ -1,5 +1,8 @@
 import {
   CommandId,
+  DEFAULT_CHAT_CONTAINER_FOLDER,
+  DEFAULT_CHAT_CONTAINER_TITLE,
+  DOCUMENTS_DIRECTORY_NAME,
   type OrchestrationProjectShell,
   PROJECT_TRACKED_FOLDERS_MAX,
   ProjectId,
@@ -15,6 +18,7 @@ import * as KeyedLock from "@deckcode/shared/KeyedLock";
 import * as Clock from "effect/Clock";
 import { isWslSharePath } from "@deckcode/shared/path";
 import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -187,6 +191,9 @@ export class ProjectService extends Context.Service<
     readonly listShells: (options?: {
       readonly projectIds?: ReadonlyArray<ProjectId>;
     }) => Effect.Effect<ReadonlyArray<OrchestrationProjectShell>, ProjectOperationError>;
+    readonly ensureDefaultChatContainer: (options?: {
+      readonly documentsDirectory?: string;
+    }) => Effect.Effect<Project, ProjectServiceError>;
   }
 >()("deck/project/ProjectService") {}
 
@@ -202,6 +209,7 @@ export const make = Effect.gen(function* () {
   const legacyImporter = yield* LegacyV1ThreadImporter.LegacyV1ThreadImporter;
   const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const random = yield* SecureRandom.SecureRandom;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const isManagedWorktreePath = yield* makeIsManagedWorktreePath;
@@ -218,6 +226,7 @@ export const make = Effect.gen(function* () {
   ): Project => ({
     id: row.projectId,
     title: row.title,
+    ...(row.isDefaultChat ? { isDefaultChat: true } : {}),
     workspaceRoot: row.workspaceRoot,
     repositoryIdentity: enrichment?.repositoryIdentity ?? null,
     faviconPath: row.faviconPath ?? enrichment?.faviconPath ?? null,
@@ -604,6 +613,7 @@ export const make = Effect.gen(function* () {
           projectId: input.projectId,
           title: input.title,
           ...(input.kind === undefined ? {} : { kind: input.kind }),
+          ...(input.isDefaultChat === undefined ? {} : { isDefaultChat: input.isDefaultChat }),
           ...(input.defaultThreadEnvMode === undefined
             ? {}
             : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
@@ -826,6 +836,12 @@ export const make = Effect.gen(function* () {
       }
 
       const isFirstDelete = existing.value.deletedAt === null;
+      if (isFirstDelete && existing.value.isDefaultChat) {
+        return yield* new ProjectInvalidError({
+          projectId,
+          detail: "The default Chats container cannot be deleted.",
+        });
+      }
       if (isFirstDelete) {
         yield* deleteChildThreads(input);
       }
@@ -908,6 +924,66 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const ensureDefaultChatContainer: ProjectService["Service"]["ensureDefaultChatContainer"] =
+    Effect.fn("ProjectService.ensureDefaultChatContainer")(function* (options) {
+      const existingRows = yield* listRows;
+      const existingDefault = existingRows.find(
+        (row) => row.deletedAt === null && row.isDefaultChat,
+      );
+      if (existingDefault !== undefined) {
+        return yield* hydrate(existingDefault);
+      }
+      const documents =
+        options?.documentsDirectory ?? path.join(yield* HostProcess.HomeDirectory, "Documents");
+      const workspaceRoot = path.join(
+        documents,
+        DOCUMENTS_DIRECTORY_NAME,
+        DEFAULT_CHAT_CONTAINER_FOLDER,
+      );
+      const existingByRoot = yield* getByWorkspaceRoot(workspaceRoot);
+      if (Option.isSome(existingByRoot)) {
+        return existingByRoot.value;
+      }
+      const id = yield* random.uuidV4().pipe(
+        Effect.mapError(
+          (cause) =>
+            new ProjectOperationError({
+              operation: "read-project",
+              workspaceRoot,
+              cause,
+            }),
+        ),
+      );
+      return yield* create({
+        commandId: CommandId.make(`default-chat:${id}`),
+        projectId: ProjectId.make(id),
+        title: DEFAULT_CHAT_CONTAINER_TITLE,
+        kind: "chat",
+        isDefaultChat: true,
+        defaultThreadEnvMode: "local",
+        workspaceRoot,
+        createWorkspaceRootIfMissing: true,
+      }).pipe(
+        Effect.catchTags({
+          ProjectConflictError: () =>
+            getByWorkspaceRoot(workspaceRoot).pipe(
+              Effect.flatMap((existing) =>
+                Effect.fromOption(existing).pipe(
+                  Effect.mapError(
+                    () =>
+                      new ProjectOperationError({
+                        operation: "read-project",
+                        workspaceRoot,
+                        cause: "Default chat container conflicted but could not be read.",
+                      }),
+                  ),
+                ),
+              ),
+            ),
+        }),
+      );
+    });
+
   return ProjectService.of({
     create,
     bootstrap,
@@ -920,6 +996,7 @@ export const make = Effect.gen(function* () {
     listPage,
     getShell,
     listShells,
+    ensureDefaultChatContainer,
   });
 });
 
