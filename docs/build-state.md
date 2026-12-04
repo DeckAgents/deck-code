@@ -53,7 +53,7 @@ Update this file at the end of every wave. A fresh session must be able to resum
 | 1    | 1 switch/sidebar/notebooks | `w1-1-switch-notebooks` | MERGED (f14aac3a)                                |
 | 1    | 2 conversation/composer    | `w1-2-notebook-chat`    | MERGED (7597f3db)                                |
 | 1    | 3 documents/builders       | `w1-3-documents`        | continuation running (stalled once, work intact) |
-| 1    | 4 memory engine            | `w1-4-memory-engine`    | running                                          |
+| 1    | 4 memory engine            | `w1-4-memory-engine`    | continuation running (stalled once, work intact) |
 | 2    | 5 document panel           | —                       | blocked on wave 1                                |
 | 2    | 6 memory settings page     | —                       | blocked on wave 1                                |
 | 2    | 7 desktop shell            | —                       | blocked on wave 1                                |
@@ -65,6 +65,9 @@ Update this file at the end of every wave. A fresh session must be able to resum
   but uncommitted. Peer `send_message` was unavailable (provider_unavailable), so one continuation delegate was
   spawned on the same worktree/branch scoped strictly to: finish tests, verify, commit. This is follow-up 1 of the
   permitted two attempts; a second failure means the orchestrator takes over the piece directly.
+- Thread 4 also ran out of turns mid-task: apps/server/src/memory/ (store, extractor, blocklist, 22 tests) plus
+  wiring in ProviderTurnStartService/runtimeLayer/server/ws and an additive applicationEvent.ts event were written
+  but unverified and uncommitted. One continuation delegate spawned on the same worktree/branch (follow-up 1 of 2).
 
 ## Thread 2 result notes (merge-time)
 
