@@ -9,12 +9,14 @@ import {
   NonNegativeInt,
   ProjectId,
   ProviderItemId,
+  ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { RepositoryIdentity, ThreadEnvMode } from "./environment.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import type { OrchestrationV2StoredEvent } from "./orchestrationV2.ts";
 import { ProjectScript, ProjectTrackedFolders, StoredProjectIcon } from "./project.ts";
+import { MemoryFactId, MemoryFactKind, MemoryScope } from "./chatSide.ts";
 
 export const OrchestrationClientOrigin = Schema.Struct({
   surface: Schema.optional(ClientSurface),
@@ -74,6 +76,19 @@ export const ApplicationProjectDeletedPayload = Schema.Struct({
 });
 export type ApplicationProjectDeletedPayload = typeof ApplicationProjectDeletedPayload.Type;
 
+/** First save of a memory fact (dedup refreshes do not re-emit). The chat shows "Remembered: …". */
+export const ApplicationMemoryFactSavedPayload = Schema.Struct({
+  /** The project or notebook the fact was learned in; personal facts apply far beyond it. */
+  projectId: ProjectId,
+  threadId: ThreadId,
+  factId: MemoryFactId,
+  text: TrimmedNonEmptyString,
+  scope: MemoryScope,
+  kind: MemoryFactKind,
+  savedAt: IsoDateTime,
+});
+export type ApplicationMemoryFactSavedPayload = typeof ApplicationMemoryFactSavedPayload.Type;
+
 const ApplicationProjectEventBaseFields = {
   sequence: NonNegativeInt,
   eventId: EventId,
@@ -107,10 +122,21 @@ export const ApplicationProjectDeletedEvent = Schema.Struct({
 });
 export type ApplicationProjectDeletedEvent = typeof ApplicationProjectDeletedEvent.Type;
 
+// Additive chat-side event: server-initiated (no client command), so `commandId` is null and the
+// actor kind resolves to "server". It is not projected into the shell stream; the memory settings
+// page and the in-chat "Remembered" line consume it directly.
+export const ApplicationMemoryFactSavedEvent = Schema.Struct({
+  ...ApplicationProjectEventBaseFields,
+  type: Schema.Literal("project.memory-fact-saved"),
+  payload: ApplicationMemoryFactSavedPayload,
+});
+export type ApplicationMemoryFactSavedEvent = typeof ApplicationMemoryFactSavedEvent.Type;
+
 export const ApplicationProjectEvent = Schema.Union([
   ApplicationProjectCreatedEvent,
   ApplicationProjectMetaUpdatedEvent,
   ApplicationProjectDeletedEvent,
+  ApplicationMemoryFactSavedEvent,
 ]);
 export type ApplicationProjectEvent = typeof ApplicationProjectEvent.Type;
 

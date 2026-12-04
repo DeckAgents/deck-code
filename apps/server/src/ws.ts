@@ -1182,8 +1182,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     const projectService = yield* ProjectService.ProjectService;
     const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
     let subagentThreadIds = new Set<string>();
+    // Memory fact saves change no shell state; the memory UI consumes them from the event store
+    // directly, so they must not become spurious "project.updated" shell items.
+    const isMemoryFactEvent = (stored: ApplicationStoredEvent) =>
+      "aggregateKind" in stored && stored.type === "project.memory-fact-saved";
     const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
-      shouldPublishShellApplicationEvent(stored, subagentThreadIds);
+      !isMemoryFactEvent(stored) && shouldPublishShellApplicationEvent(stored, subagentThreadIds);
 
     const enrichmentChanges = yield* projectEnrichment.subscribeChanges;
     const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
