@@ -241,6 +241,8 @@ import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as ThreadSettlementService from "./orchestration-v2/ThreadSettlementService.ts";
 import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService.ts";
 import * as ProjectMemoryStore from "./orchestration-v2/ProjectMemoryStore.ts";
+import * as DocumentStorage from "./documents/DocumentStorage.ts";
+import { layer as layerChatDocumentStore } from "./documents/ChatDocumentStore.ts";
 import * as ProjectMemoryExtractor from "./orchestration-v2/ProjectMemoryExtractor.ts";
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
@@ -942,6 +944,10 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
     Layer.provide(ProjectMemoryStore.layer),
+    // Notebook document builds write files and register them in chat_documents; the create_document
+    // tool's handler reads the register itself.
+    Layer.provide(DocumentStorage.layerDocumentStorage),
+    Layer.provide(layerChatDocumentStore),
   ),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(
