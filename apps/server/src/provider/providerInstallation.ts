@@ -8,6 +8,7 @@ import {
   ProviderSetupError,
   type ProviderSetupInput,
 } from "@deckcode/contracts";
+import { OpenCodeSettings } from "@deckcode/provider-opencode/settings";
 import { resolveCommandPath } from "@deckcode/shared/shell";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -21,15 +22,19 @@ import * as Stream from "effect/Stream";
 import * as CodexInstallation from "./CodexInstallation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AntigravityInstallation from "./AntigravityInstallation.ts";
+import * as OpenCodeInstallation from "./OpenCodeInstallation.ts";
 import { deriveProviderInstanceConfigMap } from "./ProviderInstanceRegistryHydration.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import { mergeProviderInstanceEnvironment } from "@deckcode/provider-core/server/instanceEnvironment";
 
 const ANTIGRAVITY = ProviderDriverKind.make("antigravity");
+const CODEX = ProviderDriverKind.make("codex");
+const OPENCODE = ProviderDriverKind.make("opencode");
 const hasBinaryPath = Schema.is(Schema.Struct({ binaryPath: Schema.String }));
 const decodeCodexSettings = Schema.decodeUnknownEffect(CodexSettings);
 const decodeAntigravitySettings = Schema.decodeUnknownEffect(AntigravitySettings);
+const decodeOpenCodeSettings = Schema.decodeUnknownEffect(OpenCodeSettings);
 
 export class ProviderInstallation extends Context.Service<
   ProviderInstallation,
@@ -52,6 +57,7 @@ export class ProviderInstallation extends Context.Service<
 const make = Effect.fn("makeProviderInstallation")(function* () {
   const antigravityInstallation = yield* AntigravityInstallation.AntigravityInstallation;
   const codexInstallation = yield* CodexInstallation.CodexInstallation;
+  const openCodeInstallation = yield* OpenCodeInstallation.OpenCodeInstallation;
   const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const settings = yield* ServerSettings.ServerSettingsService;
@@ -60,6 +66,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
   const scope = yield* Effect.scope;
   // A start during a running install joins it, so one operation is checked once whichever instance asked.
   let accountCheckOperation: string | undefined;
+  let openCodeRefreshOperation: string | undefined;
 
   const readEntries = Effect.fn("ProviderInstallation.readEntries")(function* (
     instanceId: ProviderInstanceId,
@@ -84,15 +91,20 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
     managedOnly = false,
   ) {
     const instance = yield* instances.getInstance(instanceId);
-    const isCodex = instance?.driverKind === ProviderDriverKind.make("codex");
-    if (instance?.driverKind !== ANTIGRAVITY && !isCodex) {
+    const isCodex = instance?.driverKind === CODEX;
+    const isOpenCode = instance?.driverKind === OPENCODE;
+    if (instance?.driverKind !== ANTIGRAVITY && !isCodex && !isOpenCode) {
       return yield* new ProviderSetupError({
         instanceId,
         operation,
         detail: "Managed installation is not available for this provider instance.",
       });
     }
-    const installation = isCodex ? codexInstallation : antigravityInstallation;
+    const installation = isCodex
+      ? codexInstallation
+      : isOpenCode
+        ? openCodeInstallation
+        : antigravityInstallation;
     const entries = yield* readEntries(instanceId, operation);
     const invalidConfig = () =>
       new ProviderSetupError({
@@ -104,9 +116,13 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
       ? yield* decodeCodexSettings(entries[instanceId]?.config ?? {}).pipe(
           Effect.mapError(invalidConfig),
         )
-      : yield* decodeAntigravitySettings(entries[instanceId]?.config ?? {}).pipe(
-          Effect.mapError(invalidConfig),
-        );
+      : isOpenCode
+        ? yield* decodeOpenCodeSettings(entries[instanceId]?.config ?? {}).pipe(
+            Effect.mapError(invalidConfig),
+          )
+        : yield* decodeAntigravitySettings(entries[instanceId]?.config ?? {}).pipe(
+            Effect.mapError(invalidConfig),
+          );
     if (isCodex && (!("setupMode" in config) || config.setupMode !== "managed")) {
       return yield* new ProviderSetupError({
         instanceId,
@@ -114,7 +130,12 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
         detail: "Choose managed setup to install Codex in Deck Code.",
       });
     }
-    if (managedOnly && config.binaryPath && (!isCodex || config.binaryPath !== "codex")) {
+    if (
+      managedOnly &&
+      config.binaryPath &&
+      (!isCodex || config.binaryPath !== "codex") &&
+      (!isOpenCode || OpenCodeInstallation.isExplicitOpenCodeBinaryPath(config.binaryPath))
+    ) {
       return yield* new ProviderSetupError({
         instanceId,
         operation,
@@ -130,7 +151,8 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
     (
       error:
         | AntigravityInstallation.AntigravityInstallationError
-        | CodexInstallation.CodexInstallationError,
+        | CodexInstallation.CodexInstallationError
+        | OpenCodeInstallation.OpenCodeInstallationError,
     ) =>
       new ProviderSetupError({ instanceId, operation: error.operation, detail: error.detail });
 
@@ -149,6 +171,25 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
       ).pipe(Effect.option);
       if (Option.isNone(config) || config.value.binaryPath) continue;
       yield* instance.refreshModels().pipe(Effect.ignore({ log: true }));
+      yield* providers.refreshInstance(instance.instanceId);
+    }
+  });
+
+  const refreshManagedOpenCodeInstances = Effect.fn(
+    "ProviderInstallation.refreshManagedOpenCodeInstances",
+  )(function* (instanceId: ProviderInstanceId) {
+    const entries = yield* readEntries(instanceId, "install");
+    for (const instance of yield* instances.listInstances) {
+      if (instance.driverKind !== OPENCODE || !instance.enabled) continue;
+      const config = yield* decodeOpenCodeSettings(entries[instance.instanceId]?.config ?? {}).pipe(
+        Effect.option,
+      );
+      if (
+        Option.isNone(config) ||
+        OpenCodeInstallation.isExplicitOpenCodeBinaryPath(config.value.binaryPath)
+      ) {
+        continue;
+      }
       yield* providers.refreshInstance(instance.instanceId);
     }
   });
@@ -177,6 +218,32 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
           result.value.operationId === started.operationId &&
           result.value.phase === "succeeded"
             ? checkManagedRuntimeInstances(input.instanceId)
+            : Effect.void,
+        ),
+        Effect.ignore({ log: true }),
+        Effect.forkIn(scope),
+      );
+    }
+    if (
+      driver === OPENCODE &&
+      started.operationId !== null &&
+      openCodeRefreshOperation !== started.operationId
+    ) {
+      openCodeRefreshOperation = started.operationId;
+      yield* installation.changes.pipe(
+        Stream.filter(
+          (state) =>
+            state.operationId !== started.operationId ||
+            state.phase === "succeeded" ||
+            state.phase === "failed" ||
+            state.phase === "cancelled",
+        ),
+        Stream.runHead,
+        Effect.flatMap((result) =>
+          Option.isSome(result) &&
+          result.value.operationId === started.operationId &&
+          result.value.phase === "succeeded"
+            ? refreshManagedOpenCodeInstances(input.instanceId)
             : Effect.void,
         ),
         Effect.ignore({ log: true }),
@@ -252,4 +319,5 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
   return { start, cancel, subscribe, remove };
 });
 
-export const layer = Layer.effect(ProviderInstallation, make());
+export const layerLive = Layer.effect(ProviderInstallation, make());
+export const layer = layerLive.pipe(Layer.provide(OpenCodeInstallation.OpenCodeInstallation.layer));

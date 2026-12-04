@@ -8,15 +8,61 @@ import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
 import { CursorDriver, type CursorDriverEnv } from "@deckcode/provider-cursor/server";
 import { FxDriver, type FxDriverEnv } from "@deckcode/provider-fx/server";
 import { GrokDriver, type GrokDriverEnv } from "@deckcode/provider-grok/server";
-import { OpenAICompatibleDriver, type OpenAICompatibleDriverEnv } from "@deckcode/provider-openai-compatible/server";
+import {
+  OpenAICompatibleDriver,
+  type OpenAICompatibleDriverEnv,
+} from "@deckcode/provider-openai-compatible/server";
 import { OpenCodeDriver, type OpenCodeDriverEnv } from "@deckcode/provider-opencode/server";
+import type { OpenCodeSettings } from "@deckcode/provider-opencode/settings";
+import { mergeProviderInstanceEnvironment } from "@deckcode/provider-core/server/instanceEnvironment";
 import { MuseDriver, type MuseDriverEnv } from "@deckcode/provider-muse/server";
 import { PiDriver, type PiDriverEnv } from "@deckcode/provider-pi/server";
 import type {
   AnyProviderDriver,
+  ProviderDriver,
   ProviderUsageReaderEnv,
 } from "@deckcode/provider-core/server/driver";
 import { KiroDriver, type KiroDriverEnv } from "@deckcode/provider-kiro/server";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+
+import type * as ServerConfig from "../config.ts";
+import { detectOpenCodeBinaryPath } from "./OpenCodeInstallation.ts";
+
+// Hoisted out of the driver object literal so Effect.fn stays top-level.
+const createManagedOpenCodeDriver: ProviderDriver<
+  OpenCodeSettings,
+  OpenCodeDriverEnv | ServerConfig.ServerConfig,
+  ProviderUsageReaderEnv<typeof OpenCodeDriver>
+>["create"] = Effect.fn("ManagedOpenCodeDriver.create")(function* (input) {
+  if (input.config.serverUrl.trim().length > 0) {
+    return yield* OpenCodeDriver.create(input);
+  }
+  const processEnv = yield* mergeProviderInstanceEnvironment(input.environment);
+  const detected = yield* detectOpenCodeBinaryPath({
+    binaryPath: input.config.binaryPath,
+    environment: processEnv,
+  }).pipe(Effect.orElseSucceed(() => Option.none()));
+  if (Option.isNone(detected)) {
+    return yield* OpenCodeDriver.create(input);
+  }
+  return yield* OpenCodeDriver.create({
+    ...input,
+    config: {
+      ...input.config,
+      binaryPath: detected.value.executablePath,
+    },
+  });
+});
+
+const ManagedOpenCodeDriver: ProviderDriver<
+  OpenCodeSettings,
+  OpenCodeDriverEnv | ServerConfig.ServerConfig,
+  ProviderUsageReaderEnv<typeof OpenCodeDriver>
+> = {
+  ...OpenCodeDriver,
+  create: createManagedOpenCodeDriver,
+};
 
 export type BuiltInDriversEnv =
   | AcpRegistryDriverEnv
@@ -28,6 +74,7 @@ export type BuiltInDriversEnv =
   | GrokDriverEnv
   | KiroDriverEnv
   | OpenCodeDriverEnv
+  | ServerConfig.ServerConfig
   | OpenAICompatibleDriverEnv
   | PiDriverEnv
   | MuseDriverEnv;
@@ -38,7 +85,7 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
   CursorDriver,
   GrokDriver,
   FxDriver,
-  OpenCodeDriver,
+  ManagedOpenCodeDriver,
   OpenAICompatibleDriver,
   AntigravityDriver,
   KiroDriver,
@@ -65,7 +112,7 @@ export const BUILT_IN_USAGE_DRIVERS: ReadonlyArray<
   CodexDriver,
   GrokDriver,
   PiDriver,
-  OpenCodeDriver,
+  ManagedOpenCodeDriver,
   MuseDriver,
   AntigravityDriver,
   CursorDriver,
