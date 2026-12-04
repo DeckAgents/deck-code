@@ -36,6 +36,7 @@ import {
   resolveProjectFileBackedSetting,
   resolveProjectSettings,
 } from "@deckcode/shared/projectSettings";
+import { resolveEffectiveProjectDefaultModelSelection } from "../../../orchestration-v2/modeModelRouting.ts";
 import { resolveProjectScripts } from "@deckcode/shared/projectScripts";
 import { parseT3ProjectFile } from "@deckcode/shared/deckProjectFile";
 import {
@@ -382,16 +383,15 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                 ),
               );
         }
-        const projectSettings =
+        const resolvedProjectSettings =
           replaying || project === undefined
             ? undefined
             : yield* ServerSettings.ServerSettingsService.pipe(
                 Effect.flatMap((settings) => settings.getSettings),
                 Effect.mapError(unavailable),
-                Effect.map(
-                  (settings) => resolveProjectSettings(settings, projectId, project).settings,
-                ),
+                Effect.map((settings) => resolveProjectSettings(settings, projectId, project)),
               );
+        const projectSettings = resolvedProjectSettings?.settings;
         // An outside caller that names no workspace follows the new-threads-in-a-worktree
         // default, as the composer does.
         const requestedStrategy =
@@ -436,9 +436,12 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           validatedModelSelection ??
           launchedModel ??
           caller?.modelSelection ??
-          (projectDefaults
+          (projectDefaults && resolvedProjectSettings
             ? resolveNewThreadModelSelection({
-                defaultSelection: projectDefaults.defaultModelSelection,
+                defaultSelection: resolveEffectiveProjectDefaultModelSelection({
+                  projectKind: project?.kind,
+                  resolvedSettings: resolvedProjectSettings,
+                }),
                 fallbackSelection: projectDefaults.fallbackModelSelection,
                 providers: yield* ProviderRegistry.ProviderRegistry.pipe(
                   Effect.flatMap((registry) => registry.getProviders),

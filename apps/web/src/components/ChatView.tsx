@@ -117,6 +117,7 @@ import {
 } from "@deckcode/client-runtime/state/thread-workflows";
 import { resolvePendingHandoff } from "@deckcode/client-runtime/handoff";
 import { useConversationCapabilities } from "../chat-side/conversation/ConversationCapabilities";
+import { resolveEffectiveConversationDefaultModelSelection } from "../chat-side/conversation/notebookThreadCreation";
 import { NotebookConversationEmptyState } from "../chat-side/conversation/NotebookConversationEmptyState";
 import { HandoffRow } from "./chat/V2LifecycleRow";
 import {
@@ -848,11 +849,14 @@ export default function ChatView(props: ChatViewProps) {
   }
   const nowMinute = useNowMinute();
   const draftDefaultModelSelection = draftThread
-    ? resolveProjectSettings(
-        settings,
-        fallbackDraftProject?.id ?? null,
-        fallbackDraftProject ?? undefined,
-      ).settings.defaultModelSelection
+    ? resolveEffectiveConversationDefaultModelSelection({
+        projectKind: fallbackDraftProject?.kind,
+        resolvedSettings: resolveProjectSettings(
+          settings,
+          fallbackDraftProject?.id ?? null,
+          fallbackDraftProject ?? undefined,
+        ),
+      })
     : null;
   const draftModelResolution = draftThread
     ? resolveNewThreadModelSelection({
@@ -1246,7 +1250,10 @@ export default function ChatView(props: ChatViewProps) {
   const activeProjectDefaultModelSelection =
     !isServerThread && draftFallback
       ? draftFallback.selection
-      : activeProjectSettings.settings.defaultModelSelection;
+      : resolveEffectiveConversationDefaultModelSelection({
+          projectKind: activeProject?.kind,
+          resolvedSettings: activeProjectSettings,
+        });
   const handleNewThreadInActiveProject = () => {
     startNewThreadForProject(activeProjectRef, handleNewThread);
   };
