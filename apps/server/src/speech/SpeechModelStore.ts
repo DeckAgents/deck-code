@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - Effect has no incremental digest.
 import * as NodeCrypto from "node:crypto";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -99,7 +100,11 @@ const make = Effect.gen(function* () {
       : platform === "win32"
         ? [path.join(home, "AppData", "Roaming")]
         : [path.join(home, ".local", "share"), path.join(home, ".config")];
-  const bundledDir = process.env.DECKCODE_BUNDLED_SPEECH_DIR?.trim();
+  const bundledDir =
+    (yield* Config.String("DECKCODE_BUNDLED_SPEECH_DIR").pipe(
+      Config.withDefault(""),
+      Effect.orDie,
+    )).trim() || undefined;
   // Where the bundled speech directory, Hugging Face cache, and Handy keep these same pinned files.
   const knownCopies = (model: ModelFile) => [
     ...(bundledDir ? [path.join(bundledDir, model.filename)] : []),

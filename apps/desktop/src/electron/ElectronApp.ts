@@ -62,6 +62,8 @@ export class ElectronApp extends Context.Service<
     ) => Effect.Effect<void>;
     readonly setAppUserModelId: (id: string) => Effect.Effect<void>;
     readonly getAppMetrics: Effect.Effect<ReadonlyArray<Electron.ProcessMetric>>;
+    readonly getLoginItemSettings: Effect.Effect<{ readonly openAtLogin: boolean }>;
+    readonly setLoginItemSettings: (openAtLogin: boolean) => Effect.Effect<void>;
     readonly setAsDefaultProtocolClient: (
       protocol: string,
       path?: string,
@@ -199,6 +201,14 @@ export const make = ElectronApp.of({
     });
   }),
   getAppMetrics: Effect.sync(() => Electron.app.getAppMetrics()),
+  getLoginItemSettings: Effect.sync(() => ({
+    openAtLogin: Electron.app.getLoginItemSettings().openAtLogin,
+  })),
+  setLoginItemSettings: Effect.fn("ElectronApp.setLoginItemSettings")(function (openAtLogin) {
+    return Effect.sync(() => {
+      Electron.app.setLoginItemSettings({ openAtLogin });
+    });
+  }),
   setAsDefaultProtocolClient: Effect.fn("ElectronApp.setAsDefaultProtocolClient")(
     function (protocol, path, args) {
       return Effect.sync(() => {

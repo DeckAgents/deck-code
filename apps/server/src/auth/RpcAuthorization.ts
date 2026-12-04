@@ -187,6 +187,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.projectsWriteFile]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsEnsureScratch]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsCreateNew]: AuthOrchestrationOperateScope,
+  [WS_METHODS.projectsCreateNotebook]: AuthOrchestrationOperateScope,
   [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
   [WS_METHODS.filesystemBrowse]: AuthFilesystemReadScope,
   [WS_METHODS.workspaceListFolders]: AuthFilesystemReadScope,
@@ -266,6 +267,14 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.skillsToggle]: AuthSettingsWriteScope,
   [WS_METHODS.skillsImport]: AuthSettingsWriteScope,
   [WS_METHODS.skillsDelete]: AuthSettingsWriteScope,
+  // Reading what memory stored is read scope; removing facts or flipping the master switch is a
+  // settings change, so it needs the settings-write scope like other Settings pages' writes.
+  [WS_METHODS.memoryListFacts]: AuthOrchestrationReadScope,
+  [WS_METHODS.memoryGetSettings]: AuthOrchestrationReadScope,
+  [WS_METHODS.memorySubscribeSaved]: AuthOrchestrationReadScope,
+  [WS_METHODS.memoryDeleteFact]: AuthSettingsWriteScope,
+  [WS_METHODS.memoryForgetEverything]: AuthSettingsWriteScope,
+  [WS_METHODS.memorySetEnabled]: AuthSettingsWriteScope,
 } as const satisfies Readonly<Record<WsRpcMethod, AuthEnvironmentScope>>;
 
 export function requiredScopeForRpcMethod(method: string): AuthEnvironmentScope {

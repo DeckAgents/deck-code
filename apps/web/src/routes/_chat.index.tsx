@@ -7,6 +7,9 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
 import { NoProjectsHero } from "../components/NoProjectsHero";
+import { ChatEmptyHero } from "../chat-side/notebooks/ChatEmptyHero";
+import { filterChatSideProjects } from "../chat-side/mode/chatSideMode";
+import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
 import { HostedEmptyState } from "../components/HostedEmptyState";
@@ -36,6 +39,7 @@ function ChatIndexRouteView() {
 
 function IndexDraftLanding() {
   const projects = useProjects();
+  const { available, mode } = useChatSideMode();
   const threads = useVisibleThreadShells();
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const handleNewThread = useNewThreadHandler();
@@ -45,9 +49,12 @@ function IndexDraftLanding() {
   const startedAttemptRef = useRef<number | null>(null);
   const [startState, setStartState] = useState({ failed: false, retryRequest: 0 });
 
+  const showNotebooks = available && mode === "chat";
   const mostRecentProject =
     sortScopedProjectsForSidebar(
-      projects.filter((project) => project.archivedAt == null),
+      filterChatSideProjects(projects, showNotebooks).filter(
+        (project) => project.archivedAt == null,
+      ),
       threads,
       "updated_at",
     )[0] ?? null;
@@ -86,6 +93,9 @@ function IndexDraftLanding() {
         }}
       />
     ) : null;
+  }
+  if (available && mode === "chat") {
+    return bootstrapped ? <ChatEmptyHero /> : null;
   }
   // A pending environment cannot prove the workspace is empty.
   return bootstrapped ? <NoProjectsHero /> : null;

@@ -33,6 +33,8 @@ export class ProjectStoreV2Error extends Schema.TaggedError<ProjectStoreV2Error>
 export const ProjectRow = Schema.Struct({
   projectId: ProjectId,
   title: Schema.String,
+  /** "chat" marks a notebook; absent means a Code-side project. */
+  kind: Schema.optional(Schema.Literals(["chat", "code"])),
   hasCustomTitle: Schema.Boolean,
   workspaceRoot: Schema.String,
   defaultModelSelection: Schema.NullOr(ModelSelection),
@@ -64,6 +66,7 @@ function toShell(row: ProjectRow): OrchestrationProjectShell {
   return {
     id: row.projectId,
     title: row.title,
+    kind: row.kind ?? "code",
     hasCustomTitle: row.hasCustomTitle,
     workspaceRoot: row.workspaceRoot,
     repositoryIdentity: null,
@@ -123,6 +126,7 @@ export const make = Effect.gen(function* () {
     execute: (request) => sql`
       SELECT
         project_id AS "projectId",
+        kind,
         title,
         has_custom_title AS "hasCustomTitle",
         workspace_root AS "workspaceRoot",
@@ -157,6 +161,7 @@ export const make = Effect.gen(function* () {
         (encoded) => sql`
           INSERT INTO projection_projects (
             project_id,
+            kind,
             title,
             has_custom_title,
             workspace_root,
@@ -175,6 +180,7 @@ export const make = Effect.gen(function* () {
           )
           VALUES (
             ${encoded.projectId},
+            ${encoded.kind ?? "code"},
             ${encoded.title},
             ${encoded.hasCustomTitle},
             ${encoded.workspaceRoot},
@@ -198,6 +204,7 @@ export const make = Effect.gen(function* () {
                 THEN projection_projects.title
               ELSE excluded.title
             END,
+            kind = excluded.kind,
             has_custom_title = MAX(projection_projects.has_custom_title, excluded.has_custom_title),
             workspace_root = excluded.workspace_root,
             default_model_selection_json = excluded.default_model_selection_json,
@@ -266,6 +273,8 @@ export const make = Effect.gen(function* () {
           deletedAt: null,
         }).pipe(mapError("apply"));
       }
+      // Memory fact saves are not project state; the shell never changes for them.
+      if (event.type === "project.memory-fact-saved") return;
       const existing = yield* get(event.payload.projectId, { includeDeleted: true });
       if (Option.isNone(existing)) return;
       const row = existing.value;

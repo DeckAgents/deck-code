@@ -181,6 +181,8 @@ export const ReceivedProjectIcon = ForwardCompatibleUnion(projectIconMembers, "k
 export const Project = Schema.Struct({
   id: ProjectId,
   title: TrimmedNonEmptyString,
+  /** "chat" is a notebook: a project without a repository that holds conversations and files. */
+  kind: Schema.optional(Schema.Literals(["chat", "code"])),
   workspaceRoot: TrimmedNonEmptyString,
   repositoryIdentity: Schema.optional(Schema.NullOr(RepositoryIdentity)),
   faviconPath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
@@ -208,8 +210,11 @@ export type ProjectSnapshot = typeof ProjectSnapshot.Type;
 
 export const ProjectCreatePayload = Schema.Struct({
   title: TrimmedNonEmptyString,
+  /** "chat" marks a notebook; absent means a Code-side project. */
+  kind: Schema.optional(Schema.Literals(["chat", "code"])),
   workspaceRoot: TrimmedNonEmptyString,
   createWorkspaceRootIfMissing: Schema.optional(Schema.Boolean),
+  defaultThreadEnvMode: Schema.optional(Schema.NullOr(ThreadEnvMode)),
   defaultModelSelection: Schema.optional(Schema.NullOr(ModelSelection)),
   scripts: Schema.optional(Schema.Array(ProjectScript)),
   trackedFolders: Schema.optional(ProjectAddedFolders),
@@ -580,6 +585,20 @@ export const ProjectCreateNewResult = Schema.Struct({
   commitError: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type ProjectCreateNewResult = typeof ProjectCreateNewResult.Type;
+
+/** Creates a notebook project with no repository or worktree under Documents/Deck Code. */
+export const ProjectCreateNotebookInput = Schema.Struct({
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  /** Test seam; production resolves the platform's Documents folder. */
+  documentsDirectory: Schema.optional(TrimmedNonEmptyString),
+});
+export type ProjectCreateNotebookInput = typeof ProjectCreateNotebookInput.Type;
+
+export const ProjectCreateNotebookResult = Schema.Struct({
+  projectId: ProjectId,
+  workspaceRoot: TrimmedNonEmptyString,
+});
+export type ProjectCreateNotebookResult = typeof ProjectCreateNotebookResult.Type;
 
 export const ProjectCreateFromThreadInput = Schema.Struct({
   threadId: ThreadId,

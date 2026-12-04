@@ -603,6 +603,10 @@ export const make = Effect.gen(function* () {
           commandId: input.commandId,
           projectId: input.projectId,
           title: input.title,
+          ...(input.kind === undefined ? {} : { kind: input.kind }),
+          ...(input.defaultThreadEnvMode === undefined
+            ? {}
+            : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
           workspaceRoot,
           ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
           trackedFolders,

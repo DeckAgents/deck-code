@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @effect-diagnostics nodeBuiltinImport:off - Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
+// @effect-diagnostics globalFetch:off - this is a Node build script with no Effect runtime or HttpClient layer; the model download is a plain async helper outside every Effect generator.
 
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
@@ -1682,7 +1683,9 @@ const BuildEnvConfig = Config.all({
   signed: Config.Boolean("DECKCODE_DESKTOP_SIGNED").pipe(Config.withDefault(false)),
   verbose: Config.Boolean("DECKCODE_DESKTOP_VERBOSE").pipe(Config.withDefault(false)),
   mockUpdates: Config.Boolean("DECKCODE_DESKTOP_MOCK_UPDATES").pipe(Config.withDefault(false)),
-  mockUpdateServerPort: Config.String("DECKCODE_DESKTOP_MOCK_UPDATE_SERVER_PORT").pipe(Config.option),
+  mockUpdateServerPort: Config.String("DECKCODE_DESKTOP_MOCK_UPDATE_SERVER_PORT").pipe(
+    Config.option,
+  ),
   wslRuntime: Config.String("DECKCODE_DESKTOP_WSL_RUNTIME").pipe(Config.option),
 });
 
@@ -1954,9 +1957,9 @@ const rustTargetIsInstalled = Effect.fn("rustTargetIsInstalled")(function* (targ
 export const preflightLinuxDesktopBuild = Effect.fn("preflightLinuxDesktopBuild")(function* (
   arch: typeof BuildArch.Type = "x64",
 ) {
-  const reuseResourceMonitor = yield* Config.Boolean("DECKCODE_DESKTOP_REUSE_RESOURCE_MONITOR").pipe(
-    Config.withDefault(false),
-  );
+  const reuseResourceMonitor = yield* Config.Boolean(
+    "DECKCODE_DESKTOP_REUSE_RESOURCE_MONITOR",
+  ).pipe(Config.withDefault(false));
   const reuseCaptureHelpers = yield* Config.Boolean(
     "DECKCODE_DESKTOP_REUSE_LINUX_CAPTURE_HELPERS",
   ).pipe(Config.withDefault(false));
@@ -1995,9 +1998,9 @@ export const preflightMacDesktopBuild = Effect.fn("preflightMacDesktopBuild")(fu
   arch: typeof BuildArch.Type,
 ) {
   const rustTargets = resolveResourceMonitorRustTargets("mac", arch);
-  const reuseResourceMonitor = yield* Config.Boolean("DECKCODE_DESKTOP_REUSE_RESOURCE_MONITOR").pipe(
-    Config.withDefault(false),
-  );
+  const reuseResourceMonitor = yield* Config.Boolean(
+    "DECKCODE_DESKTOP_REUSE_RESOURCE_MONITOR",
+  ).pipe(Config.withDefault(false));
   const checks = yield* Effect.all(
     {
       rust: reuseResourceMonitor
@@ -2243,7 +2246,9 @@ export const copyDirectoryPreservingSymlinks = Effect.fn("copyDirectoryPreservin
 export const verifyPackagedBundleIsSelfContained = Effect.fn("verifyPackagedBundleIsSelfContained")(
   function* (input: { readonly asarPath: string; readonly verbose: boolean }) {
     // A PR preview's bundle is untrusted and this job may hold signing secrets, so never run it.
-    if (yield* Config.Boolean("DECKCODE_DESKTOP_UNTRUSTED_BUNDLE").pipe(Config.withDefault(false))) {
+    if (
+      yield* Config.Boolean("DECKCODE_DESKTOP_UNTRUSTED_BUNDLE").pipe(Config.withDefault(false))
+    ) {
       yield* Effect.log(
         "[desktop-artifact] Skipped the bundle self-check for an untrusted bundle.",
       );
@@ -2397,9 +2402,9 @@ export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function* 
   const manifestPath = path.join(input.repoRoot, "native/resource-monitor/Cargo.toml");
   const executableName = resourceMonitorExecutableName(input.platform);
   const rustTargets = resolveResourceMonitorRustTargets(input.platform, input.arch);
-  const reuseResourceMonitor = yield* Config.Boolean("DECKCODE_DESKTOP_REUSE_RESOURCE_MONITOR").pipe(
-    Config.withDefault(false),
-  );
+  const reuseResourceMonitor = yield* Config.Boolean(
+    "DECKCODE_DESKTOP_REUSE_RESOURCE_MONITOR",
+  ).pipe(Config.withDefault(false));
   const builtBinaries: string[] = [];
 
   for (const rustTarget of rustTargets) {
@@ -2549,27 +2554,69 @@ export const stageBundledSpeechModels = Effect.fn("stageBundledSpeechModels")(fu
     }
   }
 
-  yield* Effect.log(`[desktop-artifact] Downloading bundled speech model ${BUNDLED_SPEECH_MODEL.filename}...`);
-  yield* Effect.tryPromise(async () => {
-    const response = await fetch(BUNDLED_SPEECH_MODEL.url);
-    if (!response.ok) {
-      throw new Error(`Failed to download ${BUNDLED_SPEECH_MODEL.url}: HTTP ${response.status}`);
-    }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength !== BUNDLED_SPEECH_MODEL.size) {
-      throw new Error(
-        `Unexpected size for ${BUNDLED_SPEECH_MODEL.filename}: expected ${BUNDLED_SPEECH_MODEL.size}, got ${bytes.byteLength}`,
-      );
-    }
-    const digest = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
-    if (digest !== BUNDLED_SPEECH_MODEL.sha256) {
-      throw new Error(
-        `SHA-256 mismatch for ${BUNDLED_SPEECH_MODEL.filename}: expected ${BUNDLED_SPEECH_MODEL.sha256}, got ${digest}`,
-      );
-    }
-    await NodeFSP.writeFile(targetPath, bytes);
+  yield* Effect.log(
+    `[desktop-artifact] Downloading bundled speech model ${BUNDLED_SPEECH_MODEL.filename}...`,
+  );
+  const bytes = yield* Effect.tryPromise({
+    try: () =>
+      downloadBundledSpeechModel({
+        url: BUNDLED_SPEECH_MODEL.url,
+        filename: BUNDLED_SPEECH_MODEL.filename,
+        size: BUNDLED_SPEECH_MODEL.size,
+        sha256: BUNDLED_SPEECH_MODEL.sha256,
+      }),
+    catch: (cause) =>
+      new BundledSpeechModelDownloadError({
+        filename: BUNDLED_SPEECH_MODEL.filename,
+        detail: cause instanceof Error ? cause.message : String(cause),
+      }),
+  });
+  yield* Effect.tryPromise({
+    try: () => NodeFSP.writeFile(targetPath, bytes),
+    catch: (cause) =>
+      new BundledSpeechModelDownloadError({
+        filename: BUNDLED_SPEECH_MODEL.filename,
+        detail: `Could not write the model: ${cause instanceof Error ? cause.message : String(cause)}`,
+      }),
   });
 });
+
+export class BundledSpeechModelDownloadError extends Schema.TaggedError<BundledSpeechModelDownloadError>()(
+  "BundledSpeechModelDownloadError",
+  {
+    filename: Schema.String,
+    detail: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Bundled speech model ${this.filename} could not be staged: ${this.detail}`;
+  }
+}
+
+async function downloadBundledSpeechModel(input: {
+  readonly url: string;
+  readonly filename: string;
+  readonly size: number;
+  readonly sha256: string;
+}): Promise<Uint8Array> {
+  const response = await fetch(input.url);
+  if (!response.ok) {
+    throw new Error(`Failed to download ${input.url}: HTTP ${response.status}`);
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength !== input.size) {
+    throw new Error(
+      `Unexpected size for ${input.filename}: expected ${input.size}, got ${bytes.byteLength}`,
+    );
+  }
+  const digest = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+  if (digest !== input.sha256) {
+    throw new Error(
+      `SHA-256 mismatch for ${input.filename}: expected ${input.sha256}, got ${digest}`,
+    );
+  }
+  return bytes;
+}
 
 const generateMacIconSet = Effect.fn("build-desktop-artifact.generateMacIconSet")(function* (
   sourcePng: string,
@@ -3061,7 +3108,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     if (buildConfig.publish) {
       buildConfig.appImage = {
         artifactName:
-          updateChannel === "nightly" ? "Deck-Code-Nightly-${arch}.${ext}" : "Deck-Code-${arch}.${ext}",
+          updateChannel === "nightly"
+            ? "Deck-Code-Nightly-${arch}.${ext}"
+            : "Deck-Code-${arch}.${ext}",
       };
     }
     buildConfig.deb = {
@@ -4329,7 +4378,9 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
     Flag.optional,
   ),
   arch: Flag.Literals("arch", BuildArch.literals).pipe(
-    Flag.withDescription("Build arch, for example arm64/x64/universal (env: DECKCODE_DESKTOP_ARCH)."),
+    Flag.withDescription(
+      "Build arch, for example arm64/x64/universal (env: DECKCODE_DESKTOP_ARCH).",
+    ),
     Flag.optional,
   ),
   buildVersion: Flag.String("build-version").pipe(
@@ -4368,7 +4419,9 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
   ),
   mockUpdateServerPort: Flag.Int("mock-update-server-port").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))),
-    Flag.withDescription("Mock update server port (env: DECKCODE_DESKTOP_MOCK_UPDATE_SERVER_PORT)."),
+    Flag.withDescription(
+      "Mock update server port (env: DECKCODE_DESKTOP_MOCK_UPDATE_SERVER_PORT).",
+    ),
     Flag.optional,
   ),
   wslRuntime: Flag.String("wsl-runtime").pipe(

@@ -6,6 +6,9 @@ import {
   type ThreadId,
   VcsProcessSpawnError,
 } from "@deckcode/contracts";
+import * as HostProcess from "@deckcode/shared/HostProcess";
+import { DOCUMENTS_DIRECTORY_NAME } from "@deckcode/contracts";
+import { notebookFolderCandidate } from "@deckcode/shared/notebookPaths";
 import { foldLatinDiacritics, newProjectFolderName } from "@deckcode/shared/path";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -121,6 +124,16 @@ export class ManagedProjectFolders extends Context.Service<
     }) => Effect.Effect<Option.Option<string>, ScratchFolderError>;
     readonly namedProjectsRoot: string;
     /** Removes failed/cancelled creations' folders only while no project owns them. */
+    readonly createNotebook: (input: {
+      readonly title: string;
+      readonly documentsDirectory?: string | undefined;
+    }) => Effect.Effect<
+      {
+        readonly projectId: ProjectId;
+        readonly workspaceRoot: string;
+      },
+      NamedProjectError
+    >;
     readonly createNamedProject: (input: { readonly name: string }) => Effect.Effect<
       {
         readonly projectId: ProjectId;
@@ -508,6 +521,67 @@ const make = Effect.gen(function* () {
     };
   });
 
+  const resolveNotebooksDirectory = Effect.fn("ManagedProjectFolders.resolveNotebooksDirectory")(
+    function* (documentsDirectory: string | undefined) {
+      const documents =
+        documentsDirectory ?? path.join(yield* HostProcess.HomeDirectory, "Documents");
+      return path.join(documents, DOCUMENTS_DIRECTORY_NAME);
+    },
+  );
+
+  const createNotebook: ManagedProjectFolders["Service"]["createNotebook"] = Effect.fn(
+    "ManagedProjectFolders.createNotebook",
+  )(function* (input) {
+    const documentsRoot = yield* resolveNotebooksDirectory(input.documentsDirectory);
+    yield* fileSystem
+      .makeDirectory(documentsRoot, { recursive: true })
+      .pipe(
+        Effect.mapError((cause) => new NamedProjectFolderError({ folder: documentsRoot, cause })),
+      );
+    const claimed = yield* claimFreeFolder(
+      (attempt) =>
+        Effect.succeed(
+          attempt > MAX_NAMED_FOLDER_ATTEMPTS
+            ? Option.none()
+            : Option.some(path.join(documentsRoot, notebookFolderCandidate(input.title, attempt))),
+        ),
+      (folder, cause) => new NamedProjectFolderError({ folder, cause }),
+    );
+    const workspaceRoot = claimed.pipe(
+      Option.getOrThrowWith(
+        () =>
+          new NamedProjectFolderError({
+            folder: path.join(documentsRoot, notebookFolderCandidate(input.title, 1)),
+            cause: "Every folder name for this notebook is taken.",
+          }),
+      ),
+    );
+    const removeFolder = fileSystem.remove(workspaceRoot, { recursive: true }).pipe(Effect.ignore);
+    const id = yield* random
+      .uuidV4()
+      .pipe(Effect.mapError((cause) => new NamedProjectCreateError({ workspaceRoot, cause })));
+    const project = yield* projects
+      .create({
+        commandId: CommandId.make("notebook:" + id),
+        projectId: ProjectId.make(id),
+        title: input.title,
+        kind: "chat",
+        defaultThreadEnvMode: "local",
+        workspaceRoot,
+      })
+      .pipe(
+        Effect.tapError((error) =>
+          error._tag === "ProjectConflictError"
+            ? Effect.void
+            : projects.getByWorkspaceRoot(workspaceRoot).pipe(
+                Effect.flatMap((owner) => (Option.isNone(owner) ? removeFolder : Effect.void)),
+                Effect.ignore,
+              ),
+        ),
+        Effect.mapError((cause) => new NamedProjectCreateError({ workspaceRoot, cause })),
+      );
+    return { projectId: project.id, workspaceRoot };
+  });
   return ManagedProjectFolders.of({
     scratchRoot,
     ensureScratchProject,
@@ -515,6 +589,7 @@ const make = Effect.gen(function* () {
     folderForThread,
     namedProjectsRoot,
     createNamedProject,
+    createNotebook,
   });
 });
 

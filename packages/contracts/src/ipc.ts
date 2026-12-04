@@ -1109,7 +1109,29 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopTrayRecentItemSchema = Schema.Struct({
+  title: Schema.String,
+  mode: Schema.Literals(["chat", "code"]),
+  environmentId: Schema.String,
+  threadId: Schema.String,
+});
+export type DesktopTrayRecentItem = typeof DesktopTrayRecentItemSchema.Type;
+
+export type DesktopTrayCommand =
+  | { readonly type: "new-chat" }
+  | { readonly type: "new-conversation" }
+  | {
+      readonly type: "open-item";
+      readonly mode: "chat" | "code";
+      readonly environmentId: string;
+      readonly threadId: string;
+    };
+
 export interface DesktopBridge {
+  getLoginItemSettings?: () => Promise<{ readonly openAtLogin: boolean }>;
+  setLoginItemSettings?: (openAtLogin: boolean) => Promise<void>;
+  setTrayRecentItems?: (items: readonly DesktopTrayRecentItem[]) => Promise<void>;
+  onTrayCommand?: (listener: (command: DesktopTrayCommand) => void) => () => void;
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */

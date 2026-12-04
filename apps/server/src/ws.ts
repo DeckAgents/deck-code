@@ -77,6 +77,7 @@ import {
   type OrchestrationV2ShellStreamItem,
   type OrchestrationV2ThreadStreamItem,
   type ApplicationStoredEvent,
+  type ApplicationMemoryFactSavedEvent,
   type ProjectEntriesFailure,
   type ProjectFileFailure,
   type ProjectFileOperation,
@@ -106,7 +107,10 @@ import {
   RpcClientId,
   EnvironmentAuthorizationError,
   ThreadId,
+  ProjectId,
   type TerminalMetadataStreamEvent,
+  type MemoryFactView,
+  MemoryRequestError,
   type PullRequestRef,
   WS_METHODS,
   WsRpcGroup,
@@ -184,6 +188,7 @@ import {
 } from "./orchestration-v2/WireProjection.ts";
 import { dedupeSnapshotBodies } from "@deckcode/shared/orchestrationV2DedupedBodies";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
+import * as ChatMemoryStore from "./memory/ChatMemoryStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
@@ -1182,8 +1187,12 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     const projectService = yield* ProjectService.ProjectService;
     const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
     let subagentThreadIds = new Set<string>();
+    // Memory fact saves change no shell state; the memory UI consumes them from the event store
+    // directly, so they must not become spurious "project.updated" shell items.
+    const isMemoryFactEvent = (stored: ApplicationStoredEvent) =>
+      "aggregateKind" in stored && stored.type === "project.memory-fact-saved";
     const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
-      shouldPublishShellApplicationEvent(stored, subagentThreadIds);
+      !isMemoryFactEvent(stored) && shouldPublishShellApplicationEvent(stored, subagentThreadIds);
 
     const enrichmentChanges = yield* projectEnrichment.subscribeChanges;
     const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
@@ -1457,6 +1466,35 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
   },
 );
 
+const isMemoryFactSavedStoredEvent = (
+  stored: ApplicationStoredEvent,
+): stored is ApplicationMemoryFactSavedEvent =>
+  "aggregateKind" in stored &&
+  stored.aggregateKind === "project" &&
+  stored.type === "project.memory-fact-saved";
+
+const toMemoryRequestError = (operation: string) => (cause: unknown) =>
+  new MemoryRequestError({
+    operation,
+    detail: cause instanceof Error ? cause.message : "The memory store request failed.",
+  });
+
+/** Keeps storage internals out of the wire; the settings page only renders the readable fields. */
+const toMemoryFactView = (
+  fact: ChatMemoryStore.MemoryFactRecord,
+  containerTitles: ReadonlyMap<ProjectId, string>,
+): MemoryFactView => ({
+  factId: fact.factId,
+  text: fact.text,
+  scope: fact.scope,
+  ownerProjectId: fact.ownerProjectId,
+  containerTitle:
+    fact.ownerProjectId === null ? null : (containerTitles.get(fact.ownerProjectId) ?? null),
+  sourceLabel: fact.sourceLabel,
+  learnedAt: fact.learnedAt,
+  stale: fact.stale,
+});
+
 export const layerWsRpc = (
   currentSession: EnvironmentAuth.AuthenticatedSession,
   clientAnalyticsProps: Readonly<Record<string, unknown>>,
@@ -1479,6 +1517,11 @@ export const layerWsRpc = (
       >();
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
+      // The memory store is stateless SQL over the same connection; built per socket it shares the
+      // engine's own layer semantics without re-wiring the server-wide composition.
+      const chatMemory = yield* ChatMemoryStore.make.pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+      );
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
       const scratchThreadPromotion = yield* ScratchThreadPromotion.ScratchThreadPromotion;
@@ -1976,6 +2019,7 @@ export const layerWsRpc = (
           featureFlags: {
             secretProviders: featureFlags.secretProviders,
             tanstackSource: featureFlags.tanstackSource,
+            chatSide: featureFlags.chatSide,
           },
           ...Option.match(scratchWorkspaceRoot, {
             onNone: () => ({}),
@@ -2044,6 +2088,21 @@ export const layerWsRpc = (
         return yield* mutateProjectWithClone(projectService, projectCloneTracker, mutation);
       });
 
+      const listMemoryFacts = Effect.fn("ws.memoryListFacts")(function* () {
+        const facts = yield* chatMemory.listFacts();
+        const ownerProjectIds = [
+          ...new Set(
+            facts.flatMap((fact) => (fact.ownerProjectId === null ? [] : [fact.ownerProjectId])),
+          ),
+        ];
+        const containers =
+          ownerProjectIds.length === 0
+            ? []
+            : yield* projectStore.list({ projectIds: ownerProjectIds });
+        const containerTitles = new Map(containers.map((row) => [row.projectId, row.title]));
+        return { facts: facts.map((fact) => toMemoryFactView(fact, containerTitles)) };
+      });
+
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -2074,6 +2133,42 @@ export const layerWsRpc = (
         [WS_METHODS.skillsToggle]: (input) => skills.toggle(input),
         [WS_METHODS.skillsImport]: (input) => skills.importFromUrl(input),
         [WS_METHODS.skillsDelete]: (input) => skills.delete(input),
+        [WS_METHODS.memoryListFacts]: () =>
+          listMemoryFacts().pipe(Effect.mapError(toMemoryRequestError(WS_METHODS.memoryListFacts))),
+        [WS_METHODS.memoryDeleteFact]: (input) =>
+          chatMemory.deleteFact(input.factId).pipe(
+            Effect.map((deleted) => ({ deleted })),
+            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryDeleteFact)),
+          ),
+        [WS_METHODS.memoryForgetEverything]: () =>
+          chatMemory.forgetEverything().pipe(
+            Effect.map((forgotten) => ({ forgotten })),
+            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryForgetEverything)),
+          ),
+        [WS_METHODS.memoryGetSettings]: () =>
+          chatMemory.getSettings().pipe(
+            Effect.map((settings) => ({ enabled: settings.enabled })),
+            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryGetSettings)),
+          ),
+        [WS_METHODS.memorySetEnabled]: (input) =>
+          chatMemory
+            .setEnabled(input.enabled)
+            .pipe(
+              Effect.as({ enabled: input.enabled }),
+              Effect.mapError(toMemoryRequestError(WS_METHODS.memorySetEnabled)),
+            ),
+        // Live-only by default: the "Remembered" note is a transient first-use line, not a replay
+        // of history; a client that needs history passes an explicit `afterSequence`.
+        [WS_METHODS.memorySubscribeSaved]: (input) =>
+          Stream.unwrap(
+            Effect.gen(function* () {
+              const afterSequence =
+                input.afterSequence ?? (yield* applicationEvents.latestApplicationSequence);
+              return applicationEvents
+                .streamApplicationEvents({ afterSequence })
+                .pipe(Stream.filter(isMemoryFactSavedStoredEvent));
+            }),
+          ).pipe(Stream.mapError(toMemoryRequestError(WS_METHODS.memorySubscribeSaved))),
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,
@@ -3100,6 +3195,14 @@ export const layerWsRpc = (
         [WS_METHODS.projectsCreateNew]: (input) =>
           managedFolders
             .createNamedProject(input)
+            .pipe(
+              Effect.mapError(
+                (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+              ),
+            ),
+        [WS_METHODS.projectsCreateNotebook]: (input) =>
+          managedFolders
+            .createNotebook(input)
             .pipe(
               Effect.mapError(
                 (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),

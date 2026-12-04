@@ -77,6 +77,7 @@ import * as ProviderAdapter from "@deckcode/provider-core/server/ProviderAdapter
 import * as IdAllocator from "@deckcode/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectMemoryStore from "./ProjectMemoryStore.ts";
+import * as ChatMemoryStore from "../memory/ChatMemoryStore.ts";
 import { unsentManualContinuationSource } from "@deckcode/shared/orchestrationV2ManualContinuation";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import {
@@ -391,6 +392,7 @@ export const layer: Layer.Layer<
   | ProviderAuthService.ProviderAuthService
   | ProjectionStore.ProjectionStoreV2
   | ProjectMemoryStore.ProjectMemoryStore
+  | ChatMemoryStore.ChatMemoryStore
   | ProviderSessionManager.ProviderSessionManagerV2
   | RunExecutionService.RunExecutionServiceV2
   | RuntimePolicy.RuntimePolicyV2
@@ -411,6 +413,7 @@ export const layer: Layer.Layer<
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const projectMemory = yield* ProjectMemoryStore.ProjectMemoryStore;
+    const chatMemory = yield* ChatMemoryStore.ChatMemoryStore;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
     const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
@@ -1346,6 +1349,15 @@ export const layer: Layer.Layer<
                 promptText: messageText,
               })
               .pipe(Effect.orElseSucceed(() => ""));
+      // Chat-side memory recall is injected on every prompted turn, reading live rows, so a fact
+      // saved or deleted in the previous exchange is respected by the very next prompt. Unlike
+      // project memory it must not wait for the thread's first prompt: the recall changes.
+      const chatMemoryContext =
+        slashCommand || message.createdBy === "system"
+          ? ""
+          : yield* chatMemory
+              .recallBlock({ projectId: projection.thread.projectId })
+              .pipe(Effect.orElseSucceed(() => ""));
       const tokenCap = yield* handoffTokenCapConfig.pipe(
         Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
       );
@@ -2170,6 +2182,7 @@ export const layer: Layer.Layer<
         retryHandoff.attachments.length > 0 ||
         sideChatHandoff !== undefined ||
         memoryContext !== "" ||
+        chatMemoryContext !== "" ||
         restartNote !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
@@ -2404,6 +2417,7 @@ export const layer: Layer.Layer<
           const context = [
             delivery.context,
             compact ? "" : memoryContext,
+            compact ? "" : chatMemoryContext,
             sideChatContext,
             restartNote,
           ]

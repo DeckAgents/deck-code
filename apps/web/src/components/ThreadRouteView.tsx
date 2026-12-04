@@ -1,8 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import { parseScopedThreadKey, scopedThreadKey } from "@deckcode/client-runtime/environment";
+import {
+  parseScopedThreadKey,
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@deckcode/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@deckcode/client-runtime/state/entities";
 import { visibilityParentKey } from "@deckcode/client-runtime/state/threads";
-import type { ScopedThreadRef } from "@deckcode/contracts";
+import type { ScopedThreadRef, GeneratedDocument } from "@deckcode/contracts";
 import * as Option from "effect/Option";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { T } from "gt-react";
@@ -10,6 +15,11 @@ import { useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
+import {
+  conversationCapabilitiesForProject,
+  ConversationCapabilitiesProvider,
+} from "../chat-side/conversation/ConversationCapabilities";
+import { useDocumentPanelStore } from "../chat-side/panel/documentPanelStore";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
@@ -18,6 +28,7 @@ import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import {
   useEnvironmentThreadRefs,
   useAnyEnvironmentHiding,
+  useProject,
   useQuietThreadShell,
 } from "../state/entities";
 import { environmentUnreachableAtom } from "../state/presentation";
@@ -128,6 +139,34 @@ export function ThreadRouteView({
   const hidingAnywhere = useAnyEnvironmentHiding();
   const draftRedirectShell = useQuietThreadShell(draftRedirect ?? null);
   const hiddenByTagFilter = serverThreadRef !== null && hiddenKeys.has(threadKey(serverThreadRef));
+  // A notebook thread (`project.kind === "chat"`) renders the same conversation without the
+  // checkout controls. The shell may arrive after the route, which only delays the narrowing.
+  const conversationProjectRef = (() => {
+    if (serverThreadShell !== null) {
+      return scopeProjectRef(serverThreadShell.environmentId, serverThreadShell.projectId);
+    }
+    if (draftSession !== null) {
+      return scopeProjectRef(draftSession.environmentId, draftSession.projectId);
+    }
+    if (draftRedirectShell !== null) {
+      return scopeProjectRef(draftRedirectShell.environmentId, draftRedirectShell.projectId);
+    }
+    return null;
+  })();
+  const conversationProject = useProject(conversationProjectRef);
+  const conversationCapabilities = conversationCapabilitiesForProject(conversationProject);
+  // The thread whose chat-side panel state a `Created <file>` line opens into. Drafts keep
+  // their pre-allocated thread, so the capability survives the promotion redirect.
+  const panelThreadRef =
+    serverThreadRef ??
+    (draftSession !== null
+      ? scopeThreadRef(draftSession.environmentId, draftSession.threadId)
+      : draftRedirect);
+  const panelThreadKey = panelThreadRef === null ? null : scopedThreadKey(panelThreadRef);
+  const openPanelDocument = (document: GeneratedDocument) => {
+    if (panelThreadKey === null) return;
+    useDocumentPanelStore.getState().openDocument(panelThreadKey, document);
+  };
   // Cached detail can predate a tag or an archive, so while hiding an off-shell thread opens only
   // as the child of a loaded, visible parent (lineage never changes); anything else stays closed.
   const offShellBlocked =
@@ -235,15 +274,24 @@ export function ThreadRouteView({
   }
 
   return (
-    <SidebarInset
-      className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
-      inert={background}
+    <ConversationCapabilitiesProvider
+      capabilities={conversationCapabilities}
+      onOpenDocument={
+        conversationCapabilities.kind === "notebook" && panelThreadKey !== null
+          ? openPanelDocument
+          : undefined
+      }
     >
-      <BackgroundThreadContext value={background}>
-        <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
-      </BackgroundThreadContext>
-      {background ? null : redirect}
-    </SidebarInset>
+      <SidebarInset
+        className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
+        inert={background}
+      >
+        <BackgroundThreadContext value={background}>
+          <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
+        </BackgroundThreadContext>
+        {background ? null : redirect}
+      </SidebarInset>
+    </ConversationCapabilitiesProvider>
   );
 }
 

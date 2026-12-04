@@ -3,6 +3,7 @@ import {
   type EventId,
   MAX_SCRIPT_ID_LENGTH,
   type ModelSelection,
+  type NotebookKind,
   type ProjectIconOverride,
   ProjectId,
   type ProjectScript,
@@ -22,6 +23,9 @@ export interface ProjectCreateCommand {
   readonly commandId: CommandId;
   readonly projectId: ProjectId;
   readonly title: string;
+  /** "chat" makes a notebook; absent means a Code-side project. */
+  readonly kind?: NotebookKind;
+  readonly defaultThreadEnvMode?: ThreadEnvMode | null;
   readonly workspaceRoot: string;
   readonly scripts?: ReadonlyArray<ProjectScript>;
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
@@ -161,6 +165,10 @@ export function planProjectCommand(input: {
         payload: {
           projectId: command.projectId,
           title: command.title,
+          ...(command.kind === undefined ? {} : { kind: command.kind }),
+          ...(command.defaultThreadEnvMode === undefined
+            ? {}
+            : { defaultThreadEnvMode: command.defaultThreadEnvMode }),
           workspaceRoot: command.workspaceRoot,
           defaultModelSelection: null,
           faviconPath: null,

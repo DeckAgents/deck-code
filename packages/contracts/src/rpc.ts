@@ -320,6 +320,8 @@ import {
 import {
   ProjectCreateNewInput,
   ProjectCreateNewResult,
+  ProjectCreateNotebookInput,
+  ProjectCreateNotebookResult,
   ProjectCreateFromThreadInput,
   ProjectCreateFromThreadResult,
   ProjectEnsureScratchResult,
@@ -452,6 +454,17 @@ import {
   TextGeneratorError,
 } from "./settings.ts";
 import {
+  MemoryDeleteFactResult,
+  MemoryForgetEverythingResult,
+  MemoryListFactsResult,
+  MemoryRequestError,
+  MemorySetEnabledInput,
+  MemorySettingsState,
+  MemorySubscribeSavedInput,
+  MemoryFactId,
+} from "./chatSide.ts";
+import { ApplicationMemoryFactSavedEvent } from "./applicationEvent.ts";
+import {
   WorkflowAnswerInput,
   WorkflowRequestError,
   WorkflowDefinitionChangeResult,
@@ -526,6 +539,7 @@ export const WS_METHODS = {
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
+  projectsCreateNotebook: "projects.createNotebook",
   projectsCreateFromThread: "projects.createFromThread",
 
   shellOpenInEditor: "shell.openInEditor",
@@ -763,6 +777,13 @@ export const WS_METHODS = {
   skillsToggle: "skills.toggle",
   skillsImport: "skills.import",
   skillsDelete: "skills.delete",
+
+  memoryListFacts: "memory.listFacts",
+  memoryDeleteFact: "memory.deleteFact",
+  memoryForgetEverything: "memory.forgetEverything",
+  memoryGetSettings: "memory.getSettings",
+  memorySetEnabled: "memory.setEnabled",
+  memorySubscribeSaved: "memory.subscribeSaved",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
@@ -1830,6 +1851,12 @@ const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsCreateNotebookRpc = Rpc.make(WS_METHODS.projectsCreateNotebook, {
+  payload: ProjectCreateNotebookInput,
+  success: ProjectCreateNotebookResult,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsCreateFromThreadRpc = Rpc.make(WS_METHODS.projectsCreateFromThread, {
   payload: ProjectCreateFromThreadInput,
   success: ProjectCreateFromThreadResult,
@@ -2624,6 +2651,44 @@ const WsSubscribeResourceTelemetryRpc = Rpc.make(WS_METHODS.subscribeResourceTel
   stream: true,
 });
 
+const WsMemoryListFactsRpc = Rpc.make(WS_METHODS.memoryListFacts, {
+  payload: Schema.Struct({}),
+  success: MemoryListFactsResult,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryDeleteFactRpc = Rpc.make(WS_METHODS.memoryDeleteFact, {
+  payload: Schema.Struct({ factId: MemoryFactId }),
+  success: MemoryDeleteFactResult,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryForgetEverythingRpc = Rpc.make(WS_METHODS.memoryForgetEverything, {
+  payload: Schema.Struct({}),
+  success: MemoryForgetEverythingResult,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryGetSettingsRpc = Rpc.make(WS_METHODS.memoryGetSettings, {
+  payload: Schema.Struct({}),
+  success: MemorySettingsState,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemorySetEnabledRpc = Rpc.make(WS_METHODS.memorySetEnabled, {
+  payload: MemorySetEnabledInput,
+  success: MemorySettingsState,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+/** The `project.memory-fact-saved` events, for the in-chat "Remembered" line. */
+const WsMemorySubscribeSavedRpc = Rpc.make(WS_METHODS.memorySubscribeSaved, {
+  payload: MemorySubscribeSavedInput,
+  success: ApplicationMemoryFactSavedEvent,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "deck/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -2659,6 +2724,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsSkillsToggleRpc,
   WsSkillsImportRpc,
   WsSkillsDeleteRpc,
+  WsMemoryListFactsRpc,
+  WsMemoryDeleteFactRpc,
+  WsMemoryForgetEverythingRpc,
+  WsMemoryGetSettingsRpc,
+  WsMemorySetEnabledRpc,
+  WsMemorySubscribeSavedRpc,
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
@@ -2805,6 +2876,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsSearchEntriesRpc,
   WsProjectsEnsureScratchRpc,
   WsProjectsCreateNewRpc,
+  WsProjectsCreateNotebookRpc,
   WsProjectsCreateFromThreadRpc,
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
