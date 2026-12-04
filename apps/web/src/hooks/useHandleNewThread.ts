@@ -233,6 +233,9 @@ export function createNewThreadHandler(router: AnyRouter) {
     // The draft opens without waiting on deck.json: a cold read takes seconds on a loaded host.
     // Its workspace default lands afterwards unless the user picked a workspace or sent first.
     const resolveDefaultEnvMode = () => {
+      // Notebook chats stay local: no repository, branch, or worktree is ever created for them.
+      if (project?.kind === "chat")
+        return { envMode: "local" as const, applyProjectFile: () => {} };
       // Environment queries wait for a connection, so an offline machine's file is never read.
       const consultProjectFile =
         project !== undefined &&
