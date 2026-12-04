@@ -106,3 +106,22 @@ Update this file at the end of every wave. A fresh session must be able to resum
 
 - Merge 1→4 in order, re-running the gates after each merge; then spawn 5, 6, 7; then 8; then Phase 4 QA,
   release notes, `docs/build-report.md`, and the human-only checklist (OS capture permissions, code signing, store distribution).
+
+## Wave 3 prep (thread 8 — sharing, do not spawn until wave 2 is merged)
+
+- Worktree to create at spawn time: `git worktree add D:/deckcode-worktrees/w3-8-sharing -b chat-side/8-sharing feat/chat-side` (+ node_modules junctions like the others).
+- Existing mechanism to reuse: guest shares (packages/contracts/src/guestShare.ts — ThreadGuestShare, GuestShareCreateInput, GUEST_SHARE_PARAM, per-share session cookie, guest pages/routes). One Share button in the chat header; read-only link; revocable; recipient sees the conversation only.
+- Server package is `deck`; web typecheck via `pnpm exec vp run typecheck` inside apps/web.
+- Done when: link opens in a private window, revoking breaks it, recipient sees nothing beyond the shared conversation, expiry and deleted-chat handling are graceful.
+
+## Phase 4 QA checklist (run on the integrated build)
+
+1. Fresh install opens on Chat mode; existing install keeps its last mode across restart.
+2. Create notebook and chat; send a message; attach an image and a file; no coding controls anywhere.
+3. Produce Word, Excel, and deck via create_document; verify files land in %USERPROFILE%\Documents\Deck Code\<notebook>\ and the panel auto-opens; rebuild keeps one file and the panel stays closed; a different file reopens it; the "Created …" line opens the panel.
+4. Personal fact learned in notebook A applies in notebook B and a code project; a work fact never leaves its container; deleting a fact changes the next message; fake API key is refused (unit-tested; re-verify end-to-end).
+5. Memory page: lists, counts, Remove, Forget everything (one confirm), master switch; first-use note appears once with working Undo.
+6. Close window leaves the app in the tray (Windows); tray menu New chat / New conversation / recents / Quit work; notifications route to the right mode and item; capture produces a chat with the image attached.
+7. Share link opens read-only in a private window; revoke breaks it; recipient sees only the conversation.
+8. Switch to Code: projects, folders, branches, worktrees, diffs, terminals, PRs, devices, settings all unchanged; bottom bar and sidebar shell identical.
+9. Human-only afterwards: OS permissions for screen capture, code signing, app store distribution.
