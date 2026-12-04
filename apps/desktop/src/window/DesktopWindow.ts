@@ -15,6 +15,7 @@ import { msg } from "gt-i18n";
 import {
   type DatabaseMigrationProgress,
   type DesktopSnapShotEvent,
+  type DesktopTrayCommand,
   DEFAULT_CLIENT_SETTINGS,
 } from "@deckcode/contracts";
 
@@ -35,6 +36,7 @@ import {
   SNAP_SHOT_EVENT_CHANNEL,
   TRACKPAD_SCROLL_BEGIN_CHANNEL,
   TRACKPAD_SCROLL_END_CHANNEL,
+  TRAY_COMMAND_CHANNEL,
   WINDOW_FULLSCREEN_STATE_CHANNEL,
 } from "../ipc/channels.ts";
 import {
@@ -147,6 +149,9 @@ export class DesktopWindow extends Context.Service<
     ) => Effect.Effect<void, DesktopWindowError>;
     readonly dispatchSnapShotEvent: (
       event: DesktopSnapShotEvent,
+    ) => Effect.Effect<void, DesktopWindowError>;
+    readonly dispatchTrayCommand: (
+      command: DesktopTrayCommand,
     ) => Effect.Effect<void, DesktopWindowError>;
     // Electron zoom roles target focused guests; zoomMain must always target the app.
     readonly zoomMain: (direction: MainWindowZoomDirection) => Effect.Effect<void>;
@@ -888,8 +893,16 @@ export const make = Effect.gen(function* () {
     window.on("move", scheduleBoundsPersist);
     window.on("maximize", scheduleBoundsPersist);
     window.on("unmaximize", scheduleBoundsPersist);
-    window.on("close", () => {
+    window.on("close", (event) => {
       runFork(flushBoundsPersist);
+      if (environment.platform !== "darwin") {
+        const quitting = Effect.runSyncWith(context)(Ref.get(desktopState.quitting));
+        const hasTray = Effect.runSyncWith(context)(Ref.get(desktopState.hasTray));
+        if (!quitting && hasTray) {
+          event.preventDefault();
+          window.hide();
+        }
+      }
     });
 
     if (environment.platform === "darwin") {
@@ -1293,6 +1306,10 @@ export const make = Effect.gen(function* () {
       yield* dispatchRendererEvent(SNAP_SHOT_EVENT_CHANNEL, event, {
         reveal: event.type === "started",
       });
+    }),
+    dispatchTrayCommand: Effect.fn("desktop.window.dispatchTrayCommand")(function* (command) {
+      yield* Effect.annotateCurrentSpan({ command: command.type });
+      yield* dispatchRendererEvent(TRAY_COMMAND_CHANNEL, command, { reveal: true });
     }),
     zoomMain: Effect.fn("desktop.window.zoomMain")(function* (direction) {
       yield* Effect.annotateCurrentSpan({ direction });
