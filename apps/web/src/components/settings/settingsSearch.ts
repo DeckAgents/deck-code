@@ -24,6 +24,7 @@ export type SettingsPath =
   | "/settings/voice"
   | "/settings/appearance"
   | "/settings/chat"
+  | "/settings/memory"
   | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/snap-shot"
@@ -102,6 +103,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/general": msg("General"),
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
+  "/settings/memory": msg("Memory"),
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
@@ -146,6 +148,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/general",
       "/settings/appearance",
       "/settings/chat",
+      "/settings/memory",
       "/settings/diffs",
       "/settings/keybindings",
       "/settings/voice",
@@ -462,6 +465,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta boring sidebar folder rows multiline branch pull request details")],
   },
 
+  {
+    id: "memory-settings",
+    title: msg("Memory"),
+    to: "/settings/memory",
+    searchTerms: [msg("remember facts personal notebook forget everything")],
+  },
   {
     id: "tool-call-visibility",
     title: msg("Tool calls in chat"),
@@ -1469,6 +1478,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/voice": null,
   "/settings/appearance": null,
   "/settings/chat": null,
+  "/settings/memory": null,
   "/settings/diffs": null,
   "/settings/snap-shot": null,
   "/settings/keybindings": null,

@@ -1,6 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 
 /**
  * The Chat side shares the project/thread model with the Code side. A notebook is a project with
@@ -193,6 +199,68 @@ export const MemorySettings = Schema.Struct({
   firstUseNoteShownAt: Schema.NullOr(IsoDateTime),
 });
 export type MemorySettings = typeof MemorySettings.Type;
+
+/**
+ * The Memory settings page's readable fact row. It carries only what the UI shows — never storage
+ * internals; if a blocked-by-design value ever appeared in `text`, the UI truncates and labels it
+ * rather than rendering it (see MemoryFactDisplayText).
+ */
+export const MemoryFactView = Schema.Struct({
+  factId: MemoryFactId,
+  text: Schema.String,
+  scope: MemoryScope,
+  /** The project or notebook a work fact belongs to; null for personal facts. */
+  ownerProjectId: Schema.NullOr(ProjectId),
+  /** The container's title; null when the owning project row is gone. */
+  containerTitle: Schema.NullOr(Schema.String),
+  sourceLabel: Schema.String,
+  learnedAt: IsoDateTime,
+  /** Outside the decay window, so recall currently skips it. */
+  stale: Schema.Boolean,
+});
+export type MemoryFactView = typeof MemoryFactView.Type;
+
+export const MemoryListFactsResult = Schema.Struct({
+  facts: Schema.Array(MemoryFactView),
+});
+export type MemoryListFactsResult = typeof MemoryListFactsResult.Type;
+
+/** The master switch; facts live in their own RPC so the page can read them while memory is off. */
+export const MemorySettingsState = Schema.Struct({
+  enabled: Schema.Boolean,
+});
+export type MemorySettingsState = typeof MemorySettingsState.Type;
+
+export const MemorySetEnabledInput = Schema.Struct({
+  enabled: Schema.Boolean,
+});
+export type MemorySetEnabledInput = typeof MemorySetEnabledInput.Type;
+
+export const MemoryDeleteFactResult = Schema.Struct({ deleted: Schema.Boolean });
+export type MemoryDeleteFactResult = typeof MemoryDeleteFactResult.Type;
+
+export const MemoryForgetEverythingResult = Schema.Struct({
+  forgotten: NonNegativeInt,
+});
+export type MemoryForgetEverythingResult = typeof MemoryForgetEverythingResult.Type;
+
+/** Live-only replay start for the saved-facts subscription; omitting it skips past events. */
+export const MemorySubscribeSavedInput = Schema.Struct({
+  afterSequence: Schema.optionalKey(NonNegativeInt),
+});
+export type MemorySubscribeSavedInput = typeof MemorySubscribeSavedInput.Type;
+
+export class MemoryRequestError extends Schema.TaggedError<MemoryRequestError>()(
+  "MemoryRequestError",
+  {
+    operation: Schema.String,
+    detail: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Memory request '${this.operation}' failed: ${this.detail}`;
+  }
+}
 
 export const ExtractedMemoryFact = Schema.Struct({
   text: TrimmedNonEmptyString,
