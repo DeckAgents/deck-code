@@ -22,6 +22,8 @@ import {
 
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
+import { chatSideModeStore } from "../chat-side/mode/chatSideMode";
+import { environmentProjects } from "../state/projects";
 import { environmentSummaries } from "../state/presentation";
 import { environmentShell } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
@@ -192,6 +194,10 @@ export function startThreadNotifications(
           children: m(msg("Open thread")),
           onClick: () => {
             toastManager.close(toastId);
+            const project = registry
+              .get(environmentProjects.projectsAtom)
+              .find((candidate) => candidate.environmentId === environmentId && candidate.id === thread.projectId);
+            chatSideModeStore.set(project?.kind === "chat" ? "chat" : "code");
             void router.navigate({
               to: "/$environmentId/$threadId",
               params: { environmentId, threadId: thread.id },
@@ -222,6 +228,10 @@ export function startThreadNotifications(
         notification.close();
         window.focus();
         void window.desktopBridge?.revealWindow().catch(() => undefined);
+        const project = registry
+          .get(environmentProjects.projectsAtom)
+          .find((candidate) => candidate.environmentId === environmentId && candidate.id === thread.projectId);
+        chatSideModeStore.set(project?.kind === "chat" ? "chat" : "code");
         void router.navigate({
           to: "/$environmentId/$threadId",
           params: { environmentId, threadId: thread.id },

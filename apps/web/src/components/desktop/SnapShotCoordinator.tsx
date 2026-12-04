@@ -7,9 +7,12 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   type ScopedThreadRef,
 } from "@deckcode/contracts";
-import { msg } from "gt-react";
+import { msg, T, useGT } from "gt-react";
+import { XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { chatSideModeStore } from "../../chat-side/mode/chatSideMode";
+import { Button } from "../ui/button";
 import { m } from "../../i18n/messages";
 
 import {
@@ -166,7 +169,7 @@ export async function deliverSnapShot(
   bridge: DesktopBridge,
   item: DesktopPendingSnapShot,
   resolveTarget: () => CaptureTarget,
-): Promise<void> {
+): Promise<CaptureTarget> {
   const store = useComposerDraftStore.getState();
   updateSnapShotAnimationSource(item.id, item.source);
   const capture = await bridge.readSnapShot(item.id);
@@ -227,9 +230,18 @@ export async function deliverSnapShot(
   }
   await bridge.acknowledgeSnapShot(capture.id);
   dispatchSnapShotComposerFocus();
+  return target;
 }
 
+const CAPTURE_QUICK_PROMPTS = [
+  { id: "explain", label: msg("Explain"), prompt: "Explain this" },
+  { id: "summarize", label: msg("Summarize"), prompt: "Summarize this" },
+  { id: "fix", label: msg("Fix this"), prompt: "Fix this" },
+] as const;
+
 export function SnapShotCoordinator() {
+  const gt = useGT();
+  const [captureActionsTarget, setCaptureActionsTarget] = useState<CaptureTarget | null>(null);
   const {
     activeDraftThread,
     activeThread,
@@ -386,9 +398,10 @@ export function SnapShotCoordinator() {
           try {
             // Pending captures may have arrived without a requested event; pin before reading.
             resolveSnapShotAttachmentTarget(questionPinsRef.current, item.id, target);
-            await deliverSnapShot(bridge, item, () =>
+            const deliveredTarget = await deliverSnapShot(bridge, item, () =>
               resolveSnapShotAttachmentTarget(questionPinsRef.current, item.id, target),
             );
+            setCaptureActionsTarget(deliveredTarget);
             captureTargetsRef.current.delete(item.id);
             questionPinsRef.current.delete(item.id);
             soundedCaptureIdsRef.current.delete(item.id);
@@ -534,5 +547,42 @@ export function SnapShotCoordinator() {
     };
   }, []);
 
-  return null;
+  if (!captureActionsTarget) return null;
+
+  const applyQuickPrompt = (prompt: string) => {
+    chatSideModeStore.set("chat");
+    useComposerDraftStore.getState().setPrompt(captureActionsTarget, prompt);
+    setCaptureActionsTarget(null);
+    dispatchSnapShotComposerFocus();
+  };
+
+  return (
+    <div
+      className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-xl border border-border bg-popover/95 px-3 py-2 text-xs shadow-lg backdrop-blur-md"
+      role="region"
+      aria-label={gt("Screen capture actions")}
+    >
+      <span className="pr-1 text-muted-foreground">
+        <T>Screen capture:</T>
+      </span>
+      {CAPTURE_QUICK_PROMPTS.map((action) => (
+        <Button
+          key={action.id}
+          size="xs"
+          variant="secondary"
+          onClick={() => applyQuickPrompt(action.prompt)}
+        >
+          {m(action.label)}
+        </Button>
+      ))}
+      <button
+        type="button"
+        aria-label={gt("Dismiss")}
+        className="ml-1 rounded p-0.5 text-muted-foreground hover:text-foreground"
+        onClick={() => setCaptureActionsTarget(null)}
+      >
+        <XIcon className="size-3.5" />
+      </button>
+    </div>
+  );
 }

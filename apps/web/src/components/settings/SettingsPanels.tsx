@@ -6,7 +6,7 @@ import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type DesktopUpdateChannel,
   IDLE_COMPACTION_MODES,
@@ -818,6 +818,54 @@ function AutoSettleDaysInput({
   );
 }
 
+function StartAtLoginSettingRow() {
+  const gt = useGT();
+  const getLoginItemSettings = window.desktopBridge?.getLoginItemSettings;
+  const setLoginItemSettings = window.desktopBridge?.setLoginItemSettings;
+  const [openAtLogin, setOpenAtLogin] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- loads OS login-item state from desktop bridge on mount
+  useEffect(() => {
+    if (!getLoginItemSettings) return;
+    let active = true;
+    void getLoginItemSettings()
+      .then((result) => {
+        if (!active) return;
+        setOpenAtLogin(result.openAtLogin);
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (active) setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [getLoginItemSettings]);
+
+  if (!getLoginItemSettings || !setLoginItemSettings) return null;
+
+  return (
+    <SettingsRow
+      title={gt("Start at login")}
+      description={<T>Automatically open Deck Code when you sign in to your computer.</T>}
+      control={
+        <Switch
+          checked={openAtLogin}
+          disabled={!loaded}
+          aria-label={gt("Start at login")}
+          onCheckedChange={(checked) => {
+            setOpenAtLogin(checked);
+            void setLoginItemSettings(checked).catch(() => {
+              setOpenAtLogin(!checked);
+            });
+          }}
+        />
+      }
+    />
+  );
+}
+
 export function GeneralSettingsPanel() {
   const gt = useGT();
   const m = useMessages();
@@ -834,6 +882,7 @@ export function GeneralSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="notifications" title={gt("Notifications")}>
+        <StartAtLoginSettingRow />
         <NotificationSettings />
         <SettingsRow
           {...setting("in-app-notifications")}
