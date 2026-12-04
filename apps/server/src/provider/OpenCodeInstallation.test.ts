@@ -305,17 +305,9 @@ describe("OpenCodeInstallation service behavior", () => {
           const managedBin = yield* writeFakeExecutable(NodePath.join(managedVerDir, exeName));
           yield* writeFile(
             NodePath.join(managedVerDir, ".install-complete.json"),
-            JSON.stringify({
-              version: "2.1.0",
-              target: "windows-x64",
-              sha256: "b".repeat(64),
-              entrypoint: exeName,
-            }),
+            `{"version":"2.1.0","target":"windows-x64","sha256":"${"b".repeat(64)}","entrypoint":"${exeName}"}`,
           );
-          yield* writeFile(
-            NodePath.join(managedDir, "active.json"),
-            JSON.stringify({ version: "2.1.0" }),
-          );
+          yield* writeFile(NodePath.join(managedDir, "active.json"), `{"version":"2.1.0"}`);
 
           let networkCalls = 0;
           const httpClient = HttpClient.make((request) => {

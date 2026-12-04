@@ -8,7 +8,6 @@ import * as NodePathModule from "@effect/platform-node-shared/NodePath";
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { describe, expect } from "vite-plus/test";
 
@@ -39,6 +38,25 @@ function makeIdleState(driver: ProviderDriverKind): ProviderInstallState {
   };
 }
 
+const notInstalledResolve = () =>
+  Effect.fail(
+    new OpenCodeInstallation.OpenCodeInstallationError({
+      operation: "resolve",
+      detail: "not installed",
+    }),
+  );
+
+const notInstalledAcquire = () =>
+  Effect.fail(
+    new OpenCodeInstallation.OpenCodeInstallationError({
+      operation: "acquire",
+      detail: "not installed",
+    }),
+  );
+
+const succeedNone = () => Effect.succeedNone;
+const succeedUndefined = () => Effect.undefined;
+
 function makeProviderInstallationTestLayer(input: {
   readonly openCodeConfig?: Record<string, unknown>;
   readonly openCodeStartState?: ProviderInstallState;
@@ -54,41 +72,33 @@ function makeProviderInstallationTestLayer(input: {
     source: "managed" as const,
   };
 
+  const mockCancel = () =>
+    Effect.sync(() => {
+      cancelCount += 1;
+      return { ...makeIdleState(OPENCODE_DRIVER), phase: "cancelled" as const };
+    });
+
+  const mockRemove = () =>
+    Effect.sync(() => {
+      removeCount += 1;
+    });
+
   const mockOpenCode = OpenCodeInstallation.OpenCodeInstallation.of({
     managedDirectory: "/managed/opencode",
-    resolve: () =>
-      Effect.fail(
-        new OpenCodeInstallation.OpenCodeInstallationError({
-          operation: "resolve",
-          detail: "not installed",
-        }),
-      ),
-    tryResolve: () => Effect.succeed(Option.none()),
-    acquire: () =>
-      Effect.fail(
-        new OpenCodeInstallation.OpenCodeInstallationError({
-          operation: "acquire",
-          detail: "not installed",
-        }),
-      ),
-    ensureAvailable: () => Effect.succeed(Option.none()),
-    compatibility: () => Effect.succeed(undefined),
+    resolve: notInstalledResolve,
+    tryResolve: succeedNone,
+    acquire: notInstalledAcquire,
+    ensureAvailable: succeedNone,
+    compatibility: succeedUndefined,
     start: Effect.sync(() => {
       startCount += 1;
       return openCodeState;
     }),
-    cancel: () =>
-      Effect.sync(() => {
-        cancelCount += 1;
-        return { ...makeIdleState(OPENCODE_DRIVER), phase: "cancelled" as const };
-      }),
+    cancel: mockCancel,
     state: Effect.succeed(openCodeState),
     changes: Stream.empty,
     checkForUpdate: Effect.void,
-    remove: () =>
-      Effect.sync(() => {
-        removeCount += 1;
-      }),
+    remove: mockRemove,
   });
 
   const unusedService = (driver: ProviderDriverKind) =>
@@ -96,9 +106,9 @@ function makeProviderInstallationTestLayer(input: {
       managedDirectory: `/managed/${driver}`,
       resolve: () => Effect.die("unused"),
       acquire: () => Effect.die("unused"),
-      compatibility: () => Effect.succeed(undefined),
+      compatibility: succeedUndefined,
       start: Effect.die("unused"),
-      cancel: Effect.die("unused"),
+      cancel: () => Effect.die("unused"),
       state: Effect.succeed(makeIdleState(driver)),
       changes: Stream.empty,
       checkForUpdate: Effect.void,
