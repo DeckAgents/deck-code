@@ -83,6 +83,7 @@ import {
   TurnItemId,
   TrimmedNonEmptyString,
   managedRuntimeModeCeilingMessage,
+  isNotebookProject,
 } from "@deckcode/contracts";
 import * as KeyedLock from "@deckcode/shared/KeyedLock";
 import { modelSelectionsEqual } from "@deckcode/shared/model";
@@ -4146,6 +4147,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
 
+    // A notebook thread holds conversations and files but no checkout, so it never starts on
+    // a branch or in a worktree. Reject rather than silently dropping the choice.
+    if (command.branch !== null || command.worktreePath !== null) {
+      const project = yield* projects.get(command.projectId).pipe(mapDispatchError(command));
+      if (Option.isSome(project) && isNotebookProject(project.value)) {
+        return yield* new OrchestratorCommandRejectedError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Notebook threads cannot start on a branch or in a worktree.",
+        });
+      }
+    }
+
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
     const thread: OrchestrationV2AppThread = {
@@ -4533,6 +4547,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandType: command.type,
         cause: `Thread ${command.threadId} is deleted.`,
       });
+    }
+    // A notebook thread has no checkout, so metadata cannot put it on a branch or worktree.
+    if (
+      command.type === "thread.metadata.update" &&
+      (command.branch !== undefined || command.worktreePath !== undefined)
+    ) {
+      const project = yield* projects.get(thread.projectId).pipe(mapDispatchError(command));
+      if (Option.isSome(project) && isNotebookProject(project.value)) {
+        return yield* new OrchestratorCommandRejectedError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Notebook threads have no branch or worktree.",
+        });
+      }
     }
     if (
       command.type === "thread.pull-request.watch" &&

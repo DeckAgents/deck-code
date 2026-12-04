@@ -61,6 +61,13 @@ import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, V2ItemInspector } from "./V2ItemInspector";
+import { useConversationCapabilities } from "../../chat-side/conversation/ConversationCapabilities";
+import { CreatedDocumentLines } from "../../chat-side/conversation/CreatedDocumentLines";
+import {
+  type CreatedDocumentLineItem,
+  createdDocumentsForWorkEntry,
+} from "../../chat-side/conversation/createdDocumentLine";
+
 import { SubagentNotificationLink } from "./V2LifecycleRow";
 import {
   TimelineRowCtx,
@@ -83,6 +90,8 @@ import {
   sliceThoughtPreviewSource,
   thoughtPreviewMarkdown,
 } from "./TimelineWorkEntryRow.logic";
+
+const EMPTY_CREATED_DOCUMENTS: ReadonlyArray<CreatedDocumentLineItem> = [];
 
 export function useThreadReadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
   const rawThreadId = threadReadTargetId(entry);
@@ -339,6 +348,13 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     }
     setExpanded(next);
   };
+  const conversation = useConversationCapabilities();
+  const createdDocuments = conversation.plainDocumentRows
+    ? createdDocumentsForWorkEntry(workEntry)
+    : EMPTY_CREATED_DOCUMENTS;
+  if (createdDocuments.length > 0) {
+    return <CreatedDocumentLines documents={createdDocuments} />;
+  }
   const failureItem = workEntry.projectedItem?.item;
   const pendingApproval =
     failureItem?.type === "approval_request"
