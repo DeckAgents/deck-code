@@ -160,9 +160,7 @@ function ConnectorLogo({
     return <PlugIcon className={`${sizeClass} shrink-0 text-muted-foreground`} />;
   }
 
-  const isMonochromeDark = DARK_MONOCHROME_SLUGS.has(
-    connector.composioToolkitSlug.toLowerCase(),
-  );
+  const isMonochromeDark = DARK_MONOCHROME_SLUGS.has(connector.composioToolkitSlug.toLowerCase());
 
   return (
     <img
@@ -175,10 +173,7 @@ function ConnectorLogo({
   );
 }
 
-function getPermissionLabel(
-  gt: ReturnType<typeof useGT>,
-  mode: ConnectorPermissionMode,
-): string {
+function getPermissionLabel(gt: ReturnType<typeof useGT>, mode: ConnectorPermissionMode): string {
   switch (mode) {
     case "read_only":
       return gt("Read-only");
@@ -192,6 +187,7 @@ function getPermissionLabel(
 function ConnectorRow({
   connector,
   busy,
+  timedOut,
   onConnect,
   onSetPermission,
   onViewCapabilities,
@@ -200,6 +196,7 @@ function ConnectorRow({
 }: {
   readonly connector: ConnectorCatalogItem;
   readonly busy: boolean;
+  readonly timedOut: boolean;
   readonly onConnect: (connector: ConnectorCatalogItem) => void;
   readonly onSetPermission: (connectorId: string, mode: ConnectorPermissionMode) => void;
   readonly onViewCapabilities: (connector: ConnectorCatalogItem) => void;
@@ -228,9 +225,7 @@ function ConnectorRow({
         <ConnectorLogo connector={connector} sizeClass="size-8" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="truncate font-medium text-foreground text-sm">
-              {connector.name}
-            </span>
+            <span className="truncate font-medium text-foreground text-sm">{connector.name}</span>
             {isConnected ? (
               <span
                 aria-label={gt("Connected")}
@@ -318,13 +313,23 @@ function ConnectorRow({
         </Menu>
       ) : (
         <Button
-          aria-label={gt("Connect {name}", { name: connector.name })}
-          disabled={busy || isPending}
+          aria-label={
+            timedOut
+              ? gt("Retry connecting {name}", { name: connector.name })
+              : gt("Connect {name}", { name: connector.name })
+          }
+          disabled={busy || (isPending && !timedOut)}
           size="icon-sm"
           variant="ghost"
           onClick={() => void onConnect(connector)}
         >
-          {busy || isPending ? <Spinner className="size-4" /> : <PlusIcon className="size-4" />}
+          {busy ? (
+            <Spinner className="size-4" />
+          ) : timedOut ? (
+            <RefreshCwIcon className="size-4" />
+          ) : (
+            <PlusIcon className="size-4" />
+          )}
         </Button>
       )}
     </div>
@@ -373,6 +378,9 @@ export function ConnectorsTab({
   const [panelFadingOut, setPanelFadingOut] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
+  // Connectors whose OAuth polling has expired without reaching "connected"/"error".
+  // Keeps the UI recoverable instead of leaving a permanently pending/disabled row.
+  const [timedOutIds, setTimedOutIds] = useState<ReadonlySet<string>>(new Set());
 
   const [capabilitiesTarget, setCapabilitiesTarget] = useState<ConnectorCatalogItem | null>(null);
   const [capabilitiesList, setCapabilitiesList] = useState<ReadonlyArray<ConnectorCapability>>([]);
@@ -430,12 +438,22 @@ export function ConnectorsTab({
           if (attempts >= 40) {
             clearInterval(timer);
             pollTimersRef.current.delete(connectorId);
+            setTimedOutIds((prev) => new Set(prev).add(connectorId));
           }
           return;
         }
-        if (res.value.status === "connected" || res.value.status === "error" || attempts >= 40) {
+        if (res.value.status === "connected" || res.value.status === "error") {
           clearInterval(timer);
           pollTimersRef.current.delete(connectorId);
+        } else if (attempts >= 40) {
+          clearInterval(timer);
+          pollTimersRef.current.delete(connectorId);
+          setTimedOutIds((prev) => new Set(prev).add(connectorId));
+          setErrorMessage(
+            gt("Connection timed out while waiting for {name} to finish signing in.", {
+              name: connectors.find((c) => c.id === connectorId)?.name ?? connectorId,
+            }),
+          );
         }
       });
     }, 2500);
@@ -444,6 +462,11 @@ export function ConnectorsTab({
 
   const handleConnect = async (connector: ConnectorCatalogItem) => {
     setErrorMessage(null);
+    setTimedOutIds((prev) => {
+      const next = new Set(prev);
+      next.delete(connector.id);
+      return next;
+    });
     setBusyIds((prev) => new Set(prev).add(connector.id));
     const res = unwrapCommandResult(
       await connectCmd({
@@ -476,7 +499,10 @@ export function ConnectorsTab({
     }
   };
 
-  const handleSetPermission = async (connectorId: string, permissionMode: ConnectorPermissionMode) => {
+  const handleSetPermission = async (
+    connectorId: string,
+    permissionMode: ConnectorPermissionMode,
+  ) => {
     setErrorMessage(null);
     const res = unwrapCommandResult(
       await setPermissionCmd({ environmentId, input: { connectorId, permissionMode } }),
@@ -578,8 +604,7 @@ export function ConnectorsTab({
                             const currentIdx = featuredApps.findIndex(
                               (item) => item.id === activeFeatured.id,
                             );
-                            const nextApp =
-                              featuredApps[(currentIdx + 1) % featuredApps.length];
+                            const nextApp = featuredApps[(currentIdx + 1) % featuredApps.length];
                             if (nextApp) switchFeaturedTo(nextApp.id);
                           }}
                         />
@@ -613,16 +638,30 @@ export function ConnectorsTab({
                 </Badge>
               ) : (
                 <Button
-                  disabled={busyIds.has(activeFeatured.id) || activeFeatured.status === "pending"}
+                  disabled={
+                    busyIds.has(activeFeatured.id) ||
+                    (activeFeatured.status === "pending" && !timedOutIds.has(activeFeatured.id))
+                  }
                   size="sm"
                   onClick={() => handleConnect(activeFeatured)}
                 >
                   {busyIds.has(activeFeatured.id) || activeFeatured.status === "pending" ? (
                     <>
-                      <Spinner className="size-3.5" />
-                      <span>
-                        <T>Connecting</T>
-                      </span>
+                      {timedOutIds.has(activeFeatured.id) ? (
+                        <>
+                          <RefreshCwIcon className="size-3.5" />
+                          <span>
+                            <T>Retry</T>
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Spinner className="size-3.5" />
+                          <span>
+                            <T>Connecting</T>
+                          </span>
+                        </>
+                      )}
                     </>
                   ) : (
                     <>
@@ -685,6 +724,7 @@ export function ConnectorsTab({
                     <ConnectorRow
                       key={connector.id}
                       busy={busyIds.has(connector.id)}
+                      timedOut={timedOutIds.has(connector.id) && connector.status === "pending"}
                       connector={connector}
                       onConnect={handleConnect}
                       onDisconnect={handleDisconnect}
@@ -705,9 +745,7 @@ export function ConnectorsTab({
                       {remainingCount > 0 ? (
                         <>
                           <PlusIcon className="size-3.5" />
-                          <span>
-                            {gt("See {count} more", { count: remainingCount })}
-                          </span>
+                          <span>{gt("See {count} more", { count: remainingCount })}</span>
                         </>
                       ) : (
                         <span>
@@ -754,7 +792,9 @@ export function ConnectorsTab({
                     }}
                   >
                     <span>
-                      {capabilitiesTarget.appUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+                      {capabilitiesTarget.appUrl
+                        .replace(/^https?:\/\/(www\.)?/, "")
+                        .replace(/\/$/, "")}
                     </span>
                     <ExternalLinkIcon className="size-3" />
                   </button>
@@ -831,7 +871,9 @@ export function ConnectorsTab({
             </Button>
             {capabilitiesTarget && capabilitiesTarget.status !== "connected" ? (
               <Button
-                disabled={busyIds.has(capabilitiesTarget.id) || capabilitiesTarget.status === "pending"}
+                disabled={
+                  busyIds.has(capabilitiesTarget.id) || capabilitiesTarget.status === "pending"
+                }
                 onClick={() => {
                   const target = capabilitiesTarget;
                   setCapabilitiesTarget(null);
