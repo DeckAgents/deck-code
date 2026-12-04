@@ -2,7 +2,7 @@
 
 Update this file at the end of every wave. A fresh session must be able to resume from it alone.
 
-> NEXT ACTION: Wait for thread 1 (switch/sidebar) to finish, then merge wave 1 in order 1, 2, 3, 4 on `feat/chat-side` via the integration worktree, re-running the gates after each merge; spawn thread 4 as soon as a subagent slot frees.
+> NEXT ACTION: Wait for threads 3 (documents) and 4 (memory engine) to finish, merge them in that order on `feat/chat-side` in this worktree, re-running the gates after each merge; then spawn wave 2 threads 5, 6, 7.
 
 ## Environment changes (2024 session, after Phase 0)
 
@@ -48,16 +48,16 @@ Update this file at the end of every wave. A fresh session must be able to resum
 
 ## Waves
 
-| Wave | Thread                     | Worktree                | Status                  |
-| ---- | -------------------------- | ----------------------- | ----------------------- |
-| 1    | 1 switch/sidebar/notebooks | `w1-1-switch-notebooks` | running                 |
-| 1    | 2 conversation/composer    | `w1-2-notebook-chat`    | done, commit `e7e519eb` |
-| 1    | 3 documents/builders       | `w1-3-documents`        | running                 |
-| 1    | 4 memory engine            | `w1-4-memory-engine`    | queued (2-subagent cap) |
-| 2    | 5 document panel           | —                       | blocked on wave 1       |
-| 2    | 6 memory settings page     | —                       | blocked on wave 1       |
-| 2    | 7 desktop shell            | —                       | blocked on wave 1       |
-| 3    | 8 sharing                  | —                       | blocked on wave 2       |
+| Wave | Thread                     | Worktree                | Status            |
+| ---- | -------------------------- | ----------------------- | ----------------- |
+| 1    | 1 switch/sidebar/notebooks | `w1-1-switch-notebooks` | MERGED (f14aac3a) |
+| 1    | 2 conversation/composer    | `w1-2-notebook-chat`    | MERGED (7597f3db) |
+| 1    | 3 documents/builders       | `w1-3-documents`        | running           |
+| 1    | 4 memory engine            | `w1-4-memory-engine`    | running           |
+| 2    | 5 document panel           | —                       | blocked on wave 1 |
+| 2    | 6 memory settings page     | —                       | blocked on wave 1 |
+| 2    | 7 desktop shell            | —                       | blocked on wave 1 |
+| 3    | 8 sharing                  | —                       | blocked on wave 2 |
 
 ## Thread 2 result notes (merge-time)
 
@@ -69,6 +69,17 @@ Update this file at the end of every wave. A fresh session must be able to resum
 - Depends on thread 1 landing `kind` in the project shell/projection for notebooks to activate; its parser is
   tolerant of several document-result shapes until thread 3 lands the real contract.
 - Verified: web + server typecheck, 21 tests / 5 files, lint clean.
+
+## Merge log
+
+- `f14aac3a` merge thread 1 (`1e32bbb1`, `52a45e93`): clean merge. Gates after merge: shared typecheck+tests (4),
+  contracts typecheck 0 errors, client-runtime typecheck 0 errors, web typecheck 0 errors + tests (19/5 files),
+  server typecheck 0 errors under apps/server/src + tests (2), root `pnpm typecheck` EXIT=0 (the marketing/astro
+  caveat from the thread-1 report did not reproduce here).
+- `7597f3db` merge thread 2 (`e7e519eb`): clean merge, no conflicts. Gates after merge: web typecheck 0 errors +
+  tests 6 files pass, server typecheck 0 errors under src + tests pass, root `pnpm typecheck` EXIT=0.
+- Thread 1 report caveats: server package is named `deck`, not `@deckcode/server`; web typecheck must run as
+  `pnpm exec vp run typecheck` inside apps/web (the bare `pnpm --filter @deckcode/web typecheck` fails oddly).
 
 ## Pending
 
