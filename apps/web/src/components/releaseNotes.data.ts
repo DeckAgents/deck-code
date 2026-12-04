@@ -72,6 +72,41 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.17": {
+      version: "0.2.17",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "Chat v2 brings a more reliable free engine, smarter chat mode, a flat chat list with scoped memory, and new Schedules and Artifacts pages.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Free engine reliability")),
+          description: m(msg("Chat-side engine fixes and stricter provider typing.")),
+        },
+        {
+          title: m(msg("Smarter chat mode")),
+          description: m(msg("Chat-brain gating so coding chrome stays out of chat.")),
+        },
+        {
+          title: m(msg("Flat chat list and scoped memory")),
+          description: m(
+            msg(
+              "Flat ChatsList with filter/rename/delete, default chat container, and personal-only memory scope for chats without a notebook.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Schedules and Artifacts pages")),
+          description: m(
+            msg(
+              "Monthly schedule editor with catch-up, and an Artifacts page with detached document panel.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.16": {
       version: "0.2.16",
       dateLabel: m(msg("December 2026")),
