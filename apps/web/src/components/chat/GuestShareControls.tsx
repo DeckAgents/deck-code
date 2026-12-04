@@ -11,7 +11,7 @@ import {
   type ThreadGuestShare,
 } from "@deckcode/contracts";
 import { msg, T, useGT } from "gt-react";
-import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, Share2Icon, UserIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
@@ -40,7 +40,8 @@ import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { GuestMessageAttachments } from "./GuestMessageAttachments";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
-import { guestShareDialogThreadAtom } from "./guestShareDialogState";
+import { canShareWithGuestAtom } from "./guestShareAvailability";
+import { guestShareDialogThreadAtom, openGuestShareDialog } from "./guestShareDialogState";
 
 function useThreadGuestShare(threadRef: ScopedThreadRef | null): ThreadGuestShare | null {
   return useQuietThreadProjection(threadRef)?.projection.thread.guestShare ?? null;
@@ -96,6 +97,7 @@ function GuestShareDialog({
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url });
+      copyToClipboard(result.value.url);
       return;
     }
     if (isAtomCommandInterrupted(result)) {
@@ -185,22 +187,78 @@ function GuestShareDialog({
   );
 }
 
-/** Header status for a shared thread, with the way to end the share. */
+/** Header share action and active share status, with one-click copy, re-share, and revoke. */
 export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const share = useThreadGuestShare(threadRef);
+  const canShare = useAtomValue(canShareWithGuestAtom(threadRef.environmentId));
+  const createGuestShare = useAtomCommand(serverEnvironment.createGuestShare, {
+    reportFailure: false,
+  });
   const closeGuestShare = useOrchestrationCommand(threadEnvironment.closeGuestShare, {
     label: "stop guest share",
   });
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    target: {
+      target: "share link",
+      unavailableMessage: msg("Clipboard API is unavailable while copying share link."),
+      failureMessage: msg("Failed to copy share link to the clipboard."),
+    },
+  });
+  const [creating, setCreating] = useState(false);
   const [closing, setClosing] = useState(false);
-  if (share === null) return null;
+
+  const shareAndCopy = async () => {
+    setCreating(true);
+    const result = await createGuestShare({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId },
+    });
+    setCreating(false);
+    if (result._tag === "Success") {
+      copyToClipboard(result.value.url);
+      return;
+    }
+    if (!isAtomCommandInterrupted(result)) {
+      openGuestShareDialog(threadRef);
+    }
+  };
+
+  if (share === null) {
+    if (!canShare) return null;
+    return (
+      <Button
+        size="xs"
+        variant="ghost"
+        disabled={creating}
+        onClick={() => void shareAndCopy()}
+      >
+        <Share2Icon aria-hidden className="size-3.5" />
+        <span>
+          <T>Share</T>
+        </span>
+      </Button>
+    );
+  }
+
   return (
     <div className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
       <UserIcon aria-hidden className="size-3.5" />
       <GuestShareStatus share={share} />
+      {canShare ? (
+        <Button
+          size="xs"
+          variant="ghost-muted"
+          disabled={creating || closing}
+          onClick={() => void shareAndCopy()}
+        >
+          {isCopied ? <CheckIcon aria-hidden className="size-3" /> : null}
+          <span>{isCopied ? <T>Copied</T> : <T>New link</T>}</span>
+        </Button>
+      ) : null}
       <Button
         size="xs"
         variant="ghost-muted"
-        disabled={closing}
+        disabled={closing || creating}
         onClick={async () => {
           setClosing(true);
           await closeGuestShare({
