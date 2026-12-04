@@ -2,7 +2,7 @@
 
 Update this file at the end of every wave. A fresh session must be able to resume from it alone.
 
-> NEXT ACTION: Build thread 8 (sharing) in `w3-8-sharing`, merge into `feat/chat-side` with gates, then run Phase 4 QA, release notes, and `docs/build-report.md`.
+> NEXT ACTION: Phase 4 complete on `feat/chat-side`; see `docs/build-report.md` for verification results and human-only checks.
 
 ## Environment changes (2024 session, after Phase 0)
 
@@ -57,7 +57,7 @@ Update this file at the end of every wave. A fresh session must be able to resum
 | 2    | 5 document panel           | `w2-5-panel`            | MERGED (17fc331)                         |
 | 2    | 6 memory settings page     | `w2-6-memory-ui`        | MERGED (c0764a1)                         |
 | 2    | 7 desktop shell            | `w2-7-desktop`          | MERGED (4861fd6)                         |
-| 3    | 8 sharing                  | `w3-8-sharing`          | in progress (solo)                       |
+| 3    | 8 sharing                  | `w3-8-sharing`          | MERGED (864df30)                         |
 
 ## Failure log
 
@@ -82,6 +82,7 @@ Update this file at the end of every wave. A fresh session must be able to resum
 
 ## Merge log (continued)
 
+- Wave 3 thread 8 (`864df30`) merged into `feat/chat-side` with `--no-ff` (clean merge).
 - Wave 2 thread 7 (`4861fd6`) merged into `feat/chat-side` with `--no-ff` (clean merge). Gates after
   thread 7 merge: root `pnpm typecheck` 39/39 successful (EXIT=0); desktop tests 3 files / 6 tests pass;
   web tests 9 files / 51 tests pass.

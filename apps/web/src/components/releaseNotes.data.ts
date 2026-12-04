@@ -72,6 +72,49 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.3.0": {
+      version: "0.3.0",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "Chat mode, notebooks, document creation and preview panel, scoped memory, desktop tray, and one-click sharing.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Chat | Code switch and notebooks")),
+          description: m(
+            msg(
+              "Switch between Chat and Code at the top of the sidebar. Chat mode offers notebooks and text-only conversations without coding controls.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Document creation and preview panel")),
+          description: m(
+            msg(
+              "Create Word, Excel, PowerPoint, PDF, CSV, Markdown, HTML, chart, diagram, and ZIP files saved under Documents/Deck Code and preview them in the right-hand panel.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Scoped memory and Memory settings")),
+          description: m(
+            msg(
+              "Personal and per-notebook/project memory with secret blocking, decay, an in-chat Remembered undo note, and a dedicated Memory settings page.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Desktop tray, notifications, and sharing")),
+          description: m(
+            msg(
+              "System tray with recent items, close-to-tray on Windows and Linux, opt-in start at login, capture quick actions, and one-click share links.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.15": {
       version: "0.2.15",
       dateLabel: m(msg("December 2026")),
