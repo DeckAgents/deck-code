@@ -3192,6 +3192,13 @@ export const layerWsRpc = (
               (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
             ),
           ),
+        [WS_METHODS.projectsEnsureDefaultChat]: () =>
+          projectService.ensureDefaultChatContainer().pipe(
+            Effect.map((project) => ({ projectId: project.id })),
+            Effect.mapError(
+              (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+            ),
+          ),
         [WS_METHODS.projectsCreateNew]: (input) =>
           managedFolders
             .createNamedProject(input)

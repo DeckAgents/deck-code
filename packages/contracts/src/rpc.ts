@@ -538,6 +538,7 @@ export const WS_METHODS = {
   projectsWriteFile: "projects.writeFile",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
+  projectsEnsureDefaultChat: "projects.ensureDefaultChat",
   projectsCreateNew: "projects.createNew",
   projectsCreateNotebook: "projects.createNotebook",
   projectsCreateFromThread: "projects.createFromThread",
@@ -1845,6 +1846,12 @@ const WsProjectsEnsureScratchRpc = Rpc.make(WS_METHODS.projectsEnsureScratch, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsEnsureDefaultChatRpc = Rpc.make(WS_METHODS.projectsEnsureDefaultChat, {
+  payload: Schema.Struct({}),
+  success: ProjectEnsureScratchResult,
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
   payload: ProjectCreateNewInput,
   success: ProjectCreateNewResult,
@@ -2875,6 +2882,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
   WsProjectsEnsureScratchRpc,
+  WsProjectsEnsureDefaultChatRpc,
   WsProjectsCreateNewRpc,
   WsProjectsCreateNotebookRpc,
   WsProjectsCreateFromThreadRpc,

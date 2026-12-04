@@ -20,7 +20,7 @@ Prompt: `docs/build-v2-prompt.md`.
 ## Wave 1 - The Brain (MERGED)
 
 - **T1 / U1 Free engine**: branch `chat-side-v2/1-engine` (`b5a1be78`), merged into `feat/chat-side` at `b767b760` (2026-12-04).
-  - Shipped: `OpenCodeInstallation.ts` (detection order configured -> PATH -> bundled -> managed, SHA-256 verification before execution, offline fallthrough), `providerInstallation.ts` + `builtInDrivers.ts` integration, per-mode default model resolution in `serverSettings.ts`, optional bundled OpenCode resource staging in `scripts/build-desktop-artifact.ts`, web `apps/web/src/chat-side/free-engine/` chain/labels/notice/hook, `FirstRunGate.tsx` free-engine bypass to `"app"`, `ComposerControlsBar.tsx` unreachable-provider notice wiring in chat mode.
+  - Shipped: `OpenCodeInstallation.ts` (detection order configured -> PATH -> bundled -> managed, SHA-256 verification before execution, offline fallthrough), `providerInstallation.ts` + `builtInDrivers.ts` integration, per-mode default model resolution in `serverSettings.ts`, optional bundled OpenCode resource staging in `scripts/build-desktop-artifact.ts`, web `apps/web/src/chat-side/free-engine/` chain/labels/notice/hook, `FirstRunGate.tsx` free-engine bypass to `"app"`, `ComposerControlsBar.tsx` unreachable-provider notice wiring in chat mode (`170330ae`).
   - Decisions: Bundled OpenCode staging is opt-in via `DECKCODE_BUNDLED_OPENCODE_PATH` (+ optional `DECKCODE_BUNDLED_OPENCODE_SHA256`) so CI builds stay +0 MB by default while release pipelines bundle with SHA-256 sidecar; upstream downloads verify against GitHub Releases `SHA256SUMS`; `ProviderInstallation.layer` provides `OpenCodeInstallation.layer` internally.
   - Deferred: none.
 - **T2 / U2 Chat brain**: branch `chat-side-v2/2-chat-brain` (`7f25237a`), merged into `feat/chat-side` at `370fee8a` (2026-12-04).
@@ -28,18 +28,31 @@ Prompt: `docs/build-v2-prompt.md`.
   - Decisions: Added `"chat-mode"` MCP capability and `projectKind` on `McpInvocationScope` rather than touching `packages/provider-core`. External provider packages (`packages/provider-opencode`, `packages/provider-acp`, etc.) receive the chat persona preamble via `ProviderTurnStartService` and restricted MCP tools via `McpHttpServer`.
   - Deferred: package-level runtime instructions inside third-party `packages/provider-*` remain untouched per ownership rules.
 - **Verification after Wave 1 merge**: root `pnpm typecheck` 39/39 EXIT=0; workspace `pnpm exec vp test run --passWithNoTests` 28 files / 167 tests passed.
-- **Next unblocked threads**: Wave 2 (T3: U3 Flat Chat List, T4: U4 Memory Scoping).
+
+## Wave 2 - The Surface (MERGED)
+
+- **T3 / U3 Flat chat list & default container**: branch `chat-side-v2/3-flat-chats` (`491490a4`), merged into `feat/chat-side` at `717b2733` (2026-12-04).
+  - Shipped: `SidebarThreadHeader.tsx` top block (`Customize`, `Schedules`, `Artifacts`, hiding `New chat` in Chat mode), `apps/web/src/chat-side/chats/` (`ChatsList`, `ChatListFilterMenu` with exact 3 options, `ChatRowMenu` with Rename/Delete only, `chatList.logic.ts` + 5 tests), `apps/web/src/chat-side/notebooks/` (`defaultChatContainer.ts` + 5 tests, `useEnsureDefaultChatContainer.ts`, updated `ChatEmptyHero.tsx` ready-to-type copy), `Sidebar.tsx` flat list in Chat mode while preserving Code mode and bottom bar unchanged, `_chat.index.tsx` and `_chat.new.tsx` lazy default container landing, `ProjectService.ts` `toProject` `kind` preservation, `ProjectCommands.test.ts` (5 new tests).
+  - Merge-time seam fixes landed by orchestrator: fixed `ProjectStore.ts` `project.created` to persist `payload.kind`, and wired dedicated `projects.ensureDefaultChat` WS RPC + `projectEnvironment.ensureDefaultChat` atom backing `useEnsureDefaultChatContainer.ts` directly with `ProjectService.ensureDefaultChatContainer`.
+  - Decisions: 3-option filter menu modeled as sort (Newest first / Name A-Z) + toggle (Only ones with files or scheduled items) so sorting and filtering compose without adding a 4th option; "files" filter currently reads `useDocumentPanelStore` and will be wired to T6's `listAllLive` atom at Wave 3 merge.
+  - Deferred: feeding server-wide `listAllLive` thread IDs into the ChatsList file filter until T6 lands in Wave 3.
+- **T4 / U4 Memory scoping**: branch `chat-side-v2/4-memory-scope` (`f22bf2ab`), merged into `feat/chat-side` at `6e4cbab4` (2026-12-04).
+  - Shipped: `ChatMemoryExtractor.ts` pure helpers (`scopeExtractedFactForContainer`, `coerceFactsForContainer`) coercing all extracted facts in `isDefaultChat` containers to `scope: "personal"` (`ownerProjectId: null`), `ChatMemoryExtractor.test.ts` (4 unit + SQLite integration tests), `ChatMemoryStore.test.ts` retrieval isolation test, and copy-only note in `MemorySettingsPanel.tsx`.
+  - Decisions: Exposed `capture` on `ChatMemoryExtractor.make` for deterministic integration testing without editing `server.ts`.
+  - Deferred: none.
+- **Verification after Wave 2 merge**: root `pnpm typecheck` 39/39 EXIT=0; workspace `pnpm exec vp test run --passWithNoTests` 31 files / 187 tests passed; lint 0 warnings / 0 errors on all seam files.
+- **Next unblocked threads**: Wave 3 (T5: U5 Schedules Page, T6: U6 Artifacts Page).
 
 ## Waves
 
-| Wave | Thread | Workstream        | Branch                        | Merge Commit | Date       | Status            |
-| ---- | ------ | ----------------- | ----------------------------- | ------------ | ---------- | ----------------- |
-| 1    | T1     | U1 Free engine    | `chat-side-v2/1-engine`       | `b767b760`   | 2026-12-04 | MERGED            |
-| 1    | T2     | U2 Chat brain     | `chat-side-v2/2-chat-brain`   | `370fee8a`   | 2026-12-04 | MERGED            |
-| 2    | T3     | U3 Flat chat list | `chat-side-v2/3-flat-chats`   | -            | -          | Starting          |
-| 2    | T4     | U4 Memory scoping | `chat-side-v2/4-memory-scope` | -            | -          | Starting          |
-| 3    | T5     | U5 Schedules page | `chat-side-v2/5-schedules`    | -            | -          | Blocked on Wave 2 |
-| 3    | T6     | U6 Artifacts page | `chat-side-v2/6-artifacts`    | -            | -          | Blocked on Wave 2 |
+| Wave | Thread | Workstream        | Branch                        | Merge Commit | Date       | Status   |
+| ---- | ------ | ----------------- | ----------------------------- | ------------ | ---------- | -------- |
+| 1    | T1     | U1 Free engine    | `chat-side-v2/1-engine`       | `b767b760`   | 2026-12-04 | MERGED   |
+| 1    | T2     | U2 Chat brain     | `chat-side-v2/2-chat-brain`   | `370fee8a`   | 2026-12-04 | MERGED   |
+| 2    | T3     | U3 Flat chat list | `chat-side-v2/3-flat-chats`   | `717b2733`   | 2026-12-04 | MERGED   |
+| 2    | T4     | U4 Memory scoping | `chat-side-v2/4-memory-scope` | `6e4cbab4`   | 2026-12-04 | MERGED   |
+| 3    | T5     | U5 Schedules page | `chat-side-v2/5-schedules`    | -            | -          | Starting |
+| 3    | T6     | U6 Artifacts page | `chat-side-v2/6-artifacts`    | -            | -          | Starting |
 
 ## U1 Installer Size Impact
 

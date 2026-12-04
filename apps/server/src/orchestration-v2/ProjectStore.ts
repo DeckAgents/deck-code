@@ -265,6 +265,7 @@ export const make = Effect.gen(function* () {
         return yield* upsertRow({
           projectId: payload.projectId,
           title: payload.title,
+          ...(payload.kind === undefined ? {} : { kind: payload.kind }),
           isDefaultChat: payload.isDefaultChat === true,
           hasCustomTitle: false,
           workspaceRoot: payload.workspaceRoot,

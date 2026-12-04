@@ -3,11 +3,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@deckcode/client-runtime/state/runtime";
-import {
-  DEFAULT_CHAT_CONTAINER_TITLE,
-  type EnvironmentId,
-  type ScopedProjectRef,
-} from "@deckcode/contracts";
+import { type EnvironmentId, type ScopedProjectRef } from "@deckcode/contracts";
 import { msg } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "../../components/ui/toast";
@@ -30,7 +26,7 @@ function errorMessage(error: unknown): string {
  * store. Concurrent callers for the same environment share one in-flight request.
  */
 export function useEnsureDefaultChatContainer() {
-  const createNotebook = useAtomCommand(projectEnvironment.createNotebook, {
+  const ensureDefaultChat = useAtomCommand(projectEnvironment.ensureDefaultChat, {
     reportFailure: false,
   });
 
@@ -51,12 +47,9 @@ export function useEnsureDefaultChatContainer() {
       if (fresh !== null) {
         return scopeProjectRef(fresh.environmentId, fresh.id);
       }
-      // Once the dedicated `projects.ensureDefaultChat` RPC (backed by
-      // `ProjectService.ensureDefaultChatContainer`) is exposed on `projectEnvironment`,
-      // swap this single call to invoke it directly.
-      const result = await createNotebook({
+      const result = await ensureDefaultChat({
         environmentId,
-        input: { title: DEFAULT_CHAT_CONTAINER_TITLE },
+        input: {},
       });
       if (result._tag === "Failure") {
         if (!options?.silent && !isAtomCommandInterrupted(result)) {
