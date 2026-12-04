@@ -50,6 +50,8 @@ import {
   scopeThreadRef,
 } from "@deckcode/client-runtime/environment";
 import { createModelSelection } from "@deckcode/shared/model";
+import { conversationCapabilitiesForProject } from "../../chat-side/conversation/ConversationCapabilities";
+import { buildNotebookThreadCreation } from "../../chat-side/conversation/notebookThreadCreation";
 import { type SetStateAction, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -1481,6 +1483,27 @@ export function useComposerSend(input: ComposerSendInput) {
       ctxSelectedModel || activeProjectDefaultModelSelection?.model || DEFAULT_MODEL,
       ctxSelectedModelSelection.options,
     );
+    // A notebook creates a local conversation with no checkout and the project default model.
+    const notebookThreadCreation =
+      isLocalDraftThread &&
+      activeProject !== null &&
+      conversationCapabilitiesForProject(activeProject).kind === "notebook"
+        ? buildNotebookThreadCreation({
+            threadId: threadIdForSend,
+            projectId: activeProject.id,
+            title,
+            selectedModelSelection: ctxSelectedModel ? threadCreateModelSelection : null,
+            projectDefaultModelSelection: activeProjectDefaultModelSelection,
+            fallbackModelSelection: threadCreateModelSelection,
+            runtimeMode,
+            interactionMode: DEFAULT_INTERACTION_MODE,
+          })
+        : null;
+    const threadCreatePayload = notebookThreadCreation ?? {
+      modelSelection: threadCreateModelSelection,
+      branch: activeThreadBranch,
+      worktreePath: activeThread.worktreePath,
+    };
 
     let failure: AtomCommandResult<unknown, unknown> | null = null;
 
@@ -1544,11 +1567,11 @@ export function useComposerSend(input: ComposerSendInput) {
                     createThread: {
                       projectId: activeProject.id,
                       title,
-                      modelSelection: threadCreateModelSelection,
+                      modelSelection: threadCreatePayload.modelSelection,
                       runtimeMode,
                       interactionMode: DEFAULT_INTERACTION_MODE,
-                      branch: activeThreadBranch,
-                      worktreePath: activeThread.worktreePath,
+                      branch: threadCreatePayload.branch,
+                      worktreePath: threadCreatePayload.worktreePath,
                       createdAt: activeThread.createdAt,
                     },
                   }
