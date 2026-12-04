@@ -1,4 +1,4 @@
-import type { ModelSelection, ProjectKind } from "@deckcode/contracts";
+import type { ModelSelection, NotebookKind } from "@deckcode/contracts";
 import type { ProjectSettingSource } from "@deckcode/shared/projectSettings";
 
 import { normalizeProjectKind } from "./chatPersona.ts";
@@ -10,7 +10,7 @@ export interface ModeModelRoutingSettings {
 }
 
 export interface ModeModelRoutingInput {
-  readonly projectKind: ProjectKind | null | undefined;
+  readonly projectKind: NotebookKind | null | undefined;
   readonly threadModelSelection?: ModelSelection | null | undefined;
   readonly projectOverrideModelSelection?: ModelSelection | null | undefined;
   readonly settings: ModeModelRoutingSettings;
@@ -23,7 +23,7 @@ export interface ModeModelRoutingInput {
  */
 export function resolveModeDefaultModelSelection(
   settings: ModeModelRoutingSettings,
-  projectKind: ProjectKind | null | undefined,
+  projectKind: NotebookKind | null | undefined,
 ): ModelSelection | null {
   const modeDefault =
     normalizeProjectKind(projectKind) === "chat"
@@ -50,7 +50,7 @@ export function resolveModelSelectionForProjectKind(
  * `codeDefaultModelSelection` before falling back to `defaultModelSelection`.
  */
 export function resolveEffectiveProjectDefaultModelSelection(input: {
-  readonly projectKind: ProjectKind | null | undefined;
+  readonly projectKind: NotebookKind | null | undefined;
   readonly resolvedSettings: {
     readonly settings: ModeModelRoutingSettings;
     readonly sources: { readonly defaultModelSelection: ProjectSettingSource };

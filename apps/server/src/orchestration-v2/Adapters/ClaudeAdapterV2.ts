@@ -232,7 +232,7 @@ import {
   DECK_CODE_ORCHESTRATION_INSTRUCTIONS,
 } from "@deckcode/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@deckcode/provider-core/server/runtimeInstructions";
-import type { ProjectKind } from "@deckcode/contracts";
+import type { NotebookKind } from "@deckcode/contracts";
 import {
   CLAUDE_CHAT_BUILT_IN_TOOLS,
   CLAUDE_CHAT_DISALLOWED_TOOLS,
@@ -2618,7 +2618,7 @@ export function makeClaudeQueryOptions(input: {
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
   /** Owning project kind; `"chat"` replaces the coding preset with the warm chat persona and non-coding tools. */
-  readonly projectKind?: ProjectKind;
+  readonly projectKind?: NotebookKind;
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
   const {
@@ -4152,7 +4152,7 @@ export function claudeEffectiveQueryPolicyKey(
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"],
-  projectKind?: ProjectKind,
+  projectKind?: NotebookKind,
 ): string {
   return JSON.stringify({
     workspace,
@@ -14085,7 +14085,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ? {}
               : { allowedTools: queryPolicy.allowedTools }),
           });
-          const projectKind: ProjectKind = isChatMcpSession(mcpSession) ? "chat" : "code";
+          const projectKind: NotebookKind = isChatMcpSession(mcpSession) ? "chat" : "code";
           const queryPolicyKey = claudeEffectiveQueryPolicyKey(
             queryPolicy,
             mcpOverrides,

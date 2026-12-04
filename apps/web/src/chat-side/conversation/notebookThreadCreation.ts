@@ -1,6 +1,6 @@
 import type {
   ModelSelection,
-  ProjectKind,
+  NotebookKind,
   ProviderInteractionMode,
   ProjectId,
   RuntimeMode,
@@ -20,7 +20,7 @@ export interface ConversationModeModelSettings {
  */
 export function resolveModeDefaultModelSelection(
   settings: ConversationModeModelSettings,
-  projectKind: ProjectKind | null | undefined,
+  projectKind: NotebookKind | null | undefined,
 ): ModelSelection | null {
   const modeDefault =
     projectKind === "chat"
@@ -34,7 +34,7 @@ export function resolveModeDefaultModelSelection(
  * explicit thread selection > project override > mode default > shared default.
  */
 export function resolveConversationModelSelection(input: {
-  readonly projectKind: ProjectKind | null | undefined;
+  readonly projectKind: NotebookKind | null | undefined;
   readonly threadModelSelection?: ModelSelection | null | undefined;
   readonly projectOverrideModelSelection?: ModelSelection | null | undefined;
   readonly settings: ConversationModeModelSettings;
@@ -51,7 +51,7 @@ export function resolveConversationModelSelection(input: {
  * honoring an explicit project override while routing environment defaults by project kind.
  */
 export function resolveEffectiveConversationDefaultModelSelection(input: {
-  readonly projectKind: ProjectKind | null | undefined;
+  readonly projectKind: NotebookKind | null | undefined;
   readonly resolvedSettings: {
     readonly settings: ConversationModeModelSettings;
     readonly sources: { readonly defaultModelSelection: ProjectSettingSource };

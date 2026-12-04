@@ -1,4 +1,4 @@
-import type { ProjectKind } from "@deckcode/contracts";
+import type { NotebookKind } from "@deckcode/contracts";
 
 /**
  * Mode-aware persona instructions for Chat ("chat" projects / notebooks) vs Code ("code" projects).
@@ -13,11 +13,11 @@ export const CHAT_PERSONA_PREAMBLE = [
   "When the user asks you to make a document, spreadsheet, presentation, or PDF, use the create_document tool and describe what you made in plain words.",
 ].join("\n");
 
-export function normalizeProjectKind(kind: ProjectKind | null | undefined): ProjectKind {
+export function normalizeProjectKind(kind: NotebookKind | null | undefined): NotebookKind {
   return kind === "chat" ? "chat" : "code";
 }
 
-export function isChatProjectKind(kind: ProjectKind | null | undefined): boolean {
+export function isChatProjectKind(kind: NotebookKind | null | undefined): boolean {
   return normalizeProjectKind(kind) === "chat";
 }
 
@@ -29,7 +29,7 @@ export function isChatProjectKind(kind: ProjectKind | null | undefined): boolean
  *   (and any coding-harness instructions inside it).
  */
 export function buildTurnSystemPrompt(input: {
-  readonly projectKind: ProjectKind | null | undefined;
+  readonly projectKind: NotebookKind | null | undefined;
   readonly codePrompt: string;
   readonly extraAppend?: ReadonlyArray<string>;
 }): string {
@@ -50,7 +50,7 @@ export function buildTurnSystemPrompt(input: {
  * unchanged byte for byte.
  */
 export function buildTurnPromptPreamble(input: {
-  readonly projectKind: ProjectKind | null | undefined;
+  readonly projectKind: NotebookKind | null | undefined;
   readonly isSlashCommand?: boolean;
   readonly isSystemMessage?: boolean;
 }): string {

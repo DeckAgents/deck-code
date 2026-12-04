@@ -139,7 +139,7 @@ import { resolveCodexLaunchArgs } from "../../provider/codexLaunchArgs.ts";
 import { mergeProviderInstanceEnvironment } from "@deckcode/provider-core/server/instanceEnvironment";
 import * as McpProviderSession from "@deckcode/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@deckcode/provider-core/server/McpProviderSessions";
-import type { ProjectKind } from "@deckcode/contracts";
+import type { NotebookKind } from "@deckcode/contracts";
 import { isChatMcpSession } from "../../mcp/chatToolPolicy.ts";
 import { CHAT_PERSONA_PREAMBLE, isChatProjectKind } from "../chatPersona.ts";
 import {
@@ -933,7 +933,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
     /** The user's `model_reasoning_summary` from the Codex config, when set. */
     readonly configuredReasoningSummary?: CodexSchema.V2TurnStartParams__ReasoningSummary;
     /** Owning project kind; `"chat"` replaces coding developer instructions with the chat persona. */
-    readonly projectKind?: ProjectKind;
+    readonly projectKind?: NotebookKind;
   }) {
     const isChatMode = isChatProjectKind(input.projectKind);
     const runtimeModeDefaults = codexRuntimeModeTurnDefaults(input.runtimePolicy.runtimeMode);

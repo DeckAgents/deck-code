@@ -1,4 +1,4 @@
-import type { ProjectKind } from "@deckcode/contracts";
+import type { NotebookKind } from "@deckcode/contracts";
 import type { McpToolExposureMode } from "@deckcode/provider-core/server/mcpSession";
 import { HTML_RENDER_TOOL_NAME } from "@deckcode/shared/htmlRender";
 import { SEND_TO_USER_TOOL_NAME } from "@deckcode/shared/toolOutput";
@@ -81,7 +81,7 @@ export function isChatMcpSession(
 
 export function isMcpToolAllowedForProjectKind(
   toolName: string,
-  projectKind: ProjectKind | null | undefined,
+  projectKind: NotebookKind | null | undefined,
   options?: { readonly exposureMode?: McpToolExposureMode | undefined },
 ): boolean {
   if (projectKind !== "chat") return true;
@@ -96,7 +96,7 @@ export function isMcpToolAllowedForProjectKind(
 
 export function filterMcpToolsForProjectKind<T extends { readonly name: string }>(
   tools: ReadonlyArray<T>,
-  projectKind: ProjectKind | null | undefined,
+  projectKind: NotebookKind | null | undefined,
   options?: { readonly exposureMode?: McpToolExposureMode | undefined },
 ): ReadonlyArray<T> {
   if (projectKind !== "chat") return tools;
@@ -104,7 +104,7 @@ export function filterMcpToolsForProjectKind<T extends { readonly name: string }
 }
 
 export function mcpCapabilitiesForProjectKind(input: {
-  readonly projectKind: ProjectKind | null | undefined;
+  readonly projectKind: NotebookKind | null | undefined;
   readonly browserToolsAvailable: boolean;
   readonly deviceToolsAvailable: boolean;
   readonly supportsBackgroundWait: boolean;

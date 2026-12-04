@@ -1,4 +1,4 @@
-import type { ProjectKind } from "@deckcode/contracts";
+import type { NotebookKind } from "@deckcode/contracts";
 import type { McpToolExposureMode } from "@deckcode/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -50,14 +50,14 @@ export class McpToolExposure extends Context.Service<
       query: string,
       options?: {
         readonly mode?: McpToolExposureMode | undefined;
-        readonly projectKind?: ProjectKind | undefined;
+        readonly projectKind?: NotebookKind | undefined;
       },
     ) => Effect.Effect<ReadonlyArray<ListedTool>>;
     readonly isListed: (
       providerSessionId: string,
       tool: string,
       mode?: McpToolExposureMode,
-      projectKind?: ProjectKind,
+      projectKind?: NotebookKind,
     ) => boolean;
   }
 >()("deck/mcp/McpToolExposure") {}

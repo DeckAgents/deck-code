@@ -5,7 +5,7 @@ import {
   McpCapabilityUnavailableError,
   OrchestratorMcpFailure,
   PreviewAutomationUnavailableError,
-  type ProjectKind,
+  type NotebookKind,
   type ProviderInstanceId,
   type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
@@ -174,7 +174,7 @@ export interface McpInvocationScope {
   /** Set from `deck-tool-exposure` when an ACP client defers optional Deck MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
   /** Kind of the calling thread's owning project (`"chat"` restricts tool visibility and calls). */
-  readonly projectKind?: ProjectKind | undefined;
+  readonly projectKind?: NotebookKind | undefined;
 }
 
 /**

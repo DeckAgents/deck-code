@@ -1,4 +1,4 @@
-import { type ProjectKind, ProviderInstanceId, ThreadId } from "@deckcode/contracts";
+import { type NotebookKind, ProviderInstanceId, ThreadId } from "@deckcode/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -23,7 +23,7 @@ export interface McpCredentialRequest {
   readonly capabilities?: ReadonlySet<McpInvocationContext.McpCapability>;
   readonly subagent?: boolean;
   /** Owning project's kind; `"chat"` restricts capabilities and advertised MCP tools. */
-  readonly projectKind?: ProjectKind | undefined;
+  readonly projectKind?: NotebookKind | undefined;
 }
 
 export interface McpIssuedCredential {
@@ -254,7 +254,7 @@ export const touchActiveMcpThread = (threadId: ThreadId): Effect.Effect<void> =>
 
 export const resolveActiveMcpProjectKind = (
   authorizationHeader: string | undefined,
-): Effect.Effect<ProjectKind | undefined> => {
+): Effect.Effect<NotebookKind | undefined> => {
   if (!activeMcpSessionRegistry || authorizationHeader === undefined) return Effect.undefined;
   const rawToken = authorizationHeader.replace(/^Bearer\s+/i, "").trim();
   if (rawToken.length === 0) return Effect.undefined;
