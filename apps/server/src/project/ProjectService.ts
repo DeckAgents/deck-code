@@ -226,6 +226,7 @@ export const make = Effect.gen(function* () {
   ): Project => ({
     id: row.projectId,
     title: row.title,
+    ...(row.kind === undefined ? {} : { kind: row.kind }),
     ...(row.isDefaultChat ? { isDefaultChat: true } : {}),
     workspaceRoot: row.workspaceRoot,
     repositoryIdentity: enrichment?.repositoryIdentity ?? null,
