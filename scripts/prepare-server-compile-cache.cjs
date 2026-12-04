@@ -67,6 +67,8 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
     fs.rmSync(state, { recursive: true, force: true });
   }
   if (result.status !== 0)
-    throw new Error(`Server compile cache generation failed: ${result.error || result.stderr}`);
+    throw new Error(
+      `Server compile cache generation failed (status=${result.status}, signal=${result.signal}): ${result.error || result.stderr || result.stdout}`,
+    );
   console.log("[server-compile-cache] Prepared server bytecode with packaged Electron");
 };

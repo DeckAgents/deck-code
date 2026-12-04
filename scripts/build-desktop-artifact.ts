@@ -1504,7 +1504,9 @@ export function resolveClerkPasskeyNativeArtifacts(
   return [];
 }
 
-export function resolveKeyringNativeArtifacts(
+function resolveNapiRsNativeArtifacts(
+  packagePrefix: string,
+  binaryPrefix: string,
   platform: typeof BuildPlatform.Type,
   arch: typeof BuildArch.Type,
 ): readonly ClerkPasskeyNativeArtifact[] {
@@ -1512,39 +1514,55 @@ export function resolveKeyringNativeArtifacts(
 
   if (platform === "mac") {
     return architectures.map((architecture) => ({
-      packageName: `@napi-rs/keyring-darwin-${architecture}`,
-      binaryFileName: `keyring.darwin-${architecture}.node`,
+      packageName: `${packagePrefix}-darwin-${architecture}`,
+      binaryFileName: `${binaryPrefix}.darwin-${architecture}.node`,
     }));
   }
 
   if (platform === "win") {
     return architectures.map((architecture) => ({
-      packageName: `@napi-rs/keyring-win32-${architecture}-msvc`,
-      binaryFileName: `keyring.win32-${architecture}-msvc.node`,
+      packageName: `${packagePrefix}-win32-${architecture}-msvc`,
+      binaryFileName: `${binaryPrefix}.win32-${architecture}-msvc.node`,
     }));
   }
 
   return architectures.map((architecture) => ({
-    packageName: `@napi-rs/keyring-linux-${architecture}-gnu`,
-    binaryFileName: `keyring.linux-${architecture}-gnu.node`,
+    packageName: `${packagePrefix}-linux-${architecture}-gnu`,
+    binaryFileName: `${binaryPrefix}.linux-${architecture}-gnu.node`,
   }));
 }
 
-/** electron-builder omits pnpm-nested platform packages; stage keyring's binary beside its loader, which checks there first. */
-const stageKeyringNativeBinaries = Effect.fn("stageKeyringNativeBinaries")(function* (
-  stageAppDir: string,
+export function resolveKeyringNativeArtifacts(
+  platform: typeof BuildPlatform.Type,
+  arch: typeof BuildArch.Type,
+): readonly ClerkPasskeyNativeArtifact[] {
+  return resolveNapiRsNativeArtifacts("@napi-rs/keyring", "keyring", platform, arch);
+}
+
+export function resolveCanvasNativeArtifacts(
+  platform: typeof BuildPlatform.Type,
+  arch: typeof BuildArch.Type,
+): readonly ClerkPasskeyNativeArtifact[] {
+  return resolveNapiRsNativeArtifacts("@napi-rs/canvas", "skia", platform, arch);
+}
+
+/** electron-builder omits pnpm-nested platform packages; stage napi-rs binaries beside their loader, which checks there first. */
+const stageNapiRsNativeBinaries = Effect.fn("stageNapiRsNativeBinaries")(function* (
+  targetDir: string,
+  packageName: string,
+  artifacts: readonly ClerkPasskeyNativeArtifact[],
   platform: typeof BuildPlatform.Type,
   arch: typeof BuildArch.Type,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const packageEntryPath = yield* fs.realPath(
-    path.join(stageAppDir, "node_modules", "@napi-rs", "keyring", "index.js"),
+    path.join(targetDir, "node_modules", ...packageName.split("/"), "index.js"),
   );
   const packageDir = path.dirname(packageEntryPath);
   const packageRequire = NodeModule.createRequire(packageEntryPath);
 
-  for (const artifact of resolveKeyringNativeArtifacts(platform, arch)) {
+  for (const artifact of artifacts) {
     const sourcePath = yield* Effect.try({
       try: () => packageRequire.resolve(`${artifact.packageName}/${artifact.binaryFileName}`),
       catch: (cause) =>
@@ -1559,6 +1577,34 @@ const stageKeyringNativeBinaries = Effect.fn("stageKeyringNativeBinaries")(funct
     });
     yield* fs.copyFile(sourcePath, path.join(packageDir, artifact.binaryFileName));
   }
+});
+
+const stageKeyringNativeBinaries = Effect.fn("stageKeyringNativeBinaries")(function* (
+  stageAppDir: string,
+  platform: typeof BuildPlatform.Type,
+  arch: typeof BuildArch.Type,
+) {
+  yield* stageNapiRsNativeBinaries(
+    stageAppDir,
+    "@napi-rs/keyring",
+    resolveKeyringNativeArtifacts(platform, arch),
+    platform,
+    arch,
+  );
+});
+
+const stageCanvasNativeBinaries = Effect.fn("stageCanvasNativeBinaries")(function* (
+  targetDir: string,
+  platform: typeof BuildPlatform.Type,
+  arch: typeof BuildArch.Type,
+) {
+  yield* stageNapiRsNativeBinaries(
+    targetDir,
+    "@napi-rs/canvas",
+    resolveCanvasNativeArtifacts(platform, arch),
+    platform,
+    arch,
+  );
 });
 
 // Stage pnpm-nested Clerk binaries beside index.js so the loader finds them and electron-builder unpacks them.
@@ -3340,6 +3386,7 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
     }),
     { label: "vp install --prod (server sidecar)", verbose: input.verbose },
   );
+  yield* stageCanvasNativeBinaries(serverStageDir, "win", input.arch);
 
   yield* Effect.log("[desktop-artifact] Packing server.asar...");
   yield* fs.makeDirectory(path.dirname(input.asarPath), { recursive: true });
@@ -4156,6 +4203,9 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   );
   yield* stageClerkPasskeyNativeBinaries(stageAppDir, options.platform, options.arch);
   yield* stageKeyringNativeBinaries(stageAppDir, options.platform, options.arch);
+  if (options.platform !== "win") {
+    yield* stageCanvasNativeBinaries(stageAppDir, options.platform, options.arch);
+  }
 
   if (options.platform === "win" && windowsServerAsarPath) {
     yield* stageWindowsServerSidecar({
