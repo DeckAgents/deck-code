@@ -289,6 +289,12 @@ const RPC_AGGREGATES = {
   [WS_METHODS.skillsToggle]: "skills",
   [WS_METHODS.skillsImport]: "skills",
   [WS_METHODS.skillsDelete]: "skills",
+  [WS_METHODS.memoryListFacts]: "memory",
+  [WS_METHODS.memoryDeleteFact]: "memory",
+  [WS_METHODS.memoryForgetEverything]: "memory",
+  [WS_METHODS.memoryGetSettings]: "memory",
+  [WS_METHODS.memorySetEnabled]: "memory",
+  [WS_METHODS.memorySubscribeSaved]: "memory",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

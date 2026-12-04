@@ -1,4 +1,5 @@
 import { m } from "../i18n/messages";
+import { MemorySavedNoteLine, useMemorySavedNote } from "../chat-side/memory-ui/MemorySavedNote";
 import { thrownErrorMessage } from "@deckcode/client-runtime/errors";
 import { useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
@@ -3354,6 +3355,11 @@ export default function ChatView(props: ChatViewProps) {
     ]
       .filter((part) => part !== null)
       .join(" · ") || null;
+  const memorySavedNote = useMemorySavedNote({
+    environmentId: isServerThread && activeThread ? activeThread.environmentId : null,
+    threadId: isServerThread && activeThread ? activeThread.id : null,
+  });
+
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
   const timelineFooter =
@@ -3361,8 +3367,16 @@ export default function ChatView(props: ChatViewProps) {
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
-    !hasQueuedTurns ? null : (
+    !hasQueuedTurns &&
+    memorySavedNote.note === null ? null : (
       <>
+        {memorySavedNote.note ? (
+          <MemorySavedNoteLine
+            note={memorySavedNote.note}
+            onDismiss={memorySavedNote.dismiss}
+            onUndo={memorySavedNote.undo}
+          />
+        ) : null}
         {pendingHandoff === null ? null : (
           <div className="chat-content-lane">
             <HandoffRow
