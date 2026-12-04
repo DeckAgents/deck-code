@@ -3,10 +3,11 @@ import {
   parseScopedThreadKey,
   scopedThreadKey,
   scopeProjectRef,
+  scopeThreadRef,
 } from "@deckcode/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@deckcode/client-runtime/state/entities";
 import { visibilityParentKey } from "@deckcode/client-runtime/state/threads";
-import type { ScopedThreadRef } from "@deckcode/contracts";
+import type { ScopedThreadRef, GeneratedDocument } from "@deckcode/contracts";
 import * as Option from "effect/Option";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { T } from "gt-react";
@@ -18,6 +19,7 @@ import {
   conversationCapabilitiesForProject,
   ConversationCapabilitiesProvider,
 } from "../chat-side/conversation/ConversationCapabilities";
+import { useDocumentPanelStore } from "../chat-side/panel/documentPanelStore";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
@@ -153,6 +155,18 @@ export function ThreadRouteView({
   })();
   const conversationProject = useProject(conversationProjectRef);
   const conversationCapabilities = conversationCapabilitiesForProject(conversationProject);
+  // The thread whose chat-side panel state a `Created <file>` line opens into. Drafts keep
+  // their pre-allocated thread, so the capability survives the promotion redirect.
+  const panelThreadRef =
+    serverThreadRef ??
+    (draftSession !== null
+      ? scopeThreadRef(draftSession.environmentId, draftSession.threadId)
+      : draftRedirect);
+  const panelThreadKey = panelThreadRef === null ? null : scopedThreadKey(panelThreadRef);
+  const openPanelDocument = (document: GeneratedDocument) => {
+    if (panelThreadKey === null) return;
+    useDocumentPanelStore.getState().openDocument(panelThreadKey, document);
+  };
   // Cached detail can predate a tag or an archive, so while hiding an off-shell thread opens only
   // as the child of a loaded, visible parent (lineage never changes); anything else stays closed.
   const offShellBlocked =
@@ -260,7 +274,14 @@ export function ThreadRouteView({
   }
 
   return (
-    <ConversationCapabilitiesProvider capabilities={conversationCapabilities}>
+    <ConversationCapabilitiesProvider
+      capabilities={conversationCapabilities}
+      onOpenDocument={
+        conversationCapabilities.kind === "notebook" && panelThreadKey !== null
+          ? openPanelDocument
+          : undefined
+      }
+    >
       <SidebarInset
         className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
         inert={background}
