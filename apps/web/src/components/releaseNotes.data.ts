@@ -72,8 +72,8 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
-    "0.2.18": {
-      version: "0.2.18",
+    "0.2.19": {
+      version: "0.2.19",
       dateLabel: m(msg("December 2026")),
       summary: m(
         msg(
