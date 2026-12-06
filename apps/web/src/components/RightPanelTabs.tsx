@@ -1,4 +1,5 @@
 import { msg, T, useGT, useMessages } from "gt-react";
+import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { m, type MessageResolver } from "../i18n/messages";
 import { sourceControlClients } from "@deckcode/client-runtime/source-control-clients";
@@ -370,9 +371,11 @@ function RightPanelEmptyState(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const { available: chatSideAvailable, mode: chatSideMode } = useChatSideMode();
+  const chatMode = chatSideAvailable && chatSideMode === "chat";
   const [highlight, setHighlight] = useState(-1);
 
-  const actions = [
+  const allActions = [
     {
       label: msg("Browser"),
       icon: Globe2,
@@ -446,7 +449,11 @@ function RightPanelEmptyState(props: {
       : []),
   ] as const;
 
-  type SurfaceAction = (typeof actions)[number];
+  const actions = chatMode
+    ? allActions.filter((action) => action.shortcut === "B" || action.shortcut === "F")
+    : allActions;
+
+  type SurfaceAction = (typeof allActions)[number];
 
   const availableActions = actions.filter((action) => action.available);
   const highlightIndex =
@@ -1267,7 +1274,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     });
   };
 
-  const addSurfaceActions = [
+  const { available: chatSideAvailable, mode: chatSideMode } = useChatSideMode();
+  const chatMode = chatSideAvailable && chatSideMode === "chat";
+
+  const allAddSurfaceActions = [
     {
       label: msg("Browser"),
       icon: Globe2,
@@ -1338,6 +1348,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         ]
       : []),
   ] as const;
+  const addSurfaceActions = chatMode
+    ? allAddSurfaceActions.filter((action) => action.shortcut === "B" || action.shortcut === "F")
+    : allAddSurfaceActions;
   const canAddSurface = addSurfaceActions.some((action) => action.available);
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);

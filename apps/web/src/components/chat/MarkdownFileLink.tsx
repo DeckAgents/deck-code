@@ -42,6 +42,8 @@ interface MarkdownFileLinkProps {
   copyMarkdown: string;
   theme: "light" | "dark";
   threadRef?: ScopedThreadRef | undefined;
+  /** A plain click opens the preview or editor; documents reveal in the file manager instead. */
+  primaryAction?: "open" | "reveal" | undefined;
   onOpen?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   onOpenInPanel: (panelPath: string, line: number | undefined) => void;
   resolveDragPath: () => Promise<string>;
@@ -68,6 +70,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   copyMarkdown,
   theme,
   threadRef,
+  primaryAction = "open",
   onOpen,
   onOpenInPanel,
   openInEditorMenuLabel,
@@ -319,12 +322,15 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const canOpenInEditor = onOpen !== undefined;
   const canOpenInBrowser = onOpenInBrowser !== undefined;
   const canOpenInPanel = threadRef !== undefined && Boolean(panelPath);
-  const hasPrimaryAction = hasMarkdownFilePrimaryAction({
-    canOpenInEditor,
-    canOpenInBrowser,
-    canOpenInPanel,
-    canOpenMedia: onOpenMedia !== undefined,
-  });
+  const revealPrimary = primaryAction === "reveal" && onReveal !== undefined;
+  const hasPrimaryAction =
+    revealPrimary ||
+    hasMarkdownFilePrimaryAction({
+      canOpenInEditor,
+      canOpenInBrowser,
+      canOpenInPanel,
+      canOpenMedia: onOpenMedia !== undefined,
+    });
   const useBrowserPrimaryAction = shouldUseMarkdownFileBrowserPrimaryAction({
     canOpenInEditor,
     canOpenInBrowser,
@@ -351,6 +357,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
+        if (revealPrimary) {
+          handleRevealInFileManager();
+          return;
+        }
         if (onOpen && shouldOpenMarkdownFileLinkInEditor(event)) {
           handleOpenInEditor();
           return;
@@ -427,6 +437,7 @@ function areMarkdownFileLinkPropsEqual(
     previous.theme === next.theme &&
     previous.threadRef === next.threadRef &&
     previous.isAppBundle === next.isAppBundle &&
+    previous.primaryAction === next.primaryAction &&
     previous.onOpen === next.onOpen &&
     previous.onOpenInPanel === next.onOpenInPanel &&
     previous.openInEditorMenuLabel === next.openInEditorMenuLabel &&

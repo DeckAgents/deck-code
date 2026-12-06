@@ -241,6 +241,7 @@ import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as ThreadSettlementService from "./orchestration-v2/ThreadSettlementService.ts";
 import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService.ts";
 import * as ProjectMemoryStore from "./orchestration-v2/ProjectMemoryStore.ts";
+import * as ArtifactIndexer from "./documents/ArtifactIndexer.ts";
 import * as DocumentStorage from "./documents/DocumentStorage.ts";
 import { layer as layerChatDocumentStore } from "./documents/ChatDocumentStore.ts";
 import * as ProjectMemoryExtractor from "./orchestration-v2/ProjectMemoryExtractor.ts";
@@ -708,6 +709,14 @@ const layerChatMemoryWorker = Layer.effectDiscard(
   Layer.provide(OrchestrationEventStore.layer),
 );
 
+const layerArtifactIndexerWorker = Layer.effectDiscard(
+  ArtifactIndexer.make.pipe(Effect.flatMap((service) => service.start())),
+).pipe(
+  Layer.provide(ProjectionStoreV2.layer),
+  Layer.provide(RuntimeLayer.layerProjectService),
+  Layer.provide(layerChatDocumentStore),
+);
+
 const layerThreadPullRequestWorker = Layer.effectDiscard(
   ThreadPullRequestService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(layerPullRequestService));
@@ -766,6 +775,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerIdleCompactionWorker,
   layerProjectMemoryWorker,
   layerChatMemoryWorker,
+  layerArtifactIndexerWorker,
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),

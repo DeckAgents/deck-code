@@ -631,16 +631,18 @@ export const layerWithOptions = (
                   yield* agentAccessSettings(threadId);
                 const threadRecord = yield* projectionStore.getThread(threadId).pipe(Effect.option);
                 const projectKind =
-                  Option.isSome(threadRecord) && Option.isSome(projectService)
-                    ? yield* projectService.value
-                        .getById(threadRecord.value.projectId, { includeDeleted: true })
-                        .pipe(
-                          Effect.map((project) =>
-                            normalizeProjectKind(Option.getOrUndefined(project)?.kind),
-                          ),
-                          Effect.orElseSucceed(() => "code" as const),
-                        )
-                    : ("code" as const);
+                  Option.isSome(threadRecord) && threadRecord.value.workspaceMode === "chat"
+                    ? ("chat" as const)
+                    : Option.isSome(threadRecord) && Option.isSome(projectService)
+                      ? yield* projectService.value
+                          .getById(threadRecord.value.projectId, { includeDeleted: true })
+                          .pipe(
+                            Effect.map((project) =>
+                              normalizeProjectKind(Option.getOrUndefined(project)?.kind),
+                            ),
+                            Effect.orElseSucceed(() => "code" as const),
+                          )
+                      : ("code" as const);
                 const backgroundWait = yield* registry.get(providerInstanceId).pipe(
                   Effect.flatMap((adapter) => adapter.getCapabilities()),
                   Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),

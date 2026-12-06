@@ -12,6 +12,9 @@ import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
+import { filterChatSideProjects } from "../chat-side/mode/chatSideMode";
+import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
+import { isDefaultChatContainer } from "../chat-side/notebooks/defaultChatContainer";
 import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "./Sidebar.logic";
 
 // Each helper reads its own source hook so the compiler caches the derived value on that
@@ -60,7 +63,12 @@ export const selectCommandPaletteClientSettings = (settings: ClientSettings) => 
 });
 
 export function useSortedProjectGroups(environmentLabelById: ReadonlyMap<EnvironmentId, string>) {
-  const projects = useProjects();
+  const allProjects = useProjects();
+  const { available, mode } = useChatSideMode();
+  const showNotebooks = available && mode === "chat";
+  const projects = showNotebooks
+    ? filterChatSideProjects(allProjects, true).filter((project) => !isDefaultChatContainer(project))
+    : filterChatSideProjects(allProjects, false);
   const threads = useVisibleThreadShells();
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);

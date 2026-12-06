@@ -121,7 +121,7 @@ import {
   useConversationCapabilities,
 } from "../chat-side/conversation/ConversationCapabilities";
 import { resolveEffectiveConversationDefaultModelSelection } from "../chat-side/conversation/notebookThreadCreation";
-import { NotebookConversationEmptyState } from "../chat-side/conversation/NotebookConversationEmptyState";
+import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
 import { HandoffRow } from "./chat/V2LifecycleRow";
 import {
   codexFeedbackMessage,
@@ -409,7 +409,6 @@ import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
-import { DocumentPanelHost } from "../chat-side/panel/DocumentPanelHost";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
@@ -497,6 +496,8 @@ export default function ChatView(props: ChatViewProps) {
   // and drops the checkout controls the route's project kind rules out.
   const conversation = useConversationCapabilities();
   const chromePolicy = resolveConversationChromePolicy(conversation);
+  const { available: chatSideAvailable, mode: chatSideMode } = useChatSideMode();
+  const workPanelEnabled = conversation.workPanel || (chatSideAvailable && chatSideMode === "chat");
   const panelHostShell = useQuietThreadShell(parentPanel?.hostRef ?? null);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -1215,7 +1216,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadKey,
     panelAnimationDurationMs,
   );
-  const rightPanelPresent = conversation.workPanel && rightPanelPresence.present;
+  const rightPanelPresent = workPanelEnabled && rightPanelPresence.present;
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
@@ -1228,12 +1229,9 @@ export default function ChatView(props: ChatViewProps) {
   const canMaximizeRightPanel = rightPanelOpen;
   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
   const rightPanelMaximized =
-    !embedded &&
-    conversation.workPanel &&
-    canMaximizeRightPanel &&
-    rightPanelState.maximized === true;
+    !embedded && workPanelEnabled && canMaximizeRightPanel && rightPanelState.maximized === true;
   const inlineRightPanelOwnsTitleBar =
-    rightPanelOpen && !shouldUsePlanSidebarSheet && conversation.workPanel;
+    rightPanelOpen && !shouldUsePlanSidebarSheet && workPanelEnabled;
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
 
@@ -2968,10 +2966,10 @@ export default function ChatView(props: ChatViewProps) {
     },
     commands: {
       ...(chromePolicy.showTerminalEntryPoints ? terminalShortcuts : {}),
-      ...(conversation.workPanel ? rightPanelShortcuts : {}),
+      ...(workPanelEnabled ? rightPanelShortcuts : {}),
       ...threadLifecycleShortcuts,
       "rightPanel.close": ({ event }) => {
-        if (!conversation.workPanel || !activeRightPanelSurface) return false;
+        if (!workPanelEnabled || !activeRightPanelSurface) return false;
         if (!event.repeat) closeActiveRightPanelSurfaceStable();
       },
       "thread.copyReference": ({ event }) => {
@@ -3116,6 +3114,7 @@ export default function ChatView(props: ChatViewProps) {
     handleRuntimeModeChangeStable,
     onEnvModeChangeStable,
     onProviderModelSelectStable,
+    onProviderModelEffortSelectStable,
     onStartFromOriginChange,
     openProviderSetupStable,
   } = useComposerSelection({
@@ -3586,7 +3585,7 @@ export default function ChatView(props: ChatViewProps) {
           state={deviceState}
         />
       )}
-      {rightPanelControlsAtRoot && !embedded && conversation.workPanel ? panelLayoutControls : null}
+      {rightPanelControlsAtRoot && !embedded && workPanelEnabled ? panelLayoutControls : null}
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
@@ -3851,17 +3850,11 @@ export default function ChatView(props: ChatViewProps) {
                             : undefined
                         }
                       >
-                        {conversation.kind === "notebook" ? (
-                          <NotebookConversationEmptyState
-                            notebookTitle={activeProject?.title ?? null}
-                          />
-                        ) : (
-                          <DraftHeroHeadline
-                            draftId={draftId}
-                            activeProjectRef={activeProjectRef}
-                            activeProjectTitle={activeProject?.title ?? null}
-                          />
-                        )}
+                        <DraftHeroHeadline
+                          draftId={draftId}
+                          activeProjectRef={activeProjectRef}
+                          activeProjectTitle={activeProject?.title ?? null}
+                        />
                       </div>
                     </div>
                   ) : null}
@@ -4139,6 +4132,7 @@ export default function ChatView(props: ChatViewProps) {
                                   onChangeActivePendingUserInputCustomAnswer
                                 }
                                 onProviderModelSelect={onProviderModelSelectStable}
+                                onProviderModelEffortSelect={onProviderModelEffortSelectStable}
                                 onOpenProviderSetup={openProviderSetupStable}
                                 getModelDisabledReason={getModelDisabledReason}
                                 handleRuntimeModeChange={handleRuntimeModeChangeStable}
@@ -4313,16 +4307,7 @@ export default function ChatView(props: ChatViewProps) {
         </ChatRightPanel>
       ) : null}
 
-      {/* The notebook chat's document panel; the host renders nothing on the Code side. */}
-      {!embedded ? (
-        <DocumentPanelHost
-          threadRef={activeThreadRef}
-          environmentId={environmentId}
-          timelineEntries={timelineEntries}
-          workspaceRoot={activeProject?.workspaceRoot ?? null}
-          layoutElement={workspaceLayoutElement}
-        />
-      ) : null}
+      {/* Notebook documents render inline in the conversation, not in a side panel. */}
       <RevertConfirmHost
         threadKey={routeThreadKey}
         environmentId={environmentId}

@@ -72,6 +72,57 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.18": {
+      version: "0.2.18",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "Import conversations from other AI tools, browse indexed workspace artifacts, and enjoy a cleaner model picker and chat experience.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Import from other AI tools")),
+          description: m(
+            msg(
+              "Scan and import conversations from Claude, Claude Cowork, ChatGPT, Antigravity, OpenCode, Kilo Code, and Grok Build in Settings → Import.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Workspace artifact indexing")),
+          description: m(
+            msg(
+              "Automatically index documents, spreadsheets, slides, PDFs, and pages across Chat and Code workspaces with richer filtering in Artifacts.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Inline document canvas & notebook flow")),
+          description: m(
+            msg(
+              "Preview generated documents inline in chat, create notebooks directly from the draft screen, and use quick schedule templates in Chat mode.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Cleaner model picker & effort controls")),
+          description: m(
+            msg(
+              "Streamlined model picker layout and consistent low-to-high reasoning effort ordering across models.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Desktop-focused runtime")),
+          description: m(
+            msg(
+              "Removed the legacy standalone CLI and streamlined server startup and workspace mode handling.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.17": {
       version: "0.2.17",
       dateLabel: m(msg("December 2026")),

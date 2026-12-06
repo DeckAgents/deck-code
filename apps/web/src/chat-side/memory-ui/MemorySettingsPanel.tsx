@@ -1,5 +1,5 @@
 import type { EnvironmentId, MemoryFactId, MemoryFactView } from "@deckcode/contracts";
-import { ChevronDownIcon, ChevronRightIcon, Trash2Icon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -23,6 +23,7 @@ import {
   SettingsSection,
 } from "../../components/settings/settingsLayout";
 import {
+  filterMemoryFacts,
   groupWorkMemoryFacts,
   memoryFactDisplayText,
   memoryFactProvenance,
@@ -36,6 +37,9 @@ import {
   memorySetEnabled,
   memorySettings,
 } from "./memoryState";
+
+const SEARCH_THRESHOLD = 6;
+const AUTO_EXPAND_GROUP_LIMIT = 3;
 
 function MemoryFactRow({
   fact,
@@ -52,7 +56,7 @@ function MemoryFactRow({
 
   return (
     <div
-      className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-card/40 px-3 py-2.5"
+      className="group flex items-center justify-between gap-3 px-3 py-2.5 sm:px-4"
       data-memory-fact-id={fact.factId}
     >
       <div className="min-w-0 flex-1 space-y-0.5">
@@ -60,16 +64,14 @@ function MemoryFactRow({
         <p className="text-xs text-muted-foreground">{provenance}</p>
       </div>
       <Button
-        size="xs"
-        variant="ghost"
+        size="icon-xs"
+        variant="ghost-destructive"
         disabled={busy}
         aria-label={gt("Remove memory")}
+        className="shrink-0"
         onClick={() => onRemove(fact.factId)}
       >
-        <Trash2Icon className="size-3.5" />
-        <span>
-          <T>Remove</T>
-        </span>
+        <Trash2Icon />
       </Button>
     </div>
   );
@@ -101,9 +103,8 @@ export function MemorySettingsPanel() {
   const [deletingIds, setDeletingIds] = useState<ReadonlySet<MemoryFactId>>(() => new Set());
   const [forgetting, setForgetting] = useState(false);
   const [confirmForgetOpen, setConfirmForgetOpen] = useState(false);
-  const [expandedContainers, setExpandedContainers] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
+  const [toggledContainers, setToggledContainers] = useState<ReadonlySet<string>>(() => new Set());
+  const [searchQuery, setSearchQuery] = useState("");
 
   if (!environmentId) {
     return (
@@ -117,8 +118,11 @@ export function MemorySettingsPanel() {
 
   const enabled = settingsQuery.data?.enabled ?? true;
   const facts = factsQuery.data?.facts ?? [];
-  const personal = personalMemoryFacts(facts);
-  const workGroups = groupWorkMemoryFacts(facts);
+  const filteredFacts = filterMemoryFacts(facts, searchQuery);
+  const personal = personalMemoryFacts(filteredFacts);
+  const workGroups = groupWorkMemoryFacts(filteredFacts);
+  const isSearching = searchQuery.trim().length > 0;
+  const defaultExpanded = workGroups.length <= AUTO_EXPAND_GROUP_LIMIT;
 
   const handleToggleEnabled = async (nextEnabled: boolean) => {
     setToggling(true);
@@ -149,6 +153,7 @@ export function MemorySettingsPanel() {
     try {
       await forgetEverythingCommand({ environmentId, input: {} });
       setConfirmForgetOpen(false);
+      setSearchQuery("");
       factsQuery.refresh();
     } finally {
       setForgetting(false);
@@ -156,7 +161,7 @@ export function MemorySettingsPanel() {
   };
 
   const toggleContainer = (key: string) => {
-    setExpandedContainers((prev) => {
+    setToggledContainers((prev) => {
       const next = new Set(prev);
       if (next.has(key)) {
         next.delete(key);
@@ -172,9 +177,7 @@ export function MemorySettingsPanel() {
       <SettingsSection title={gt("Memory")}>
         <SettingsRow
           title={gt("Remember across conversations")}
-          description={gt(
-            "Save helpful details from your chats and notebooks. Chats without a notebook remember only personal facts. Turning this off stops saving and using memory.",
-          )}
+          description={gt("Automatically save helpful details from your chats and notebooks.")}
           control={
             <Switch
               checked={enabled}
@@ -188,66 +191,108 @@ export function MemorySettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection title={gt("About you")}>
-        <div className="space-y-2 px-3 pb-3 sm:px-4">
-          {factsQuery.error ? (
-            <p className="text-xs text-destructive">{factsQuery.error}</p>
-          ) : personal.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              <T>No personal memories yet. Details about your preferences will appear here.</T>
-            </p>
-          ) : (
-            personal.map((fact) => (
-              <MemoryFactRow
-                key={fact.factId}
-                fact={fact}
-                busy={deletingIds.has(fact.factId)}
-                onRemove={(factId) => {
-                  void handleRemoveFact(factId);
-                }}
-              />
-            ))
-          )}
-        </div>
-      </SettingsSection>
+      <SettingsSection
+        title={gt("Saved memories")}
+        headerAction={
+          facts.length > 0 ? (
+            <Button
+              size="xs"
+              variant="ghost-destructive"
+              disabled={forgetting}
+              onClick={() => setConfirmForgetOpen(true)}
+            >
+              <T>Clear all</T>
+            </Button>
+          ) : null
+        }
+      >
+        {facts.length >= SEARCH_THRESHOLD ? (
+          <div className="flex items-center gap-2 px-3 py-2 sm:px-4">
+            <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={gt("Filter memories…")}
+              aria-label={gt("Filter memories")}
+              className="h-6 w-full min-w-0 bg-transparent text-sm text-foreground outline-none placeholder:text-placeholder [&::-webkit-search-cancel-button]:appearance-none"
+            />
+            {isSearching ? (
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt("Clear filter")}
+                onClick={() => setSearchQuery("")}
+              >
+                <XIcon />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
-      <SettingsSection title={gt("In projects and notebooks")}>
-        <div className="space-y-2 px-3 pb-3 sm:px-4">
-          {factsQuery.error ? (
-            <p className="text-xs text-destructive">{factsQuery.error}</p>
-          ) : workGroups.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              <T>
-                No project or notebook memories yet. Facts learned inside a notebook or project stay
-                scoped to it.
-              </T>
-            </p>
-          ) : (
-            workGroups.map((group) => {
+        {factsQuery.error ? (
+          <p className="px-3 py-3 text-xs text-destructive sm:px-4">{factsQuery.error}</p>
+        ) : facts.length === 0 ? (
+          <p className="px-3 py-4 text-sm text-muted-foreground sm:px-4">
+            <T>
+              No saved memories yet. Helpful details from your chats and notebooks will appear here.
+            </T>
+          </p>
+        ) : filteredFacts.length === 0 ? (
+          <p className="px-3 py-4 text-sm text-muted-foreground sm:px-4">
+            <T>No matching memories.</T>
+          </p>
+        ) : (
+          <>
+            {personal.length > 0 ? (
+              <div>
+                {workGroups.length > 0 ? (
+                  <div className="flex items-center justify-between border-b border-border/50 bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:px-4">
+                    <span>
+                      <T>About you</T>
+                    </span>
+                    <span>{personal.length}</span>
+                  </div>
+                ) : null}
+                <div className="divide-y divide-border/50">
+                  {personal.map((fact) => (
+                    <MemoryFactRow
+                      key={fact.factId}
+                      fact={fact}
+                      busy={deletingIds.has(fact.factId)}
+                      onRemove={(factId) => {
+                        void handleRemoveFact(factId);
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {workGroups.map((group) => {
               const key = group.projectId ?? "?";
-              const isExpanded = expandedContainers.has(key);
+              const isExpanded =
+                isSearching || (toggledContainers.has(key) ? !defaultExpanded : defaultExpanded);
               return (
-                <div key={key} className="rounded-lg border border-border/60 bg-card/20">
+                <div key={key}>
                   <button
                     type="button"
                     aria-expanded={isExpanded}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-medium text-foreground hover:bg-muted/40"
+                    className="flex w-full items-center justify-between gap-2 bg-muted/20 px-3 py-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground sm:px-4"
                     onClick={() => toggleContainer(key)}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5">
                       {isExpanded ? (
-                        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+                        <ChevronDownIcon className="size-3.5 shrink-0" />
                       ) : (
-                        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                        <ChevronRightIcon className="size-3.5 shrink-0" />
                       )}
-                      <span className="truncate">{group.title}</span>
+                      <span className="truncate text-foreground/90">{group.title}</span>
                     </span>
-                    <span className="shrink-0 text-xs font-normal text-muted-foreground">
-                      {group.facts.length}
-                    </span>
+                    <span className="shrink-0">{group.facts.length}</span>
                   </button>
                   {isExpanded ? (
-                    <div className="space-y-2 border-t border-border/60 p-3">
+                    <div className="divide-y divide-border/50 border-t border-border/50">
                       {group.facts.map((fact) => (
                         <MemoryFactRow
                           key={fact.factId}
@@ -262,26 +307,9 @@ export function MemorySettingsPanel() {
                   ) : null}
                 </div>
               );
-            })
-          )}
-        </div>
-      </SettingsSection>
-
-      <SettingsSection title={gt("Clear memory")}>
-        <SettingsRow
-          title={gt("Forget everything")}
-          description={gt("Permanently remove all saved personal, project, and notebook memories.")}
-          control={
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={forgetting || facts.length === 0}
-              onClick={() => setConfirmForgetOpen(true)}
-            >
-              <T>Forget everything</T>
-            </Button>
-          }
-        />
+            })}
+          </>
+        )}
       </SettingsSection>
 
       <AlertDialog open={confirmForgetOpen} onOpenChange={setConfirmForgetOpen}>

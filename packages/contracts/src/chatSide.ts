@@ -24,12 +24,32 @@ export type DocumentId = typeof DocumentId.Type;
 export const MemoryFactId = TrimmedNonEmptyString.pipe(Schema.brand("MemoryFactId"));
 export type MemoryFactId = typeof MemoryFactId.Type;
 
-export const DOCUMENT_FORMATS = [
+export const BUILDABLE_DOCUMENT_FORMATS = [
   "docx",
   "xlsx",
   "pptx",
   "pdf",
   "csv",
+  "md",
+  "html",
+  "zip",
+] as const;
+export const BuildableDocumentFormat = Schema.Literals(BUILDABLE_DOCUMENT_FORMATS);
+export type BuildableDocumentFormat = typeof BuildableDocumentFormat.Type;
+
+export const DOCUMENT_FORMATS = [
+  "docx",
+  "doc",
+  "rtf",
+  "odt",
+  "xlsx",
+  "xls",
+  "csv",
+  "ods",
+  "pptx",
+  "ppt",
+  "odp",
+  "pdf",
   "md",
   "html",
   "zip",
@@ -123,7 +143,7 @@ export type DocumentContent = typeof DocumentContent.Type;
 export const CreateDocumentInput = Schema.Struct({
   /** Requested file name without a directory; the builder adds the format extension when missing. */
   fileName: TrimmedNonEmptyString,
-  format: DocumentFormat,
+  format: BuildableDocumentFormat,
   template: Schema.optional(DocumentTemplateId),
   content: DocumentContent,
 });
@@ -140,6 +160,8 @@ export const GeneratedDocument = Schema.Struct({
   absolutePath: Schema.String,
   sizeBytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   buildId: Schema.String,
+  /** Mode in which the document was created ("chat" or "code"). */
+  sourceMode: Schema.optional(ChatSideMode),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   deletedAt: Schema.NullOr(IsoDateTime),
@@ -150,6 +172,7 @@ export const ChatDocumentContainer = Schema.Struct({
   projectId: ProjectId,
   title: Schema.String,
   isDefaultChat: Schema.Boolean,
+  kind: Schema.optional(NotebookKind),
 });
 export type ChatDocumentContainer = typeof ChatDocumentContainer.Type;
 

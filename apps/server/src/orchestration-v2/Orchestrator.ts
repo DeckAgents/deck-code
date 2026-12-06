@@ -4173,6 +4173,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       modelSelection: command.modelSelection,
       runtimeMode: command.runtimeMode,
       interactionMode: command.interactionMode,
+      ...(command.workspaceMode === undefined ? {} : { workspaceMode: command.workspaceMode }),
       branch: command.branch,
       worktreePath: command.worktreePath,
       activeProviderThreadId: null,
@@ -4551,7 +4552,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // A notebook thread has no checkout, so metadata cannot put it on a branch or worktree.
     if (
       command.type === "thread.metadata.update" &&
-      (command.branch !== undefined || command.worktreePath !== undefined)
+      (command.branch != null || command.worktreePath != null)
     ) {
       const project = yield* projects.get(thread.projectId).pipe(mapDispatchError(command));
       if (Option.isSome(project) && isNotebookProject(project.value)) {

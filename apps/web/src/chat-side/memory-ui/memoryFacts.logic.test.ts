@@ -2,6 +2,7 @@ import { MemoryFactId, type MemoryFactView, ProjectId } from "@deckcode/contract
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  filterMemoryFacts,
   groupWorkMemoryFacts,
   MAX_MEMORY_FACT_DISPLAY_CHARS,
   memoryFactDisplayText,
@@ -35,9 +36,7 @@ function fact(
 
 describe("memory fact display text", () => {
   it("collapses whitespace and keeps ordinary facts intact", () => {
-    expect(memoryFactDisplayText("  Prefers   concise\nanswers ")).toBe(
-      "Prefers concise answers",
-    );
+    expect(memoryFactDisplayText("  Prefers   concise\nanswers ")).toBe("Prefers concise answers");
   });
 
   it("never renders credential-like content, even truncated", () => {
@@ -96,5 +95,28 @@ describe("memory fact provenance", () => {
   it("formats a UTC date and falls back to the raw value when unparsable", () => {
     expect(memoryLearnedDate("2026-02-03T10:00:00.000Z")).toBe("Feb 3, 2026");
     expect(memoryLearnedDate("not-a-date")).toBe("not-a-date");
+  });
+});
+
+describe("memory fact filtering", () => {
+  it("matches display text, source label, and container title case-insensitively", () => {
+    const facts = [
+      fact({ factId: "1", text: "Prefers dark mode", sourceLabel: "chat: UI" }),
+      fact({
+        factId: "2",
+        text: "Uses Vitest",
+        scope: "work",
+        ownerProjectId: "p1",
+        containerTitle: "Deck Code",
+      }),
+      fact({ factId: "3", text: "api_key = supersecretvalue" }),
+    ];
+
+    expect(filterMemoryFacts(facts, "").map((row) => row.factId)).toEqual(["1", "2", "3"]);
+    expect(filterMemoryFacts(facts, "dark").map((row) => row.factId)).toEqual(["1"]);
+    expect(filterMemoryFacts(facts, "deck").map((row) => row.factId)).toEqual(["2"]);
+    expect(filterMemoryFacts(facts, "chat: ui").map((row) => row.factId)).toEqual(["1"]);
+    // Credential-like rows are never matched by their hidden raw secret text.
+    expect(filterMemoryFacts(facts, "supersecretvalue")).toEqual([]);
   });
 });

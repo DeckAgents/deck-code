@@ -53,10 +53,17 @@ function makeContainer(
 describe("artifactsPage.logic", () => {
   it("maps every document format to the expected category and badge label", () => {
     expect(categoryForDocumentFormat("docx")).toBe("documents");
+    expect(categoryForDocumentFormat("doc")).toBe("documents");
+    expect(categoryForDocumentFormat("rtf")).toBe("documents");
+    expect(categoryForDocumentFormat("odt")).toBe("documents");
     expect(categoryForDocumentFormat("md")).toBe("documents");
     expect(categoryForDocumentFormat("xlsx")).toBe("sheets");
+    expect(categoryForDocumentFormat("xls")).toBe("sheets");
     expect(categoryForDocumentFormat("csv")).toBe("sheets");
+    expect(categoryForDocumentFormat("ods")).toBe("sheets");
     expect(categoryForDocumentFormat("pptx")).toBe("slides");
+    expect(categoryForDocumentFormat("ppt")).toBe("slides");
+    expect(categoryForDocumentFormat("odp")).toBe("slides");
     expect(categoryForDocumentFormat("pdf")).toBe("pdfs");
     expect(categoryForDocumentFormat("html")).toBe("pages");
     expect(categoryForDocumentFormat("zip")).toBeNull();

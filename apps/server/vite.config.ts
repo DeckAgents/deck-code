@@ -6,7 +6,6 @@ import { defineConfig, mergeConfig } from "vite-plus";
 import baseConfig from "../../vite.config.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version.ts";
-import rootPackageJson from "../../package.json" with { type: "json" };
 import packageJson from "./package.json" with { type: "json" };
 import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.ts";
 
@@ -34,45 +33,6 @@ if (!TELEMETRY_CHANNELS.includes(telemetryChannel)) {
   );
 }
 
-// tsdown SEA needs one chunk (sourcemaps count) and Node >=25.7, so package separately.
-// "bundle" emits the embedded CLI. "1" builds dist-exe/deck from the bootstrap.
-// TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
-// "bootstrap" stops at bin.mjs for scripts/cli.ts to inject (linux-arm64).
-const packMode = process.env.DECKCODE_PACK_EXE;
-const packBootstrap = packMode === "1" || packMode === "bootstrap";
-const packExecutable = packBootstrap || packMode === "bundle";
-const cliAssetDir = process.env.DECKCODE_CLI_ASSET_DIR ?? "";
-if (packExecutable && !cliAssetDir) throw new Error("Build the executable with build:exe.");
-// TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
-// No linux-arm64: --build-sea output cannot load on 16/64 KiB page kernels, so it builds natively.
-const SEA_TARGETS = {
-  "darwin-arm64": { platform: "darwin", arch: "arm64" },
-  "darwin-x64": { platform: "darwin", arch: "x64" },
-  "linux-x64": { platform: "linux", arch: "x64" },
-  "win-arm64": { platform: "win", arch: "arm64" },
-  "win-x64": { platform: "win", arch: "x64" },
-} as const;
-const packExecutableTarget = process.env.DECKCODE_PACK_EXE_TARGET?.trim();
-const cliNodeVersion = rootPackageJson.engines.node;
-if (packExecutable && !packExecutableTarget && process.versions.node !== cliNodeVersion) {
-  throw new Error(
-    `Native CLI executables must be built with Node ${cliNodeVersion}; running ${process.versions.node}.`,
-  );
-}
-if (packExecutableTarget && !Object.hasOwn(SEA_TARGETS, packExecutableTarget)) {
-  throw new Error(
-    `DECKCODE_PACK_EXE_TARGET must be one of ${Object.keys(SEA_TARGETS).join(", ")}, got "${packExecutableTarget}".`,
-  );
-}
-const packExecutableTargets = packExecutableTarget
-  ? [
-      {
-        ...SEA_TARGETS[packExecutableTarget as keyof typeof SEA_TARGETS],
-        nodeVersion: cliNodeVersion,
-      },
-    ]
-  : undefined;
-
 // The root config's `projects` route repo-root runs to package configs,
 // including this one. Inheriting them would make this config a container.
 const { projects: _rootTestProjects, ...baseTestConfig } = baseConfig.test ?? {};
@@ -85,7 +45,7 @@ export default mergeConfig(
     run: {
       tasks: {
         build: {
-          command: "node scripts/cli.ts build",
+          command: "node scripts/build.ts",
           dependsOn: ["@deckcode/web#build"],
           cache: false,
         },
@@ -110,40 +70,16 @@ export default mergeConfig(
           },
         },
       ],
-      // SEA embeds one entry; expose the workers as hidden subcommands.
-      entry: packBootstrap
-        ? ["src/bin.ts"]
-        : packExecutable
-          ? ["src/binMain.ts"]
-          : ["src/bin.ts", "src/claude-history-worker.ts", "src/process-launcher.ts"],
-      outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
-      sourcemap: !packExecutable,
+      entry: ["src/bin.ts", "src/claude-history-worker.ts", "src/process-launcher.ts"],
+      outDir: "dist",
+      sourcemap: true,
       clean: true,
-      // SEA can only resolve built-ins; keep dynamic imports inside each emitted module.
-      ...(packExecutable ? { outputOptions: { codeSplitting: false } } : {}),
-      ...(packMode === "1"
-        ? {
-            exe: {
-              fileName: "deck",
-              outDir: "dist-exe",
-              ...(packExecutableTargets ? { targets: packExecutableTargets } : {}),
-              // Node SEA useCodeCache breaks import(), which the server needs.
-              seaConfig: {
-                useCodeCache: false,
-                // The bootstrap loads the embedded CLI with require(esm).
-                execArgv: ["--require-module"],
-                assets: { "binMain.mjs": NodePath.join(cliAssetDir, "binMain.mjs") },
-              },
-            },
-          }
-        : {}),
       // jsonc-parser's UMD main requires its own files at runtime, which the bundle cannot follow.
       alias: { "jsonc-parser": "jsonc-parser/lib/esm/main.js" },
       deps: {
         // alwaysBundle=false has no opinion; neverBundle must retain transitive native acceleration.
         alwaysBundle: shouldBundleCliDependency,
-        neverBundle: (id: string) =>
-          (packBootstrap && id === "./binMain.ts") || isExternalCliDependency(id),
+        neverBundle: isExternalCliDependency,
         onlyBundle: false,
       },
       banner: {

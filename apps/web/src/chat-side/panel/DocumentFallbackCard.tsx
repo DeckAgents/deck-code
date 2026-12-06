@@ -25,11 +25,16 @@ export function DocumentFormatIcon({
   readonly className?: string | undefined;
 }) {
   const Icon =
-    format === "docx" || format === "md" || format === "pdf"
+    format === "docx" ||
+    format === "doc" ||
+    format === "rtf" ||
+    format === "odt" ||
+    format === "md" ||
+    format === "pdf"
       ? FileTextIcon
-      : format === "xlsx" || format === "csv"
+      : format === "xlsx" || format === "xls" || format === "csv" || format === "ods"
         ? FileSpreadsheetIcon
-        : format === "pptx"
+        : format === "pptx" || format === "ppt" || format === "odp"
           ? PresentationIcon
           : format === "html"
             ? GlobeIcon

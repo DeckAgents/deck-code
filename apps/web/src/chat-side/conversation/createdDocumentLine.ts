@@ -104,13 +104,17 @@ export function createdDocumentLineText(
 }
 
 export interface ToolOutputCarrier {
-  readonly structuredPayload?: { readonly type: string; readonly output?: unknown } | undefined;
+  readonly structuredPayload?:
+    | { readonly type: string; readonly output?: unknown; readonly result?: unknown }
+    | undefined;
   readonly toolData?: unknown;
 }
 
 export function workEntryToolOutput(entry: ToolOutputCarrier): unknown {
   const item = entry.structuredPayload;
   if (item?.type === "dynamic_tool") return item.output;
+  if (item?.output !== undefined) return item.output;
+  if (item?.result !== undefined) return item.result;
   const data = asRecord(entry.toolData);
   return data?.output ?? data?.result ?? data?.rawOutput ?? data?.content;
 }

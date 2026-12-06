@@ -53,14 +53,11 @@ const schemaSetup = Layer.effectDiscard(
         absolute_path TEXT NOT NULL,
         size_bytes INTEGER NOT NULL,
         build_id TEXT NOT NULL,
+        source_mode TEXT NOT NULL DEFAULT 'chat',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT
       )
-    `;
-    yield* sql`
-      CREATE UNIQUE INDEX IF NOT EXISTS chat_documents_project_file
-      ON chat_documents (project_id, file_name) WHERE deleted_at IS NULL
     `;
     yield* sql`
       CREATE UNIQUE INDEX IF NOT EXISTS chat_documents_project_logical

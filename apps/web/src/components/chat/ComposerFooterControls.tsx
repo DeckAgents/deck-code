@@ -1,6 +1,18 @@
-import type { ModelSelection, ProviderInstanceId, RuntimeMode } from "@deckcode/contracts";
+import type {
+  ModelSelection,
+  ProviderInstanceId,
+  ProviderOptionDescriptor,
+  ProviderOptionSelection,
+  RuntimeMode,
+} from "@deckcode/contracts";
+import {
+  isReasoningSelect,
+  selectableProviderOptionChoices,
+} from "@deckcode/client-runtime/model-traits";
+import { getProviderOptionDescriptors } from "@deckcode/shared/model";
 import { createModelSelection } from "@deckcode/shared/model";
 import { T, useGT, useMessages } from "gt-react";
+import { ChevronDownIcon } from "lucide-react";
 import { type ComponentProps, memo, use, useId, useRef, useState } from "react";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
@@ -10,8 +22,18 @@ import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
+import { modelPickerModelKey } from "./modelPickerKeys";
+import { getProviderModelCapabilities } from "../../providerModels";
+import { useComposerDraftStore } from "../../composerDraftStore";
+import type { ProviderInstanceEntry } from "../../providerInstances";
+import type { ModelEsque } from "./providerIconUtils";
 import { ProviderModelPicker } from "./ProviderModelPicker";
-import { resolveRuntimeModeOption, runtimeModeConfig } from "./runtimeModeConfig";
+import { useChatSideMode } from "../../chat-side/mode/useChatSideMode";
+import {
+  chatRuntimeModeDescriptions,
+  resolveRuntimeModeOption,
+  runtimeModeConfig,
+} from "./runtimeModeConfig";
 import { useComposerMenuState } from "./useComposerMenuState";
 import {
   RuntimeModeLimitsTargetContext,
@@ -35,6 +57,8 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const { available: chatSideAvailable, mode: chatSideMode } = useChatSideMode();
+  const chatMode = chatSideAvailable && chatSideMode === "chat";
   const size = props.size ?? "sm";
   const accessDisplay = props.accessDisplay ?? "label";
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -44,10 +68,13 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
     props.runtimeModeOptions.find((option) => option.mode === props.runtimeMode) ??
     resolveRuntimeModeOption("approval-required", messages);
   const RuntimeModeIcon = runtimeModeOption.icon;
+  const optionDescription = chatMode
+    ? messages(chatRuntimeModeDescriptions[runtimeModeOption.mode])
+    : runtimeModeOption.description;
   // The chip opens the same Permissions toggle used in the model picker and the overflow menu.
   const permissionsTooltip = gt("Permissions: {mode}. {description}", {
     mode: runtimeModeOption.label,
-    description: runtimeModeOption.description,
+    description: optionDescription,
   });
   const permissionsChip = (
     <Menu
@@ -66,8 +93,11 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
                   ref={permissionsChipRef}
                   data-composer-shortcut="composer.mode"
                   size={size}
-                  // Mirrors the model trigger's trailing pe-1 so the gaps on both sides of the chip match.
-                  className="ps-1.5"
+                  className={
+                    accessDisplay === "icon"
+                      ? "rounded-full border border-border/60 bg-muted/35 px-2 hover:border-border hover:bg-accent/70"
+                      : "rounded-full border border-border/60 bg-muted/35 px-2.5 text-xs font-medium text-muted-foreground hover:border-border hover:bg-accent/70 hover:text-foreground"
+                  }
                   aria-label={gt("Permissions: {mode}", { mode: runtimeModeOption.label })}
                 />
               }
@@ -86,6 +116,13 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
           >
             {runtimeModeOption.label}
           </span>
+          {accessDisplay === "icon" ? null : (
+            <ChevronDownIcon
+              aria-hidden="true"
+              data-composer-control-chevron
+              className="size-3 shrink-0 opacity-60"
+            />
+          )}
         </TooltipTrigger>
         <TooltipPopup side="top">{permissionsTooltip}</TooltipPopup>
       </Tooltip>
@@ -115,12 +152,16 @@ export function ComposerPermissionsSection(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const { available: chatSideAvailable, mode: chatSideMode } = useChatSideMode();
+  const chatMode = chatSideAvailable && chatSideMode === "chat";
   // Hover or keyboard focus previews a mode's name and description before a pick.
   const [previewMode, setPreviewMode] = useState<RuntimeMode | null>(null);
   const shownMode = previewMode ?? props.runtimeMode;
   const shown =
     props.runtimeModeOptions.find((option) => option.mode === shownMode) ??
     resolveRuntimeModeOption("approval-required", messages);
+  const descriptionFor = (option: RuntimeModeOption) =>
+    chatMode ? messages(chatRuntimeModeDescriptions[option.mode]) : option.description;
   const descriptionId = useId();
   // Mounted only while a picker is open, so this asks the server again each time one opens.
   useProviderRuntimeModeLimits(use(RuntimeModeLimitsTargetContext), "picker");
@@ -175,7 +216,7 @@ export function ComposerPermissionsSection(props: {
       {/* Static per-mode descriptions for screen readers; the preview below is visual only. */}
       {props.runtimeModeOptions.map((option) => (
         <span key={option.mode} id={`${descriptionId}-${option.mode}`} className="sr-only">
-          {option.disabledReason ?? option.description}
+          {option.disabledReason ?? descriptionFor(option)}
         </span>
       ))}
       <div className="grid gap-0.5" aria-hidden="true">
@@ -190,7 +231,7 @@ export function ComposerPermissionsSection(props: {
         </span>
         {/* Two lines reserved so the menu does not shift while you preview modes. */}
         <span className="min-h-8 text-muted-foreground text-xs leading-4">
-          {shown.disabledReason ?? shown.description}
+          {shown.disabledReason ?? descriptionFor(shown)}
         </span>
       </div>
     </div>
@@ -270,6 +311,53 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   );
 });
 
+const EMPTY_MODEL_TRAITS_BY_KEY: ReadonlyMap<
+  string,
+  ReadonlyArray<ProviderOptionDescriptor>
+> = new Map();
+
+/**
+ * Each model's option descriptors, so the picker can show a reasoning flyout before a model is
+ * selected. Only the active model has live options; every other model uses its remembered ones.
+ */
+function buildModelTraitsByKey(input: {
+  instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
+  modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>>;
+  selectedModelSelection: ModelSelection;
+}): ReadonlyMap<string, ReadonlyArray<ProviderOptionDescriptor>> {
+  const remembered = useComposerDraftStore.getState().stickyOptionsByModelByProvider;
+  const traits = new Map<string, ReadonlyArray<ProviderOptionDescriptor>>();
+  for (const entry of input.instanceEntries) {
+    const options = input.modelOptionsByInstance.get(entry.instanceId) ?? [];
+    for (const option of options) {
+      const model = resolveModelPickerSelectedModel({
+        driverKind: entry.driverKind,
+        model: option.slug,
+        options,
+      });
+      const slug = model?.slug ?? option.slug;
+      const activeModel =
+        input.selectedModelSelection.instanceId === entry.instanceId
+          ? (resolveModelPickerSelectedModel({
+              driverKind: entry.driverKind,
+              model: input.selectedModelSelection.model,
+              options,
+            })?.slug ?? input.selectedModelSelection.model)
+          : null;
+      const selections =
+        slug === activeModel
+          ? input.selectedModelSelection.options
+          : remembered[entry.instanceId]?.[slug];
+      const caps = getProviderModelCapabilities(entry.models, slug, entry.driverKind);
+      const descriptors = getProviderOptionDescriptors({ caps, selections });
+      const reasoning = descriptors.find(isReasoningSelect);
+      if (!reasoning || selectableProviderOptionChoices(reasoning).length < 2) continue;
+      traits.set(modelPickerModelKey(entry.instanceId, slug), descriptors);
+    }
+  }
+  return traits;
+}
+
 /**
  * The composer's model picker. It owns the single- and multi-model selection
  * handlers so they are cached against the selection state, not rebuilt on
@@ -281,6 +369,7 @@ export function ComposerModelPicker({
   onMultipleModelSelectionsChange,
   selectedModelSelection,
   onProviderModelSelect,
+  onProviderModelEffortSelect,
   ...pickerProps
 }: Omit<
   ComponentProps<typeof ProviderModelPicker>,
@@ -297,8 +386,21 @@ export function ComposerModelPicker({
     model: string,
     options?: { focusComposer?: boolean },
   ) => void;
+  readonly onProviderModelEffortSelect: (
+    instanceId: ProviderInstanceId,
+    model: string,
+    options: ReadonlyArray<ProviderOptionSelection>,
+  ) => void;
 }) {
   const { instanceEntries, modelOptionsByInstance } = pickerProps;
+  const modelTraitsByKey =
+    pickerProps.open === true
+      ? buildModelTraitsByKey({
+          instanceEntries,
+          modelOptionsByInstance,
+          selectedModelSelection,
+        })
+      : EMPTY_MODEL_TRAITS_BY_KEY;
   const toggleModel = (instanceId: ProviderInstanceId, model: string) => {
     const current = multipleModelSelections ?? [selectedModelSelection];
     const matchesModel = (selection: ModelSelection) => {
@@ -339,6 +441,11 @@ export function ComposerModelPicker({
       onInstanceModelChange={(instanceId, model) => {
         onMultipleModelSelectionsChange(null);
         onProviderModelSelect(instanceId, model);
+      }}
+      modelTraitsByKey={modelTraitsByKey}
+      onInstanceModelEffortChange={(instanceId, model, options) => {
+        onMultipleModelSelectionsChange(null);
+        onProviderModelEffortSelect(instanceId, model, options);
       }}
     />
   );

@@ -722,3 +722,107 @@ export function absoluteFilePathMatches(text: string): Array<{ index: number; pa
 
 // A drive path that has not reached whitespace yet: `C:`, `C:\Users\me`, `C:/work`.
 export const UNFINISHED_DRIVE_PATH = /(?:^|\W)[A-Za-z]:(?:[\\/]\S*)?$/;
+
+export interface LiteralMarkdownFileLink {
+  readonly index: number;
+  /** The length of the whole `[label](destination)` text in `text`. */
+  readonly length: number;
+  readonly label: string;
+  readonly destination: string;
+}
+
+function isEscapedAt(text: string, index: number): boolean {
+  let backslashes = 0;
+  for (let cursor = index - 1; cursor >= 0 && text[cursor] === "\\"; cursor -= 1) backslashes += 1;
+  return backslashes % 2 === 1;
+}
+
+function findUnescapedCharacter(text: string, character: string, start: number): number {
+  for (let cursor = start; cursor < text.length; cursor += 1) {
+    if (text[cursor] === character && !isEscapedAt(text, cursor)) return cursor;
+  }
+  return -1;
+}
+
+function literalLinkDestination(
+  text: string,
+  start: number,
+): { readonly destination: string; readonly end: number } | null {
+  let cursor = start;
+  while (cursor < text.length && (text[cursor] === " " || text[cursor] === "\t")) cursor += 1;
+  if (cursor >= text.length) return null;
+  if (text[cursor] === "<") {
+    const close = findUnescapedCharacter(text, ">", cursor + 1);
+    if (close === -1) return null;
+    let after = close + 1;
+    while (after < text.length && (text[after] === " " || text[after] === "\t")) after += 1;
+    if (text[after] !== ")") return null;
+    return { destination: text.slice(cursor + 1, close).trim(), end: after + 1 };
+  }
+  // A destination the parser refused can hold spaces and balanced parentheses, so read to the
+  // `)` that closes the link rather than to the first whitespace.
+  let depth = 0;
+  for (let index = cursor; index < text.length; index += 1) {
+    const character = text[index]!;
+    if (character === "\n" || character === "\r") return null;
+    if (isEscapedAt(text, index)) continue;
+    if (character === "(") depth += 1;
+    else if (character === ")") {
+      if (depth === 0) {
+        // The parser also allows a title after the destination; a file control never shows it.
+        const destination = text
+          .slice(cursor, index)
+          .trim()
+          .replace(/\s+(?:"[^"]*"|'[^']*')$/, "");
+        return destination.length === 0 ? null : { destination, end: index + 1 };
+      }
+      depth -= 1;
+    }
+  }
+  return null;
+}
+
+/**
+ * Markdown links the parser leaves as literal text because their destination is not a valid
+ * CommonMark destination, such as a Windows path with spaces or parentheses
+ * (`[Report.docx](C:\My Files\Report.docx)`). The renderer shows these as a file control
+ * instead of raw brackets and backslashes.
+ */
+export function literalMarkdownFileLinkMatches(text: string): LiteralMarkdownFileLink[] {
+  const links: LiteralMarkdownFileLink[] = [];
+  let cursor = 0;
+  while (cursor < text.length) {
+    const open = text.indexOf("[", cursor);
+    if (open === -1) break;
+    // Images and escaped brackets keep their own handling.
+    if (isEscapedAt(text, open) || (open > 0 && text[open - 1] === "!")) {
+      cursor = open + 1;
+      continue;
+    }
+    const close = findUnescapedCharacter(text, "]", open + 1);
+    if (close === -1 || text[close + 1] !== "(") {
+      cursor = open + 1;
+      continue;
+    }
+    const label = text.slice(open + 1, close);
+    const destination = literalLinkDestination(text, close + 2);
+    // Nested brackets are link labels the parser handles, not a filename control.
+    if (
+      destination === null ||
+      label.length === 0 ||
+      (label.includes("[") && label.includes("]")) ||
+      parseMarkdownFileLink(destination.destination) === null
+    ) {
+      cursor = open + 1;
+      continue;
+    }
+    links.push({
+      index: open,
+      length: destination.end - open,
+      label,
+      destination: destination.destination,
+    });
+    cursor = destination.end;
+  }
+  return links;
+}

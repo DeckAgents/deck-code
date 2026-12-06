@@ -1359,12 +1359,17 @@ export const layer: Layer.Layer<
           : yield* chatMemory
               .recallBlock({ projectId: projection.thread.projectId })
               .pipe(Effect.orElseSucceed(() => ""));
-      const projectKind = yield* projects
-        .getById(projection.thread.projectId, { includeDeleted: true })
-        .pipe(
-          Effect.map((project) => normalizeProjectKind(Option.getOrUndefined(project)?.kind)),
-          Effect.orElseSucceed(() => "code" as const),
-        );
+      const projectKind =
+        projection.thread.workspaceMode === "chat"
+          ? ("chat" as const)
+          : yield* projects
+              .getById(projection.thread.projectId, { includeDeleted: true })
+              .pipe(
+                Effect.map((project) =>
+                  normalizeProjectKind(Option.getOrUndefined(project)?.kind),
+                ),
+                Effect.orElseSucceed(() => "code" as const),
+              );
       // Chat-mode turns carry a warm, plain-language persona preamble; code turns stay empty.
       const chatPersonaContext = buildTurnPromptPreamble({
         projectKind,

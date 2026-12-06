@@ -1,4 +1,4 @@
-import { GitCommandError, OrchestrationDispatchCommandError } from "@deckcode/contracts";
+import { GitCommandError, ImportArchiveInvalidError, OrchestrationDispatchCommandError } from "@deckcode/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@deckcode/shared/FeatureFlags";
@@ -315,6 +315,7 @@ import {
 } from "@deckcode/shared/usageLimits";
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
+import * as ImportService from "./imports/ImportService.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
@@ -1616,6 +1617,7 @@ export const layerWsRpc = (
       const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
       const agentSessionScanner = yield* AgentSessionScanner.AgentSessionScanner;
       const agentSessionImporter = yield* AgentSessionImporter.AgentSessionImporter;
+      const importService = yield* ImportService.ImportService;
       const checkpointDiffQuery = yield* CheckpointDiffQuery.CheckpointDiffQuery;
       const nativeChildWork = yield* NativeChildWorkQuery.NativeChildWorkQuery;
       const keybindings = yield* Keybindings.Keybindings;
@@ -2118,8 +2120,14 @@ export const layerWsRpc = (
 
       const listChatDocuments = Effect.fn("ws.chatDocumentsList")(function* () {
         const rows = yield* chatDocuments.listAllLive();
+        // Guardrail: Markdown files are only shown in Artifacts when created in Chat mode.
+        const visibleRows = rows.filter((row) => {
+          if (row.document.format !== "md") return true;
+          const mode = row.document.sourceMode ?? row.containerKind;
+          return mode === "chat";
+        });
         const containersById = new Map<ProjectId, ChatDocumentContainer>();
-        for (const row of rows) {
+        for (const row of visibleRows) {
           if (!containersById.has(row.document.projectId)) {
             containersById.set(row.document.projectId, {
               projectId: row.document.projectId,
@@ -2127,11 +2135,12 @@ export const layerWsRpc = (
                 ? DEFAULT_CHAT_CONTAINER_TITLE
                 : (row.containerTitle ?? DEFAULT_CHAT_CONTAINER_TITLE),
               isDefaultChat: row.isDefaultChat,
+              kind: row.containerKind,
             });
           }
         }
         return {
-          documents: rows.map((row) => row.document),
+          documents: visibleRows.map((row) => row.document),
           containers: [...containersById.values()],
         };
       });
@@ -2432,6 +2441,9 @@ export const layerWsRpc = (
                           modelSelection: input.modelSelection,
                           runtimeMode: input.runtimeMode,
                           interactionMode: input.interactionMode,
+                          ...(input.workspaceMode === undefined
+                            ? {}
+                            : { workspaceMode: input.workspaceMode }),
                           workspaceStrategy: input.workspaceStrategy,
                           ...(input.initialMessage === undefined
                             ? {}
@@ -3397,6 +3409,27 @@ export const layerWsRpc = (
         [WS_METHODS.agentSessionsScan]: () => agentSessionScanner.scan,
         [WS_METHODS.agentSessionsImport]: (input) =>
           agentSessionImporter.importRecentAgentThreads(input),
+        [WS_METHODS.importsScan]: (input) => importService.scan(input.source),
+        [WS_METHODS.importsPreview]: (input) =>
+          importService.preview(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ImportArchiveInvalidError({
+                  path: input.input.kind === "path" ? input.input.path : "",
+                  reason: String(cause instanceof Error ? cause.message : cause),
+                }),
+            ),
+          ),
+        [WS_METHODS.importsStart]: (input) =>
+          importService.start(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ImportArchiveInvalidError({
+                  path: input.input.kind === "path" ? input.input.path : "",
+                  reason: String(cause instanceof Error ? cause.message : cause),
+                }),
+            ),
+          ),
         [WS_METHODS.assetsCreateUrl]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {

@@ -4,10 +4,13 @@ import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@deckcode/
 import { scopedProjectKey, scopeProjectRef } from "@deckcode/client-runtime/environment";
 import { isScratchProject } from "@deckcode/client-runtime/state/projects";
 import { T, useGT } from "gt-react";
-import { FolderPlusIcon } from "lucide-react";
+import { FolderIcon, FolderPlusIcon, MessageSquareIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
+import { useChatSideMode } from "~/chat-side/mode/useChatSideMode";
+import { NewNotebookDialog } from "~/chat-side/notebooks/NewNotebookDialog";
+import { useCreateNotebook } from "~/chat-side/notebooks/useCreateNotebook";
 import { openCommandPalette } from "~/commandPaletteBus";
 import { shortcutLabelForCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
@@ -47,6 +50,7 @@ import { pickRandomDraftHeroPhrase } from "./draftHeroPhrases";
 import { TriageDraftHero } from "./TriageDraftHero";
 
 const ADD_PROJECT_VALUE = "add-project";
+const NO_NOTEBOOK_VALUE = "no-notebook";
 
 interface PickerItem {
   readonly value: string;
@@ -66,6 +70,11 @@ export function DraftHeroHeadline({
 }: DraftHeroHeadlineProps) {
   const gt = useGT();
   const projects = useProjects();
+  const { available, mode } = useChatSideMode();
+  const chatMode = available && mode === "chat";
+  const createNotebook = useCreateNotebook();
+  const [newNotebookOpen, setNewNotebookOpen] = useState(false);
+  const [newNotebookPending, setNewNotebookPending] = useState(false);
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   // A boolean, so typing in a draft does not re-render the hero.
@@ -136,8 +145,11 @@ export function DraftHeroHeadline({
   // Pinning from a row keeps rows in place while the picker is open.
   const pickerItems: readonly PickerItem[] = useOrderWhileOpen(
     [
+      ...(chatMode && scratchWorkspaceRoot !== null
+        ? [{ value: NO_NOTEBOOK_VALUE, label: gt("No notebook") }]
+        : []),
       ...menuEntries.map(({ group }) => ({ value: group.projectKey, label: group.displayName })),
-      { value: ADD_PROJECT_VALUE, label: gt("Add project") },
+      { value: ADD_PROJECT_VALUE, label: gt(chatMode ? "New notebook" : "Add project") },
     ],
     (item) => item.value,
     pickerOpen,
@@ -151,7 +163,10 @@ export function DraftHeroHeadline({
             item.value !== ADD_PROJECT_VALUE &&
             pickerFilter.contains(item, pickerSearch, (candidate) => candidate.label),
         );
-  const selectedPickerItem = pickerItems.find((item) => item.value === activeProjectKey) ?? null;
+  const selectedPickerItem =
+    (chatMode && isScratchDraft
+      ? pickerItems.find((item) => item.value === NO_NOTEBOOK_VALUE)
+      : pickerItems.find((item) => item.value === activeProjectKey)) ?? null;
 
   // The picker can change the draft's target while the no-project home is
   // still being opened; a stale continuation must not retarget it again. Picking
@@ -209,7 +224,15 @@ export function DraftHeroHeadline({
         if (!item) return;
         setPickerOpen(false);
         if (item.value === ADD_PROJECT_VALUE) {
-          openAddProject();
+          if (chatMode) {
+            setNewNotebookOpen(true);
+          } else {
+            openAddProject();
+          }
+          return;
+        }
+        if (item.value === NO_NOTEBOOK_VALUE) {
+          void startScratch();
           return;
         }
         const entry = projectEntryByKey.get(item.value);
@@ -229,9 +252,14 @@ export function DraftHeroHeadline({
             />
           }
         >
+          {chatMode && isScratchDraft ? (
+            <MessageSquareIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          ) : null}
           <DraftProjectName
             value={
-              isScratchDraft ? gt("No project") : (activeProjectTitle ?? gt("Choose a project"))
+              isScratchDraft
+                ? gt(chatMode ? "No notebook" : "No project")
+                : (activeProjectTitle ?? gt(chatMode ? "Choose a notebook" : "Choose a project"))
             }
             singleLine
           />
@@ -246,8 +274,8 @@ export function DraftHeroHeadline({
         render={<TooltipScrollDismissArea holdPositionOnExit />}
       >
         <ComboboxSearchInput
-          aria-label={gt("Search projects")}
-          placeholder={gt("Search projects...")}
+          aria-label={gt(chatMode ? "Search notebooks" : "Search projects")}
+          placeholder={gt(chatMode ? "Search notebooks..." : "Search projects...")}
           value={pickerQuery}
           onChange={(event) => setPickerQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -262,7 +290,7 @@ export function DraftHeroHeadline({
           }}
         />
         <ComboboxEmpty>
-          <T>No matching projects.</T>
+          {chatMode ? <T>No matching notebooks.</T> : <T>No matching projects.</T>}
         </ComboboxEmpty>
         <ComboboxList>
           {(item: PickerItem) => {
@@ -271,8 +299,14 @@ export function DraftHeroHeadline({
               <ComboboxItem key={item.value} hideIndicator value={item}>
                 {item.value === ADD_PROJECT_VALUE ? (
                   <FolderPlusIcon className="size-4 shrink-0" />
+                ) : item.value === NO_NOTEBOOK_VALUE ? (
+                  <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
                 ) : entry ? (
-                  <ProjectFavicon project={entry.group} className="size-4 shrink-0" />
+                  chatMode ? (
+                    <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <ProjectFavicon project={entry.group} className="size-4 shrink-0" />
+                  )
                 ) : null}
                 <SharedTooltipTrigger
                   render={<span className="min-w-0 flex-1 text-sm" />}
@@ -330,7 +364,7 @@ export function DraftHeroHeadline({
             />
           }
         >
-          <T>or start without a project</T>
+          {chatMode ? <T>or start without a notebook</T> : <T>or start without a project</T>}
         </TooltipTrigger>
         {noProjectShortcut ? <TooltipPopup side="bottom">{noProjectShortcut}</TooltipPopup> : null}
       </Tooltip>
@@ -350,6 +384,20 @@ export function DraftHeroHeadline({
     );
   }
 
+  const handleCreateNotebook = async (title: string) => {
+    const environmentId =
+      activeProjectRef?.environmentId ??
+      projectGroups[0]?.environmentId ??
+      primaryEnvironmentId;
+    if (environmentId === undefined || environmentId === null) return;
+    setNewNotebookPending(true);
+    const projectId = await createNotebook(environmentId, title);
+    setNewNotebookPending(false);
+    if (projectId === null) return;
+    setNewNotebookOpen(false);
+    void openProjectDraft(scopeProjectRef(environmentId, projectId));
+  };
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
       <h1 className="flex w-full items-center justify-center gap-3 text-center font-display font-normal text-2xl text-foreground tracking-display-sm sm:text-3xl sm:tracking-display-lg">
@@ -368,6 +416,15 @@ export function DraftHeroHeadline({
         <p className="mt-2 flex h-6 w-full items-center justify-center text-sm text-muted-foreground">
           {projectSelector}
         </p>
+      ) : null}
+      {newNotebookOpen ? (
+        <NewNotebookDialog
+          pending={newNotebookPending}
+          onCreate={(title) => {
+            void handleCreateNotebook(title);
+          }}
+          onOpenChange={setNewNotebookOpen}
+        />
       ) : null}
     </div>
   );

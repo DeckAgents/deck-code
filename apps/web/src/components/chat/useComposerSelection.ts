@@ -8,6 +8,7 @@ import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import {
   type EnvironmentId,
   type ModelSelection,
+  type ProviderOptionSelection,
   ProviderInstanceId,
   type ServerProvider,
   type ThreadId,
@@ -92,6 +93,9 @@ export function useComposerSelection(input: ComposerSelectionInput) {
   );
   const setComposerDraftModelSelection = useComposerDraftStore((store) => store.setModelSelection);
   const setComposerDraftRuntimeMode = useComposerDraftStore((store) => store.setRuntimeMode);
+  const setComposerDraftModelOptions = useComposerDraftStore(
+    (store) => store.setProviderModelOptions,
+  );
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const applyThreadModelPick = useApplyThreadModelPick();
 
@@ -135,6 +139,8 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     instanceId: ProviderInstanceId,
     model: string,
     options?: { focusComposer?: boolean },
+    /** Traits chosen alongside the model, such as an effort picked in the list's hover flyout. */
+    modelOptions?: ReadonlyArray<ProviderOptionSelection>,
   ) => {
     if (!activeThread) return;
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
@@ -190,6 +196,15 @@ export function useComposerSelection(input: ComposerSelectionInput) {
         shownSelection.instanceId === instanceId &&
         shownSelection.model === resolvedModel)
     ) {
+      // Re-picking the shown model keeps its options, except for an effort level chosen in the
+      // picker's hover flyout, which applies in place.
+      if (resolvedModel && entry && modelOptions && modelOptions.length > 0) {
+        setComposerDraftModelOptions(composerDraftTarget, entry.driver, modelOptions, {
+          instanceId,
+          model: resolvedModel,
+          persistSticky: true,
+        });
+      }
       // Re-picking the shown model keeps its options and saves it again if that save failed.
       if (resolvedModel && !isLocalDraftThread) applyThreadModelPick(composerDraftTarget);
       if (options?.focusComposer !== false) scheduleComposerFocus();
@@ -200,17 +215,19 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     const threadSelection = activeThread.modelSelection;
     // This pick replaces the stored options, so the thread's own model carries them over.
     const pickOptions =
-      rememberedOptions !== undefined && rememberedOptions.length > 0
-        ? rememberedOptions
-        : threadSelection.instanceId === instanceId &&
-            entry !== undefined &&
-            isSameModel(
-              { providers: providerStatuses, selectedProvider: entry.driver, settings },
-              threadSelection,
-              { instanceId, model: resolvedModel },
-            )
-          ? threadSelection.options
-          : undefined;
+      modelOptions !== undefined && modelOptions.length > 0
+        ? modelOptions
+        : rememberedOptions !== undefined && rememberedOptions.length > 0
+          ? rememberedOptions
+          : threadSelection.instanceId === instanceId &&
+              entry !== undefined &&
+              isSameModel(
+                { providers: providerStatuses, selectedProvider: entry.driver, settings },
+                threadSelection,
+                { instanceId, model: resolvedModel },
+              )
+            ? threadSelection.options
+            : undefined;
     const nextModelSelection: ModelSelection =
       pickOptions !== undefined && pickOptions.length > 0
         ? { instanceId, model: resolvedModel, options: [...pickOptions] }
@@ -240,6 +257,18 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     if (options?.focusComposer !== false) scheduleComposerFocus();
   };
   const onProviderModelSelectStable = useStableCallback(onProviderModelSelect);
+  /**
+   * Picking an effort from the model list's hover flyout selects that model with the chosen level,
+   * through the same path as a row click so provider and thread guards still apply.
+   */
+  const onProviderModelEffortSelect = (
+    instanceId: ProviderInstanceId,
+    model: string,
+    options: ReadonlyArray<ProviderOptionSelection>,
+  ) => {
+    onProviderModelSelect(instanceId, model, undefined, options);
+  };
+  const onProviderModelEffortSelectStable = useStableCallback(onProviderModelEffortSelect);
   const onEnvModeChange = (mode: DraftThreadEnvMode) => {
     if (multipleModelSelections !== null) return;
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
@@ -288,6 +317,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     handleRuntimeModeChangeStable,
     onEnvModeChangeStable,
     onProviderModelSelectStable,
+    onProviderModelEffortSelectStable,
     onStartFromOriginChange,
     openProviderSetupStable,
   };

@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
 
 import { observeResize } from "~/lib/observeResize";
 import type { TimelineEntry } from "~/session-logic";
+import { chatDocumentsList } from "~/state/chatDocuments";
+import { useEnvironmentQuery } from "~/state/query";
 
 import { useConversationCapabilities } from "../conversation/ConversationCapabilities";
 import { chatDocumentsFromTimelineEntries } from "./chatDocuments";
@@ -98,15 +100,40 @@ export function DocumentPanelHost(props: {
 }) {
   const conversation = useConversationCapabilities();
   const threadKey = props.threadRef === null ? null : scopedThreadKey(props.threadRef);
+  const threadId = props.threadRef?.threadId ?? null;
   const isNotebook = conversation.kind === "notebook";
+  const documentsQuery = useEnvironmentQuery(
+    isNotebook && threadId !== null
+      ? chatDocumentsList({ environmentId: props.environmentId, input: {} })
+      : null,
+  );
+  const refreshDocuments = documentsQuery.refresh;
+  const serverDocuments = (documentsQuery.data?.documents ?? []).filter(
+    (doc) => threadId !== null && doc.threadId === threadId,
+  );
 
-  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- syncs newly created timeline documents into the panel store
+  const entryCount = props.timelineEntries.length;
+
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- refreshes thread documents from the server store when timeline entries change
+  useEffect(() => {
+    if (!isNotebook || threadId === null || entryCount === 0) return;
+    refreshDocuments();
+  }, [isNotebook, threadId, entryCount, refreshDocuments]);
+
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- syncs newly created timeline and server documents into the panel store
   useEffect(() => {
     if (!isNotebook || threadKey === null) return;
-    const documents = chatDocumentsFromTimelineEntries(props.timelineEntries);
+    const byId = new Map<string, GeneratedDocument>();
+    for (const doc of serverDocuments) {
+      byId.set(doc.documentId, doc);
+    }
+    for (const doc of chatDocumentsFromTimelineEntries(props.timelineEntries)) {
+      byId.set(doc.documentId, doc);
+    }
+    const documents = [...byId.values()];
     if (documents.length === 0) return;
     useDocumentPanelStore.getState().appearDocuments(threadKey, documents);
-  }, [isNotebook, threadKey, props.timelineEntries]);
+  }, [isNotebook, threadKey, props.timelineEntries, serverDocuments]);
 
   return (
     <PanelHostBody

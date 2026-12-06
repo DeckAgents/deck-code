@@ -100,6 +100,8 @@ export interface ScheduleEditorDialogProps {
   readonly task: ScheduledTask | null;
   readonly timeZone: string | undefined;
   readonly presetFrequency?: ScheduleFrequency | undefined;
+  readonly presetTitle?: string | undefined;
+  readonly presetPrompt?: string | undefined;
   readonly fromChat?: boolean | undefined;
   readonly recentChats: ReadonlyArray<ScheduleEditorChatSource>;
   readonly onClose: () => void;
@@ -134,6 +136,8 @@ export function ScheduleEditorDialog({
   task,
   timeZone,
   presetFrequency,
+  presetTitle,
+  presetPrompt,
   fromChat,
   recentChats,
   onClose,
@@ -154,6 +158,8 @@ export function ScheduleEditorDialog({
           task={task}
           timeZone={timeZone}
           presetFrequency={presetFrequency}
+          presetTitle={presetTitle}
+          presetPrompt={presetPrompt}
           fromChat={fromChat}
           recentChats={recentChats}
           saving={saving}
@@ -170,6 +176,8 @@ function ScheduleEditorForm({
   task,
   timeZone,
   presetFrequency,
+  presetTitle,
+  presetPrompt,
   fromChat,
   recentChats,
   saving,
@@ -230,6 +238,8 @@ function ScheduleEditorForm({
     }
     return createEmptyScheduleFormDraft(initialProjectId, {
       frequency: presetFrequency,
+      title: presetTitle,
+      prompt: presetPrompt,
     });
   });
 

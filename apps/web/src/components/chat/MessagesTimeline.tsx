@@ -105,6 +105,7 @@ import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@deckcode/contracts/settings";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
+import { useConversationCapabilities } from "../../chat-side/conversation/ConversationCapabilities";
 
 import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { TimelineMinimap } from "./TimelineMinimap";
@@ -443,6 +444,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   historyControls,
 }: MessagesTimelineProps) {
   const gt = useGT();
+  const { plainDocumentRows } = useConversationCapabilities();
   const canvas = useChatCanvas();
   const contentInsetEndAdjustment = resolveTimelineEndInset(composerInsetEnd, canvas);
   const listIdentityKey = displayThreadKey ?? routeThreadKey;
@@ -675,6 +677,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         runlessWorkActive,
         toolCallVisibility,
         revealedMessageId,
+        plainDocumentRows,
       })
     : null;
   const activeFindRunId =
@@ -719,6 +722,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         runlessWorkActive,
         toolCallVisibility,
         revealedMessageId,
+        plainDocumentRows,
       })
     ).get(citedEntry.id);
     setCitationExpandedFor(citationRequest.key);
@@ -771,6 +775,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     expandedAttemptIds: visibleExpandedAttemptIds,
     expandedWorkGroupIds,
     isWorking,
+    plainDocumentRows,
     runlessWorkActive,
     activeTurnStartedAt,
     turnDiffSummaries,
@@ -1368,6 +1373,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     isWorking,
     runlessWorkActive,
     toolCallVisibility,
+    plainDocumentRows,
     rows,
     contentInsetEndAdjustment,
   });

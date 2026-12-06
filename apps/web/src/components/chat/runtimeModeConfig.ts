@@ -44,6 +44,13 @@ export const runtimeModeConfig: Record<
   },
 };
 
+export const chatRuntimeModeDescriptions: Record<RuntimeMode, string> = {
+  "approval-required": msg("Ask before creating or updating files."),
+  "auto-accept-edits": msg("Auto-approve file updates; ask before other actions."),
+  auto: msg("Approve routine actions automatically; ask when uncertain."),
+  "full-access": msg("Act and create files without prompts."),
+};
+
 export const runtimeModeOptions = Object.keys(runtimeModeConfig) as RuntimeMode[];
 
 /** The modes a provider supports (all when it reports none) and the mode a thread really runs in. */

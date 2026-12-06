@@ -25,7 +25,7 @@ import {
   remarkKeepLeadingWhitespace,
 } from "./markdownLeadingWhitespace.ts";
 import { remarkCodexDirectives } from "./codexMarkdownDirectives.ts";
-import { absoluteFilePathMatches } from "./markdownLinks.ts";
+import { absoluteFilePathMatches, literalMarkdownFileLinkMatches } from "./markdownLinks.ts";
 import { isWindowsAbsolutePath } from "./path.ts";
 import {
   CHAT_MARKDOWN_SANITIZE_SCHEMA,
@@ -568,16 +568,32 @@ function remarkLinkAbsoluteFilePaths(): Transformer<Root> {
           return [child];
         }
         const parts: PhrasingContent[] = [];
+        let found = false;
+        const pushText = (value: string) => {
+          if (value.length === 0) return;
+          let textStart = 0;
+          for (const { index, path } of absoluteFilePathMatches(value)) {
+            if (index > textStart)
+              parts.push({ type: "text", value: value.slice(textStart, index) });
+            parts.push({ type: "link", url: path, children: [{ type: "text", value: path }] });
+            textStart = index + path.length;
+            found = true;
+          }
+          if (textStart < value.length) parts.push({ type: "text", value: value.slice(textStart) });
+        };
         let offset = 0;
-        for (const { index, path } of absoluteFilePathMatches(child.value)) {
-          if (index > offset) parts.push({ type: "text", value: child.value.slice(offset, index) });
-          parts.push({ type: "link", url: path, children: [{ type: "text", value: path }] });
-          offset = index + path.length;
+        for (const link of literalMarkdownFileLinkMatches(child.value)) {
+          pushText(child.value.slice(offset, link.index));
+          parts.push({
+            type: "link",
+            url: link.destination,
+            children: [{ type: "text", value: link.label }],
+          });
+          offset = link.index + link.length;
+          found = true;
         }
-        if (offset === 0) return [child];
-        if (offset < child.value.length)
-          parts.push({ type: "text", value: child.value.slice(offset) });
-        return parts;
+        pushText(child.value.slice(offset));
+        return found ? parts : [child];
       });
     };
     visit(tree);

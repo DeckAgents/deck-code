@@ -220,6 +220,7 @@ import { encodeComposerContextFragment } from "@deckcode/shared/composerContextC
 import type {
   ComposerContextRecord,
   OrchestrationV2Run,
+  ProviderOptionSelection,
   ThreadPullRequestLink,
 } from "@deckcode/contracts";
 import { threadContextAttachment } from "~/lib/threadContextAttachment";
@@ -538,6 +539,12 @@ export interface ChatComposerProps {
     model: string,
     options?: { focusComposer?: boolean },
   ) => void;
+  /** Picks a model together with the effort chosen in the picker's hover flyout. */
+  onProviderModelEffortSelect: (
+    instanceId: ProviderInstanceId,
+    model: string,
+    options: ReadonlyArray<ProviderOptionSelection>,
+  ) => void;
   onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
   getModelDisabledReason: (instanceId: ProviderInstanceId, model: string) => string | null;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
@@ -630,6 +637,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onPreviousActivePendingUserInputQuestion,
     onChangeActivePendingUserInputCustomAnswer,
     onProviderModelSelect,
+    onProviderModelEffortSelect,
     onOpenProviderSetup,
     getModelDisabledReason,
     handleRuntimeModeChange,
@@ -2825,6 +2833,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onMultipleModelSelectionsChange={handleMultipleModelSelectionsChangeStable}
         selectedModelSelection={selectedModelSelection}
         onProviderModelSelect={onProviderModelSelect}
+        onProviderModelEffortSelect={onProviderModelEffortSelect}
         activeThreadModelSelection={activeThreadModelSelection}
         selectedModelForPickerWithCustomFallback={selectedModelForPickerWithCustomFallback}
         lockedProvider={lockedProvider}

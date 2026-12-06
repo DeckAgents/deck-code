@@ -69,6 +69,61 @@ export function selectableProviderOptionChoices(
   );
 }
 
+const OFF_LEVEL_IDS: ReadonlySet<string> = new Set(["off", "none"]);
+const DEFAULT_LEVEL_IDS: ReadonlySet<string> = new Set(["auto", "default"]);
+
+/** A level that turns reasoning off. Agents that list one last list their levels high to low. */
+export function isOffReasoningChoice(choice: { id: string }): boolean {
+  return OFF_LEVEL_IDS.has(choice.id);
+}
+
+/**
+ * A named level that leaves the choice to the agent. An agent may also mark an ordinary level as
+ * its default (`isDefault`), but that stays where it belongs on the scale.
+ */
+export function isDefaultReasoningChoice(choice: { id: string }): boolean {
+  return DEFAULT_LEVEL_IDS.has(choice.id);
+}
+
+/** The known effort ids, low to high, so a list written high to low can be normalized. */
+const REASONING_LEVEL_RANKS: Readonly<Record<string, number>> = {
+  none: 0,
+  off: 0,
+  disabled: 0,
+  minimal: 1,
+  low: 1,
+  medium: 2,
+  high: 3,
+  xhigh: 4,
+  extreme: 4,
+  max: 5,
+};
+
+function reasoningRank(id: string): number | undefined {
+  return REASONING_LEVEL_RANKS[id.toLowerCase()];
+}
+
+/**
+ * Orders reasoning levels low to high. The provider's order is trusted unless it is clearly high
+ * to low: either an off level is listed last, or the known levels descend. Then the list is
+ * reversed so sliders and glyphs both read upward.
+ */
+export function orderReasoningChoices<T extends { id: string }>(
+  choices: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  if (choices.length < 2) return choices;
+  const last = choices.at(-1);
+  const offLevelLast = last !== undefined && isOffReasoningChoice(last);
+  const ranks = choices
+    .map((choice) => reasoningRank(choice.id))
+    .filter((rank): rank is number => rank !== undefined);
+  const descends =
+    ranks.length > 1 &&
+    ranks.every((rank, index) => index === 0 || rank <= ranks[index - 1]!) &&
+    ranks.some((rank, index) => index > 0 && rank < ranks[index - 1]!);
+  return offLevelLast || descends ? [...choices].reverse() : choices;
+}
+
 export function getPromptControlledTraits(
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
   prompt: string,

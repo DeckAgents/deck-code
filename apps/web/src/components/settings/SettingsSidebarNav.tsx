@@ -7,6 +7,7 @@ import {
 } from "react";
 import {
   ArchiveIcon,
+  ArrowDownToLineIcon,
   BrainIcon,
   FlaskConicalIcon,
   BotIcon,
@@ -101,6 +102,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/access": ShieldCheckIcon,
   "/settings/secrets": KeyRoundIcon,
   "/settings/maintenance": WrenchIcon,
+  "/settings/import": ArrowDownToLineIcon,
   "/settings/labs": FlaskConicalIcon,
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,

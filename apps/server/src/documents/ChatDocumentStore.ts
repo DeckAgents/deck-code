@@ -1,4 +1,5 @@
 import {
+  ChatSideMode,
   DocumentId,
   DocumentFormat,
   DocumentTemplateId,
@@ -47,6 +48,7 @@ const ChatDocumentDbRow = Schema.Struct({
   absolutePath: Schema.String,
   sizeBytes: Schema.Int,
   buildId: Schema.String,
+  sourceMode: Schema.optional(ChatSideMode),
   createdAt: Schema.String,
   updatedAt: Schema.String,
   deletedAt: Schema.NullOr(Schema.String),
@@ -73,6 +75,7 @@ const toGeneratedDocument = (row: typeof ChatDocumentDbRow.Type): GeneratedDocum
   absolutePath: row.absolutePath,
   sizeBytes: row.sizeBytes,
   buildId: row.buildId,
+  sourceMode: row.sourceMode ?? "chat",
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
   deletedAt: row.deletedAt,
@@ -97,6 +100,7 @@ export interface RegisterDocumentInput {
   readonly relativePath: string;
   readonly absolutePath: string;
   readonly sizeBytes: number;
+  readonly sourceMode?: ChatSideMode | undefined;
 }
 
 export interface RegisteredDocument {
@@ -167,6 +171,7 @@ export const make = Effect.gen(function* () {
         absolute_path AS "absolutePath",
         size_bytes AS "sizeBytes",
         build_id AS "buildId",
+        source_mode AS "sourceMode",
         created_at AS "createdAt",
         updated_at AS "updatedAt",
         deleted_at AS "deletedAt"
@@ -193,6 +198,7 @@ export const make = Effect.gen(function* () {
     "ChatDocumentStore.register",
   )(function* (input) {
     const now = DateTime.formatIso(yield* DateTime.now);
+    const sourceMode: ChatSideMode = input.sourceMode ?? "chat";
     const existing = yield* findLive(input.projectId, input.logicalName);
     if (Option.isSome(existing)) {
       const row = existing.value;
@@ -200,17 +206,19 @@ export const make = Effect.gen(function* () {
       yield* sql`
           UPDATE chat_documents SET
             thread_id = ${input.threadId},
+            file_name = ${input.fileName},
             format = ${input.format},
             template = ${input.template},
             relative_path = ${input.relativePath},
             absolute_path = ${input.absolutePath},
             size_bytes = ${input.sizeBytes},
             build_id = ${buildId},
+            source_mode = ${sourceMode},
             updated_at = ${now}
           WHERE document_id = ${row.documentId}
         `.pipe(Effect.asVoid, mapError("register.update"));
       return {
-        document: { ...row, ...input, buildId, updatedAt: now },
+        document: { ...row, ...input, sourceMode, buildId, updatedAt: now },
         rebuilt: true,
       };
     }
@@ -219,13 +227,13 @@ export const make = Effect.gen(function* () {
     yield* sql`
         INSERT INTO chat_documents (
           document_id, project_id, thread_id, logical_name, file_name, format, template,
-          relative_path, absolute_path, size_bytes, build_id,
+          relative_path, absolute_path, size_bytes, build_id, source_mode,
           created_at, updated_at, deleted_at
         )
         VALUES (
           ${documentId}, ${input.projectId}, ${input.threadId}, ${input.logicalName}, ${input.fileName},
           ${input.format}, ${input.template}, ${input.relativePath}, ${input.absolutePath},
-          ${input.sizeBytes}, ${buildId}, ${now}, ${now}, NULL
+          ${input.sizeBytes}, ${buildId}, ${sourceMode}, ${now}, ${now}, NULL
         )
       `.pipe(Effect.asVoid, mapError("register.insert"));
     return {
@@ -241,6 +249,7 @@ export const make = Effect.gen(function* () {
         absolutePath: input.absolutePath,
         sizeBytes: input.sizeBytes,
         buildId,
+        sourceMode,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -264,6 +273,7 @@ export const make = Effect.gen(function* () {
         absolute_path AS "absolutePath",
         size_bytes AS "sizeBytes",
         build_id AS "buildId",
+        source_mode AS "sourceMode",
         created_at AS "createdAt",
         updated_at AS "updatedAt",
         deleted_at AS "deletedAt"
@@ -293,6 +303,7 @@ export const make = Effect.gen(function* () {
         absolute_path AS "absolutePath",
         size_bytes AS "sizeBytes",
         build_id AS "buildId",
+        source_mode AS "sourceMode",
         created_at AS "createdAt",
         updated_at AS "updatedAt",
         deleted_at AS "deletedAt"
@@ -319,6 +330,7 @@ export const make = Effect.gen(function* () {
         d.absolute_path AS "absolutePath",
         d.size_bytes AS "sizeBytes",
         d.build_id AS "buildId",
+        d.source_mode AS "sourceMode",
         d.created_at AS "createdAt",
         d.updated_at AS "updatedAt",
         d.deleted_at AS "deletedAt",

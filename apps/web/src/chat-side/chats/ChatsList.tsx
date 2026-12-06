@@ -11,7 +11,6 @@ import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@deckcode/c
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
-import { PlusIcon } from "lucide-react";
 import {
   useRef,
   useState,
@@ -19,7 +18,6 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "../../components/ui/sidebar";
 import { stackedThreadToast, toastManager } from "../../components/ui/toast";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { m } from "../../i18n/messages";
@@ -58,8 +56,6 @@ export interface ChatsListProps {
   readonly activeThreadKey: string | null;
   readonly renamingThreadKey: string | null;
   readonly renamingTitle: string;
-  readonly newNotebookPending: boolean;
-  readonly onNewNotebook: () => void;
   readonly onSelectThread: (threadRef: ScopedThreadRef) => void;
   readonly onStartRename: (threadRef: ScopedThreadRef, title: string) => void;
   readonly onRenameTitleChange: (title: string) => void;
@@ -75,8 +71,6 @@ export function ChatsList({
   activeThreadKey,
   renamingThreadKey,
   renamingTitle,
-  newNotebookPending,
-  onNewNotebook,
   onSelectThread,
   onStartRename,
   onRenameTitleChange,
@@ -231,22 +225,6 @@ export function ChatsList({
 
   return (
     <div className="flex flex-1 flex-col gap-2">
-      <div>
-        <div className="flex h-7 items-center px-2">
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-muted-foreground">
-            <T>Notebooks</T>
-          </span>
-        </div>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton type="button" disabled={newNotebookPending} onClick={onNewNotebook}>
-              <PlusIcon />
-              <span>{gt("New notebook")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </div>
-
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex h-7 items-center gap-2 px-2">
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-muted-foreground">

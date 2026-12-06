@@ -353,7 +353,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     ? createdDocumentsForWorkEntry(workEntry)
     : EMPTY_CREATED_DOCUMENTS;
   if (createdDocuments.length > 0) {
-    return <CreatedDocumentLines documents={createdDocuments} />;
+    return (
+      <CreatedDocumentLines
+        documents={createdDocuments}
+        environmentId={ctx.activeThreadEnvironmentId}
+        threadRef={ctx.threadRef}
+        workspaceRoot={ctx.workspaceRoot ?? null}
+      />
+    );
   }
   const failureItem = workEntry.projectedItem?.item;
   const pendingApproval =
@@ -533,8 +540,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     workEntry.projectedItem !== undefined &&
     turnItemNeedsDetailFetch(workEntry.projectedItem.item);
   // A notice's details repeat its row, so it expands only to show text the row cuts off.
+  // Chat mode keeps tool rows as clean single-line status entries without raw JSON/command payloads.
   const canExpandProjectedItem =
     (noticeMessage === null || noticeCutOff) &&
+    !(conversation.plainDocumentRows && workEntry.tone === "tool" && !isReasoning && !viewedImage && !workEntry.questionAnswer) &&
     (plainOutput !== undefined
       ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || plainOutputFetches)
       : workEntry.projectedItem === undefined

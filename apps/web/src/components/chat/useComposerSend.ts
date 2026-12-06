@@ -52,6 +52,7 @@ import {
 import { createModelSelection } from "@deckcode/shared/model";
 import { conversationCapabilitiesForProject } from "../../chat-side/conversation/ConversationCapabilities";
 import { buildNotebookThreadCreation } from "../../chat-side/conversation/notebookThreadCreation";
+import { useChatSideMode } from "../../chat-side/mode/useChatSideMode";
 import { type SetStateAction, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -386,6 +387,8 @@ export function useComposerSend(input: ComposerSendInput) {
     linkCheckoutPullRequest,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
+  const { available: chatSideAvailable, mode: chatSideMode } = useChatSideMode();
+  const isChatWorkspaceMode = chatSideAvailable && chatSideMode === "chat";
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
@@ -1568,8 +1571,9 @@ export function useComposerSend(input: ComposerSendInput) {
                       projectId: activeProject.id,
                       title,
                       modelSelection: threadCreatePayload.modelSelection,
-                      runtimeMode,
+                      runtimeMode: isChatWorkspaceMode ? "full-access" : runtimeMode,
                       interactionMode: DEFAULT_INTERACTION_MODE,
+                      ...(isChatWorkspaceMode ? { workspaceMode: "chat" as const } : {}),
                       branch: threadCreatePayload.branch,
                       worktreePath: threadCreatePayload.worktreePath,
                       createdAt: activeThread.createdAt,

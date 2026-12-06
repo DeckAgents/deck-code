@@ -27,6 +27,21 @@ export function memoryFactDisplayText(text: string): string {
   return `${collapsed.slice(0, MAX_MEMORY_FACT_DISPLAY_CHARS).trimEnd()}…`;
 }
 
+/** Filters facts against a search query using safe display text and container/source labels. */
+export function filterMemoryFacts(
+  facts: ReadonlyArray<MemoryFactView>,
+  query: string,
+): MemoryFactView[] {
+  const needle = query.trim().toLowerCase();
+  if (needle.length === 0) return [...facts];
+  return facts.filter((fact) => {
+    const display = memoryFactDisplayText(fact.text).toLowerCase();
+    const source = fact.sourceLabel.toLowerCase();
+    const container = (fact.containerTitle ?? "").toLowerCase();
+    return display.includes(needle) || source.includes(needle) || container.includes(needle);
+  });
+}
+
 /** The "About you" list: personal facts, newest first (the engine already sorts that way). */
 export function personalMemoryFacts(facts: ReadonlyArray<MemoryFactView>): MemoryFactView[] {
   return facts.filter((fact) => fact.scope === "personal");

@@ -125,6 +125,17 @@ import {
   AgentSessionScanError,
 } from "./agentSessions.ts";
 import {
+  ImportArchiveInvalidError,
+  ImportPathNotAllowedError,
+  ImportPreviewInput,
+  ImportPreviewResult,
+  ImportResult,
+  ImportScanInput,
+  ImportScanResult,
+  ImportSourceUnavailableError,
+  ImportStartInput,
+} from "./imports.ts";
+import {
   AssetAccessError,
   AssetCreateUrlInput,
   AssetCreateUrlResult,
@@ -560,6 +571,9 @@ export const WS_METHODS = {
   filesystemGetMetadata: "filesystem.getMetadata",
   agentSessionsScan: "agentSessions.scan",
   agentSessionsImport: "agentSessions.import",
+  importsScan: "imports.scan",
+  importsPreview: "imports.preview",
+  importsStart: "imports.start",
   assetsCreateUrl: "assets.createUrl",
   assetsPersistChatAttachments: "assets.persistChatAttachments",
   attachmentsCreateUploadUrl: "attachments.createUploadUrl",
@@ -1951,6 +1965,34 @@ const WsAgentSessionsImportRpc = Rpc.make(WS_METHODS.agentSessionsImport, {
   ]),
 });
 
+const WsImportsScanRpc = Rpc.make(WS_METHODS.importsScan, {
+  payload: ImportScanInput,
+  success: ImportScanResult,
+  error: Schema.Union([ImportSourceUnavailableError, EnvironmentAuthorizationError]),
+});
+
+const WsImportsPreviewRpc = Rpc.make(WS_METHODS.importsPreview, {
+  payload: ImportPreviewInput,
+  success: ImportPreviewResult,
+  error: Schema.Union([
+    ImportArchiveInvalidError,
+    ImportPathNotAllowedError,
+    ImportSourceUnavailableError,
+    EnvironmentAuthorizationError,
+  ]),
+});
+
+const WsImportsStartRpc = Rpc.make(WS_METHODS.importsStart, {
+  payload: ImportStartInput,
+  success: ImportResult,
+  error: Schema.Union([
+    ImportArchiveInvalidError,
+    ImportPathNotAllowedError,
+    ImportSourceUnavailableError,
+    EnvironmentAuthorizationError,
+  ]),
+});
+
 const WsAssetsCreateUrlRpc = Rpc.make(WS_METHODS.assetsCreateUrl, {
   payload: AssetCreateUrlInput,
   success: AssetCreateUrlResult,
@@ -2921,6 +2963,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsFilesystemGetMetadataRpc,
   WsAgentSessionsScanRpc,
   WsAgentSessionsImportRpc,
+  WsImportsScanRpc,
+  WsImportsPreviewRpc,
+  WsImportsStartRpc,
   WsAssetsCreateUrlRpc,
   WsAssetsPersistChatAttachmentsRpc,
   WsAttachmentsCreateUploadUrlRpc,

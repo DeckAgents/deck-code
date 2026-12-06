@@ -111,6 +111,10 @@ function BinaryDocumentViewer(props: {
     case "docx":
     case "xlsx":
     case "pptx":
+    case "odt":
+    case "ods":
+    case "odp":
+    case "rtf":
       return (
         <OfficeViewer
           src={asset.url}
@@ -139,7 +143,8 @@ function BinaryDocumentViewer(props: {
         />
       );
     default:
-      // ZIP archives have no in-app viewer; the card offers the file's actions instead.
+      // Legacy binary office formats (.doc, .ppt, .xls) and ZIP archives have no in-app viewer;
+      // the card offers Download, Open in App, and Reveal in Folder instead.
       return <DocumentFallbackCard {...fallbackProps(props)} />;
   }
 }

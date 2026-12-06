@@ -1,4 +1,5 @@
 import {
+  type ChatSideMode,
   DocumentBuildError,
   type CreateDocumentInput,
   type GeneratedDocument,
@@ -28,8 +29,10 @@ import { collisionCandidate, fallbackDocumentName, sanitizeFileBaseName } from "
 
 export interface NotebookTarget {
   readonly projectId: ProjectId;
-  /** The notebook's folder: an existing directory under the documents root. */
+  /** The notebook folder (under Documents/Deck Code) or code project workspace root. */
   readonly workspaceRoot: string;
+  /** Mode of the originating thread; defaults to "chat" for backwards compatibility. */
+  readonly sourceMode?: ChatSideMode | undefined;
 }
 
 export interface BuildRequest extends CreateDocumentInput {
@@ -70,21 +73,26 @@ export const makeDocumentStorage = Effect.gen(function* () {
 
   const build: DocumentStorage["Service"]["build"] = Effect.fn("DocumentStorage.build")(
     function* (notebook, request) {
-      const documentsRoot = yield* Effect.map(HostProcess.HomeDirectory, (home) =>
-        path.join(home, "Documents", "Deck Code"),
-      );
-      // The notebook folder must stay under the documents root, whatever the record says.
+      const sourceMode: ChatSideMode = notebook.sourceMode ?? "chat";
       const notebookFolder = path.resolve(notebook.workspaceRoot);
-      const relativeNotebook = path.relative(path.resolve(documentsRoot), notebookFolder);
-      if (
-        relativeNotebook.startsWith("..") ||
-        path.isAbsolute(relativeNotebook) ||
-        relativeNotebook.length === 0
-      ) {
-        return yield* makeError(
-          "path_outside_notebook",
-          "The notebook folder is not under the Documents/Deck Code root.",
+      let relativeFolderPrefix: string | null = null;
+      if (sourceMode === "chat") {
+        const documentsRoot = yield* Effect.map(HostProcess.HomeDirectory, (home) =>
+          path.join(home, "Documents", "Deck Code"),
         );
+        // The notebook folder must stay under the documents root, whatever the record says.
+        const relativeNotebook = path.relative(path.resolve(documentsRoot), notebookFolder);
+        if (
+          relativeNotebook.startsWith("..") ||
+          path.isAbsolute(relativeNotebook) ||
+          relativeNotebook.length === 0
+        ) {
+          return yield* makeError(
+            "path_outside_notebook",
+            "The notebook folder is not under the Documents/Deck Code root.",
+          );
+        }
+        relativeFolderPrefix = `Deck Code/${relativeNotebook.split(path.sep).join("/")}`;
       }
       yield* fileSystem
         .makeDirectory(notebookFolder, { recursive: true })
@@ -92,7 +100,7 @@ export const makeDocumentStorage = Effect.gen(function* () {
           Effect.mapError(() =>
             makeError(
               "write_failed",
-              `The notebook folder could not be created at ${notebookFolder}.`,
+              `The target folder could not be created at ${notebookFolder}.`,
             ),
           ),
         );
@@ -178,15 +186,13 @@ export const makeDocumentStorage = Effect.gen(function* () {
           fileName: path.basename(targetPath),
           format: request.format,
           template: request.template ?? null,
-          relativePath: [
-            "Deck Code",
-            relativeNotebook.split(path.sep).join("/"),
-            path.basename(targetPath),
-          ]
-            .filter((part) => part !== undefined && part.length > 0)
-            .join("/"),
+          relativePath:
+            relativeFolderPrefix !== null
+              ? `${relativeFolderPrefix}/${path.basename(targetPath)}`
+              : path.basename(targetPath),
           absolutePath: targetPath,
           sizeBytes: bytes.byteLength,
+          sourceMode,
         })
         .pipe(Effect.mapError((cause) => makeError("write_failed", cause.message)));
       return registered;

@@ -1,3 +1,4 @@
+import { isScratchProject } from "@deckcode/client-runtime/state/projects";
 import { useMessages } from "gt-react";
 
 import { orderItemsByPreferredIds, sortSidebarV2ProjectGroups } from "../components/Sidebar.logic";
@@ -12,16 +13,22 @@ import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore"
 import { filterChatSideProjects } from "../chat-side/mode/chatSideMode";
 import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
 import { isDefaultChatContainer } from "../chat-side/notebooks/defaultChatContainer";
+import { useScratchProject } from "./useScratchProject";
 import { useClientSettings } from "./useSettings";
 
 export function useSidebarProjectGroups() {
   const projects = useProjects();
   const { available, mode } = useChatSideMode();
   const showNotebooks = available && mode === "chat";
-  // A notebook is a project with kind "chat"; every other project belongs to Code mode.
+  const { scratchWorkspaceRootFor } = useScratchProject();
+  // A notebook is a project with kind "chat"; scratch projects hold no-project chats in both modes.
   // The default Chats container is never listed as a notebook.
   const visibleProjects = showNotebooks
-    ? filterChatSideProjects(projects, true).filter((project) => !isDefaultChatContainer(project))
+    ? projects.filter(
+        (project) =>
+          (project.kind === "chat" && !isDefaultChatContainer(project)) ||
+          isScratchProject(project, scratchWorkspaceRootFor(project.environmentId)),
+      )
     : filterChatSideProjects(projects, false);
   // Activity order lags a running thread's streaming ticks until its next
   // real change; reading every tick re-rendered the whole sidebar with it.

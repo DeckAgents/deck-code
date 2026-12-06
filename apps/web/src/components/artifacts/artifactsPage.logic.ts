@@ -3,6 +3,7 @@ import {
   type ChatDocumentContainer,
   type DocumentFormat,
   type GeneratedDocument,
+  type NotebookKind,
   type ProjectId,
 } from "@deckcode/contracts";
 
@@ -17,10 +18,22 @@ export const ARTIFACT_CATEGORIES: ReadonlyArray<ArtifactCategory> = [
   "pages",
 ];
 
+export function parseArtifactCategory(raw: unknown): ArtifactCategory | undefined {
+  return raw === "all" ||
+    raw === "documents" ||
+    raw === "sheets" ||
+    raw === "slides" ||
+    raw === "pdfs" ||
+    raw === "pages"
+    ? raw
+    : undefined;
+}
+
 export interface ArtifactContainerGroup {
   readonly projectId: ProjectId;
   readonly title: string;
   readonly isDefaultChat: boolean;
+  readonly kind: NotebookKind;
   readonly documents: ReadonlyArray<GeneratedDocument>;
 }
 
@@ -30,12 +43,19 @@ export function categoryForDocumentFormat(
 ): Exclude<ArtifactCategory, "all"> | null {
   switch (format) {
     case "docx":
+    case "doc":
+    case "rtf":
+    case "odt":
     case "md":
       return "documents";
     case "xlsx":
+    case "xls":
     case "csv":
+    case "ods":
       return "sheets";
     case "pptx":
+    case "ppt":
+    case "odp":
       return "slides";
     case "pdf":
       return "pdfs";
@@ -98,6 +118,7 @@ export function groupArtifactsByContainer(options: {
       readonly projectId: ProjectId;
       readonly title: string;
       readonly isDefaultChat: boolean;
+      readonly kind: NotebookKind;
       readonly documents: GeneratedDocument[];
     }
   >();
@@ -106,11 +127,16 @@ export function groupArtifactsByContainer(options: {
     if (!documentMatchesCategory(doc.format, options.category)) continue;
     const container = containerById.get(doc.projectId);
     const title = resolveArtifactContainerTitle(container);
+    const sourceMode = doc.sourceMode ?? container?.kind ?? "chat";
     if (needle.length > 0) {
       const matchesName = doc.fileName.toLowerCase().includes(needle);
       const matchesContainer = title.toLowerCase().includes(needle);
       const matchesFormat = doc.format.toLowerCase().includes(needle);
-      if (!matchesName && !matchesContainer && !matchesFormat) continue;
+      const matchesPath = doc.relativePath.toLowerCase().includes(needle);
+      const matchesMode = sourceMode.toLowerCase().includes(needle);
+      if (!matchesName && !matchesContainer && !matchesFormat && !matchesPath && !matchesMode) {
+        continue;
+      }
     }
 
     let bucket = grouped.get(doc.projectId);
@@ -119,6 +145,7 @@ export function groupArtifactsByContainer(options: {
         projectId: doc.projectId,
         title,
         isDefaultChat: container?.isDefaultChat ?? false,
+        kind: container?.kind ?? sourceMode,
         documents: [],
       };
       grouped.set(doc.projectId, bucket);

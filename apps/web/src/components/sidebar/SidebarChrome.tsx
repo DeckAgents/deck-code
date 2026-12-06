@@ -1,9 +1,19 @@
-import { ArrowLeftIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ChartNoAxesColumnIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  Code2Icon,
+  MessageSquareIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
+import { CHAT_SIDE_MODES, chatSideModeLabel } from "../../chat-side/mode/chatSideMode";
+import { useChatSideMode } from "../../chat-side/mode/useChatSideMode";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
@@ -14,6 +24,14 @@ import {
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
 import { Badge } from "../ui/badge";
+import {
+  Menu,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuRadioItemIndicator,
+  MenuTrigger,
+} from "../ui/menu";
 import {
   SidebarFooter,
   SidebarMenu,
@@ -107,17 +125,85 @@ export function SidebarBrandWidthProbe({
 
 function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   const gt = useGT();
+  const navigate = useNavigate();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const { available, mode, setMode } = useChatSideMode();
+
+  const triggerClassName = cn(
+    "relative z-10 ml-1 flex h-9 w-fit min-w-0 shrink-0 items-center gap-1.5 overflow-hidden rounded-md px-1.5 -mx-1.5 outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset md:ml-[var(--workspace-titlebar-content-left)]",
+    onBackdrop
+      ? "text-white hover:bg-white/10"
+      : "text-foreground hover:bg-sidebar-row-hover/60",
+  );
+
+  if (!available) {
+    return (
+      <Link
+        aria-label={gt("Deck Code home")}
+        className={cn(triggerClassName, "hidden md:flex")}
+        to="/"
+      >
+        <SidebarBrandMark />
+      </Link>
+    );
+  }
+
+  const handleSelectMode = (nextMode: string) => {
+    if (nextMode !== "chat" && nextMode !== "code") return;
+    if (nextMode !== mode) {
+      setMode(nextMode);
+      if (pathname !== "/customize" && pathname !== "/schedules" && pathname !== "/artifacts") {
+        void navigate({ to: "/" });
+      }
+    }
+  };
+
   return (
-    <Link
-      aria-label={gt("Deck Code home")}
-      className={cn(
-        "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-9 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
-        onBackdrop ? "text-white" : "text-foreground",
-      )}
-      to="/"
-    >
-      <SidebarBrandMark />
-    </Link>
+    <Menu>
+      <MenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={gt("Switch workspace mode ({mode})", {
+              mode: gt(chatSideModeLabel(mode)),
+            })}
+            className={cn(triggerClassName, "cursor-pointer")}
+          />
+        }
+      >
+        <SidebarBrandMark />
+        <span
+          className={cn(
+            "rounded px-1.5 py-0.5 text-2xs font-medium leading-none",
+            onBackdrop
+              ? "bg-white/15 text-white/90"
+              : "bg-sidebar-row-hover text-sidebar-muted-foreground",
+          )}
+        >
+          {gt(chatSideModeLabel(mode))}
+        </span>
+        <ChevronDownIcon className="size-3.5 shrink-0 opacity-60" aria-hidden />
+      </MenuTrigger>
+      <MenuPopup align="start" sideOffset={4}>
+        <MenuRadioGroup value={mode} onValueChange={handleSelectMode}>
+          {CHAT_SIDE_MODES.map((option) => (
+            <MenuRadioItem key={option} value={option}>
+              <span className="flex items-center gap-2">
+                {option === "chat" ? (
+                  <MessageSquareIcon className="size-4 shrink-0" aria-hidden />
+                ) : (
+                  <Code2Icon className="size-4 shrink-0" aria-hidden />
+                )}
+                <span className="flex-1">{gt(chatSideModeLabel(option))}</span>
+                <MenuRadioItemIndicator>
+                  <CheckIcon className="size-3.5" />
+                </MenuRadioItemIndicator>
+              </span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuPopup>
+    </Menu>
   );
 }
 

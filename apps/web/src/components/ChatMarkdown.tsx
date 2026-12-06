@@ -119,6 +119,7 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { recordVisitForThread } from "../browserHistoryStore";
+import { documentChipKindForFileName } from "../pierre-icons";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
 import {
   PreferredEditorEnvironmentRequiredError,
@@ -1012,6 +1013,10 @@ function useChatMarkdownState(
       mediaMimeTypeFromExtension(
         fileLinkMeta.basename.slice(fileLinkMeta.basename.lastIndexOf(".")),
       ) !== null;
+    // A built document already previews in the conversation, so a click reveals its file instead
+    // of opening a second, poorer preview in the work panel.
+    const revealDocumentInFileManager =
+      documentChipKindForFileName(fileLinkMeta.basename) !== undefined;
     const panelPath =
       fileLinkMeta.workspaceRelativePath ??
       (!canPreviewMedia && isHostPath(fileLinkMeta.filePath) ? fileLinkMeta.filePath : null);
@@ -1042,6 +1047,7 @@ function useChatMarkdownState(
         copyMarkdown={copyMarkdown}
         theme={resolvedTheme}
         threadRef={threadRef}
+        primaryAction={revealDocumentInFileManager ? "reveal" : undefined}
         onOpen={
           canOpenApp
             ? async () =>

@@ -58,6 +58,10 @@ import {
 } from "../workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 
+const isWorkspaceRootNotExistsError = Schema.is(WorkspacePaths.WorkspaceRootNotExistsError);
+const isMissingWorkspaceRootError = (error: ProjectOperationError): boolean =>
+  error.operation === "normalize-workspace" && isWorkspaceRootNotExistsError(error.cause);
+
 export interface ProjectCreateInput extends ProjectCreatePayload {
   readonly commandId: CommandId;
   readonly projectId: ProjectId;
@@ -718,7 +722,14 @@ export const make = Effect.gen(function* () {
 
   const bootstrap: ProjectService["Service"]["bootstrap"] = Effect.fn("ProjectService.bootstrap")(
     function* (input) {
-      const existing = yield* getByWorkspaceRoot(input.workspaceRoot);
+      const existing = yield* getByWorkspaceRoot(input.workspaceRoot).pipe(
+        Effect.catchTags({
+          ProjectOperationError: (error) =>
+            input.createWorkspaceRootIfMissing === true && isMissingWorkspaceRootError(error)
+              ? Effect.succeedNone
+              : Effect.fail(error),
+        }),
+      );
       if (Option.isSome(existing)) return { project: existing.value, created: false };
       return { project: yield* create(input), created: true };
     },
@@ -941,7 +952,12 @@ export const make = Effect.gen(function* () {
         DOCUMENTS_DIRECTORY_NAME,
         DEFAULT_CHAT_CONTAINER_FOLDER,
       );
-      const existingByRoot = yield* getByWorkspaceRoot(workspaceRoot);
+      const existingByRoot = yield* getByWorkspaceRoot(workspaceRoot).pipe(
+        Effect.catchTags({
+          ProjectOperationError: (error) =>
+            isMissingWorkspaceRootError(error) ? Effect.succeedNone : Effect.fail(error),
+        }),
+      );
       if (Option.isSome(existingByRoot)) {
         return existingByRoot.value;
       }

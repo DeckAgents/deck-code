@@ -13,7 +13,8 @@ import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 
 /**
  * Shared Download, Open in native app, and Open folder actions for generated documents.
- * Used by both the right-hand `DocumentPanel` and the `/artifacts` page row menus.
+ * Used by the inline document canvas, the right-hand `DocumentPanel`, and the `/artifacts`
+ * page row menus.
  */
 export function useDocumentFileActions(environmentId: EnvironmentId | null) {
   const fileContextMenu = useFileContextMenu(environmentId);

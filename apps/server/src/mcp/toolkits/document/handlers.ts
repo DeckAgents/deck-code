@@ -6,7 +6,7 @@ import * as DocumentStorage from "../../../documents/DocumentStorage.ts";
 import { ChatDocumentStore } from "../../../documents/ChatDocumentStore.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { readCaller, unavailable } from "../../threadAccess.ts";
+import { loadCaller, unavailable } from "../../threadAccess.ts";
 import { DocumentToolkit } from "./tools.ts";
 
 /**
@@ -17,7 +17,7 @@ import { DocumentToolkit } from "./tools.ts";
 const handlers = {
   create_document: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const context = yield* readCaller();
+      const context = yield* loadCaller();
       const caller = context.caller;
       if (caller === undefined) {
         return yield* new OrchestratorMcpFailure({
@@ -28,11 +28,15 @@ const handlers = {
       }
       const store = yield* ChatDocumentStore;
       const kind = yield* store.projectKind(caller.projectId).pipe(Effect.mapError(unavailable));
-      if (Option.getOrElse(kind, () => "code" as const) !== "chat") {
+      const isChatThread =
+        caller.workspaceMode === "chat" ||
+        Option.getOrElse(kind, () => "code" as const) === "chat";
+      const sourceMode = isChatThread ? ("chat" as const) : ("code" as const);
+      if (!isChatThread && input.format === "md") {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
           message:
-            "Documents are built in notebook chats. This project is a code project; its files stay in the repository.",
+            "Markdown files in code projects should be written directly to the repository instead of via create_document.",
         });
       }
       const projects = yield* ProjectService.ProjectService;
@@ -40,13 +44,17 @@ const handlers = {
       if (Option.isNone(project)) {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
-          message: "The notebook was not found.",
+          message: "The project or notebook was not found.",
         });
       }
       const storage = yield* DocumentStorage.DocumentStorage;
       const stored = yield* storage
         .build(
-          { projectId: caller.projectId, workspaceRoot: project.value.workspaceRoot },
+          {
+            projectId: caller.projectId,
+            workspaceRoot: project.value.workspaceRoot,
+            sourceMode,
+          },
           { ...input, threadId: caller.id },
         )
         .pipe(

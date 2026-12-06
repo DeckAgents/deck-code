@@ -3,11 +3,10 @@ import {
   parseScopedThreadKey,
   scopedThreadKey,
   scopeProjectRef,
-  scopeThreadRef,
 } from "@deckcode/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@deckcode/client-runtime/state/entities";
 import { visibilityParentKey } from "@deckcode/client-runtime/state/threads";
-import type { ScopedThreadRef, GeneratedDocument } from "@deckcode/contracts";
+import type { ScopedThreadRef } from "@deckcode/contracts";
 import * as Option from "effect/Option";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { T } from "gt-react";
@@ -18,8 +17,9 @@ import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundT
 import {
   conversationCapabilitiesForProject,
   ConversationCapabilitiesProvider,
+  NOTEBOOK_CONVERSATION_CAPABILITIES,
 } from "../chat-side/conversation/ConversationCapabilities";
-import { useDocumentPanelStore } from "../chat-side/panel/documentPanelStore";
+import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
@@ -154,19 +154,12 @@ export function ThreadRouteView({
     return null;
   })();
   const conversationProject = useProject(conversationProjectRef);
-  const conversationCapabilities = conversationCapabilitiesForProject(conversationProject);
-  // The thread whose chat-side panel state a `Created <file>` line opens into. Drafts keep
-  // their pre-allocated thread, so the capability survives the promotion redirect.
-  const panelThreadRef =
-    serverThreadRef ??
-    (draftSession !== null
-      ? scopeThreadRef(draftSession.environmentId, draftSession.threadId)
-      : draftRedirect);
-  const panelThreadKey = panelThreadRef === null ? null : scopedThreadKey(panelThreadRef);
-  const openPanelDocument = (document: GeneratedDocument) => {
-    if (panelThreadKey === null) return;
-    useDocumentPanelStore.getState().openDocument(panelThreadKey, document);
-  };
+  const { available: chatSideAvailable, mode: chatSideMode } = useChatSideMode();
+  const isChatThread =
+    conversationProject?.kind === "chat" || (chatSideAvailable && chatSideMode === "chat");
+  const conversationCapabilities = isChatThread
+    ? NOTEBOOK_CONVERSATION_CAPABILITIES
+    : conversationCapabilitiesForProject(conversationProject);
   // Cached detail can predate a tag or an archive, so while hiding an off-shell thread opens only
   // as the child of a loaded, visible parent (lineage never changes); anything else stays closed.
   const offShellBlocked =
@@ -274,14 +267,7 @@ export function ThreadRouteView({
   }
 
   return (
-    <ConversationCapabilitiesProvider
-      capabilities={conversationCapabilities}
-      onOpenDocument={
-        conversationCapabilities.kind === "notebook" && panelThreadKey !== null
-          ? openPanelDocument
-          : undefined
-      }
-    >
+    <ConversationCapabilitiesProvider capabilities={conversationCapabilities}>
       <SidebarInset
         className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
         inert={background}

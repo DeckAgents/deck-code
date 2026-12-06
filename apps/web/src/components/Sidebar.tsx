@@ -96,12 +96,9 @@ import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
-import { ChatsList } from "../chat-side/chats/ChatsList";
 import { useChatSideMode } from "../chat-side/mode/useChatSideMode";
-import { resolveNewChatTargetProject } from "../chat-side/notebooks/defaultChatContainer";
 import { NewNotebookDialog } from "../chat-side/notebooks/NewNotebookDialog";
 import { useCreateNotebook } from "../chat-side/notebooks/useCreateNotebook";
-import { useEnsureDefaultChatContainer } from "../chat-side/notebooks/useEnsureDefaultChatContainer";
 import {
   getProjectOrderKey,
   pickableProjectGroups,
@@ -971,7 +968,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { mode } = useChatSideMode();
   const createNotebook = useCreateNotebook();
-  const ensureDefaultChatContainer = useEnsureDefaultChatContainer();
   const [newNotebookOpen, setNewNotebookOpen] = useState(false);
   const [newNotebookPending, setNewNotebookPending] = useState(false);
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
@@ -1076,7 +1072,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ),
           ),
         );
-  const threads = useQuietThreadShells();
+  const allThreads = useQuietThreadShells();
+  const modeProjectKeys = new Set(
+    projectGroups.flatMap((group) =>
+      group.memberProjectRefs.map(
+        (projectRef) => `${projectRef.environmentId}:${projectRef.projectId}`,
+      ),
+    ),
+  );
+  const threads = allThreads.filter((thread) => {
+    const key = `${thread.environmentId}:${thread.projectId}` as const;
+    return modeProjectKeys.has(key) || !projectByKey.has(key);
+  });
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1279,7 +1286,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
         : scopedProjectGroups,
     keepEmptyFolders: (group) =>
-      scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+      scopedProjectGroups.length > 0 ||
+      (group.pinned && !group.archived) ||
+      (mode === "chat" && !group.archived && group.kind === "chat"),
   });
 
   const orderedThreadKeysRef = useRef(orderedThreadKeys);
@@ -2889,35 +2898,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     : null;
 
   const startConversation = () => {
-    if (mode === "chat") {
-      const currentProject =
-        newThreadContext.activeThread !== null
-          ? (projectByKey.get(
-              `${newThreadContext.activeThread.environmentId}:${newThreadContext.activeThread.projectId}`,
-            ) ?? null)
-          : newThreadContext.activeDraftThread !== null
-            ? (projectByKey.get(
-                `${newThreadContext.activeDraftThread.environmentId}:${newThreadContext.activeDraftThread.projectId}`,
-              ) ?? null)
-            : null;
-      const target = resolveNewChatTargetProject({
-        currentProject,
-        projects,
-        environmentId: primaryEnvironmentId,
-      });
-      if (isMobile) setOpenMobile(false);
-      if (target !== null) {
-        void handleNewThread(scopeProjectRef(target.environmentId, target.id));
-        return;
-      }
-      if (primaryEnvironmentId === null) return;
-      void ensureDefaultChatContainer(primaryEnvironmentId).then((projectRef) => {
-        if (projectRef !== null) {
-          void handleNewThread(projectRef);
-        }
-      });
-      return;
-    }
     const environmentId = scratchEnvironmentId(primaryEnvironmentId);
     if (environmentId === null) {
       openCommandPalette({ open: "new-thread-in" });
@@ -2957,46 +2937,45 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 void pickAndAddProjectFolder();
               }}
               newProjectPending={isPickingProjectFolder}
+              onNewNotebook={() => {
+                if (isMobile) setOpenMobile(false);
+                setNewNotebookOpen(true);
+              }}
+              newNotebookPending={newNotebookPending}
             />
           </SidebarGroup>
         }
       >
         <SidebarGroup className="flex-1" role="presentation">
-          {mode === "chat" ? (
-            <ChatsList
-              projects={projects}
-              threads={listedThreads}
-              delegatedUnderParent={delegatedUnderParent}
-              activeThreadKey={routeRowThreadKey}
-              renamingThreadKey={renamingThreadKey}
-              renamingTitle={renamingTitle}
-              newNotebookPending={newNotebookPending}
-              onNewNotebook={() => {
-                if (isMobile) setOpenMobile(false);
-                setNewNotebookOpen(true);
-              }}
-              onSelectThread={(threadRef) => {
-                void navigateToThread(threadRef);
-              }}
-              onStartRename={startThreadRename}
-              onRenameTitleChange={setRenamingTitle}
-              onCommitRename={commitThreadRename}
-              onCancelRename={cancelThreadRename}
-              onDeleteThread={deleteThread}
-            />
-          ) : (
-            <>
-              {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
-              {!hasProjectFolders &&
-              visibleDraftSessionCount === 0 &&
-              pinnedThreads.length +
-                activeThreads.length +
-                workingThreads.length +
-                snoozedThreads.length ===
-                0 &&
-              (settledCount === 0 || scopedProjectGroups.length > 0) ? (
-                <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
-                  {projects.length === 0 ? (
+          {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
+            {!hasProjectFolders &&
+            visibleDraftSessionCount === 0 &&
+            pinnedThreads.length +
+              activeThreads.length +
+              workingThreads.length +
+              snoozedThreads.length ===
+              0 &&
+            (settledCount === 0 || scopedProjectGroups.length > 0) ? (
+              <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
+                {projectGroups.length === 0 ? (
+                  mode === "chat" ? (
+                    <>
+                      <span>
+                        <T>No notebooks yet</T>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isMobile) setOpenMobile(false);
+                          setNewNotebookOpen(true);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                      >
+                        <PlusIcon className="-mx-0.5 size-3" />
+                        <T>New notebook</T>
+                      </button>
+                    </>
+                  ) : (
                     <>
                       <span>
                         <T>No projects yet</T>
@@ -3010,7 +2989,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         <T>Add project</T>
                       </button>
                     </>
-                  ) : scopedProjectGroups.length > 0 ? (
+                  )
+                ) : scopedProjectGroups.length > 0 ? (
                     <>
                       <span>
                         {settledCount > 0
@@ -3030,7 +3010,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onClick={() => setProjectScopeKeys([])}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                       >
-                        <T>Show all projects</T>
+                        {mode === "chat" ? (
+                          <T>Show all notebooks</T>
+                        ) : (
+                          <T>Show all projects</T>
+                        )}
                       </button>
                     </>
                   ) : (
@@ -3215,11 +3199,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             items.push(
                               <SidebarSectionLabel
                                 key="projects-section"
-                                label={gt("Projects")}
+                                label={gt(mode === "chat" ? "Notebooks" : "Projects")}
                                 action={{
-                                  label: gt("Add project"),
+                                  label: gt(mode === "chat" ? "New notebook" : "Add project"),
                                   icon: <PlusIcon className="size-3.5" aria-hidden />,
-                                  onClick: openAddProjectCommandPalette,
+                                  onClick:
+                                    mode === "chat"
+                                      ? () => {
+                                          if (isMobile) setOpenMobile(false);
+                                          setNewNotebookOpen(true);
+                                        }
+                                      : openAddProjectCommandPalette,
                                 }}
                               />,
                             );
@@ -3250,9 +3240,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             items.push(
                               <SidebarSectionLabel
                                 key="conversations-section"
-                                label={gt("Conversations")}
+                                label={gt(mode === "chat" ? "Chats" : "Conversations")}
                                 action={{
-                                  label: gt("New conversation"),
+                                  label: gt(mode === "chat" ? "New chat" : "New conversation"),
                                   icon: <PlusIcon className="size-3.5" aria-hidden />,
                                   onClick: startConversation,
                                 }}
@@ -3408,8 +3398,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   </ul>
                 </SortableContext>
               </DndContext>
-            </>
-          )}
         </SidebarGroup>
       </SidebarContent>
       <SidebarChromeFooter />

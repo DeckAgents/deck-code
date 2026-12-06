@@ -4,6 +4,7 @@ import * as TerminalManager from "../terminal/Manager.ts";
 import { resolveProjectSettings } from "@deckcode/shared/projectSettings";
 import {
   CommandId,
+  isNotebookProject,
   type ChatAttachment,
   type MessageId,
   type ModelSelection,
@@ -113,6 +114,7 @@ export interface ThreadLaunchInput {
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
+  readonly workspaceMode?: import("@deckcode/contracts").NotebookKind;
   readonly workspaceStrategy: ThreadLaunchWorkspaceStrategy;
   readonly initialMessage?: ThreadLaunchInitialMessage;
   readonly importedNativeThread?: {
@@ -954,7 +956,8 @@ const make = Effect.gen(function* () {
       }
 
       // Do not rewrite reused worktrees; that could undo the original branch rename.
-      if (reused === undefined) {
+      // Notebook threads have no checkout, so skip dispatching an empty workspace update.
+      if (reused === undefined && !(isNotebookProject(project) && branch === null && worktreePath === null)) {
         yield* threads
           .dispatch({
             type: "thread.metadata.update",
@@ -1576,6 +1579,9 @@ const make = Effect.gen(function* () {
                 modelSelection: input.modelSelection,
                 runtimeMode: input.runtimeMode,
                 interactionMode: input.interactionMode,
+                ...(input.workspaceMode === undefined
+                  ? {}
+                  : { workspaceMode: input.workspaceMode }),
                 branch: initialBranch,
                 worktreePath: initialWorktreePath,
                 ...(input.importedNativeThread === undefined

@@ -24,6 +24,7 @@ import {
 import { useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
+import { useChatSideMode } from "../../chat-side/mode/useChatSideMode";
 import { useEnsureDefaultChatContainer } from "../../chat-side/notebooks/useEnsureDefaultChatContainer";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useProjects, useVisibleThreadShells } from "../../state/entities";
@@ -76,6 +77,8 @@ interface EditorState {
   readonly task: ScheduledTask | null;
   readonly timeZone: string | undefined;
   readonly presetFrequency?: ScheduleFrequency | undefined;
+  readonly presetTitle?: string | undefined;
+  readonly presetPrompt?: string | undefined;
   readonly fromChat?: boolean | undefined;
 }
 
@@ -229,6 +232,8 @@ function ScheduleTaskRow({
 export function SchedulesPage() {
   const gt = useGT();
   const messages = useMessages();
+  const { available: chatSideAvailable, mode: chatSideMode } = useChatSideMode();
+  const chatMode = chatSideAvailable && chatSideMode === "chat";
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const connectedIds = useConnectedEnvironmentIds();
   const projects = useProjects();
@@ -310,6 +315,8 @@ export function SchedulesPage() {
 
   const openNewTask = (options?: {
     readonly presetFrequency?: ScheduleFrequency;
+    readonly presetTitle?: string;
+    readonly presetPrompt?: string;
     readonly fromChat?: boolean;
   }) => {
     if (!targetEnvironmentId) return;
@@ -325,6 +332,8 @@ export function SchedulesPage() {
       task: null,
       timeZone: targetTimeZone,
       presetFrequency: options?.presetFrequency,
+      presetTitle: options?.presetTitle,
+      presetPrompt: options?.presetPrompt,
       fromChat: options?.fromChat,
     });
   };
@@ -419,6 +428,59 @@ export function SchedulesPage() {
             />
           ) : null}
 
+          {needle.length === 0 && chatMode ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground text-xs font-medium">
+                <T>Quick templates:</T>
+              </span>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() =>
+                  openNewTask({
+                    presetFrequency: "daily",
+                    presetTitle: gt("Morning briefing"),
+                    presetPrompt: gt(
+                      "Give me a concise morning briefing: key priorities, open tasks, and anything I should follow up on today.",
+                    ),
+                  })
+                }
+              >
+                <T>Morning briefing</T>
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() =>
+                  openNewTask({
+                    presetFrequency: "weekly",
+                    presetTitle: gt("Weekly recap"),
+                    presetPrompt: gt(
+                      "Summarize what I worked on this week and draft a short list of next week's priorities.",
+                    ),
+                  })
+                }
+              >
+                <T>Weekly recap</T>
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() =>
+                  openNewTask({
+                    presetFrequency: "daily",
+                    presetTitle: gt("Topic digest"),
+                    presetPrompt: gt(
+                      "Search for the latest updates on [topic] and summarize the 3 most important takeaways.",
+                    ),
+                  })
+                }
+              >
+                <T>Topic digest</T>
+              </Button>
+            </div>
+          ) : null}
+
           {anyLoading && allRows.length === 0 ? (
             <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
               <Spinner className="mr-2 size-4" />
@@ -498,6 +560,8 @@ export function SchedulesPage() {
           task={editor.task}
           timeZone={editor.timeZone}
           presetFrequency={editor.presetFrequency}
+          presetTitle={editor.presetTitle}
+          presetPrompt={editor.presetPrompt}
           fromChat={editor.fromChat}
           recentChats={recentChatsForTarget}
           onClose={() => setEditor(null)}
