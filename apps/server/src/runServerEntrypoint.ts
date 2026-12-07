@@ -5,6 +5,7 @@ import * as NetService from "@deckcode/shared/Net";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import packageJson from "../package.json" with { type: "json" };
 import * as AutomaticPort from "./automaticPort.ts";
 import { awaitServiceLauncherStop } from "./cloud/serviceLauncherClient.ts";
 import * as ServerConfig from "./config.ts";
@@ -18,6 +19,10 @@ const layerServerRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, 
 
 const runServerProgram = Effect.fnUntraced(function* (argv: ReadonlyArray<string>) {
   const { runServer } = yield* Effect.promise(() => import("./server.ts"));
+  if (argv.includes("--version")) {
+    process.stdout.write(`${packageJson.version}\n`);
+    return;
+  }
   const flags = parseServerStartupArgs(argv);
   const selectAutomaticPort = yield* AutomaticPort.make.pipe(Effect.provide(ProcessRunner.layer));
   const config = yield* resolveServerConfig(flags, {
