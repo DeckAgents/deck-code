@@ -944,6 +944,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
     data: true,
     size: true,
   };
+  // A streamed reply reveals characters every frame, so the animated end-follow
+  // would restart on each growth and never settle, which reads as a stuck
+  // scroll. The instant follow clamps the scroll during the same layout pass.
+  const replyTextStreaming = timelineEntries.some(
+    (entry) =>
+      entry.kind === "message" && entry.message.role === "assistant" && entry.message.streaming,
+  );
 
   const refreshMinimap = useStableCallback(() => {
     const state = listRef.current?.getState?.();
@@ -1528,7 +1535,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 !liveFollowEnabled ||
                 fullscreenAppRowId !== null
                   ? false
-                  : isWorking && !syncing && !prefersReducedMotion && settlingListIdentity === null
+                  : isWorking &&
+                      !syncing &&
+                      !prefersReducedMotion &&
+                      settlingListIdentity === null &&
+                      !replyTextStreaming
                     ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
                     : TIMELINE_MAINTAIN_SCROLL_AT_END
               }

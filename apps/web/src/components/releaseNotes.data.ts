@@ -72,6 +72,49 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.23": {
+      version: "0.2.23",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "Replies stream in character by character, Markdown fences show their formatted result, and formulas typeset again.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Replies type themselves out")),
+          description: m(
+            msg(
+              "Assistant messages now reveal text one character at a time with the launch survey's soft fade, and the timeline follows along without stalling. Reduced Motion shows each reply immediately.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Markdown fences read as Markdown")),
+          description: m(
+            msg(
+              "A ```markdown block renders as formatted text instead of highlighted source, with a toggle to inspect the raw source and copy it.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Formulas type again")),
+          description: m(
+            msg(
+              "LaTeX math renders everywhere Markdown does: replies, streamed text, file previews and formatted fences. A leftover saved preference can no longer hide it.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Code blocks stay settled")),
+          description: m(
+            msg(
+              "Code, diagrams and math keep their own whole-block reveal while prose types out, and replies you already saw never replay their animation.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.22": {
       version: "0.2.22",
       dateLabel: m(msg("December 2026")),

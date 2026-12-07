@@ -210,6 +210,9 @@ import { matchInlineSkills } from "@deckcode/shared/inlineSkills";
 import { collectComposerModelMentions } from "@deckcode/client-runtime/composer-model-mentions";
 import { splitMarkdownBlocks } from "./chat/markdownStreamBlocks";
 import { MarkdownMermaidCodeBlock } from "./chat/MarkdownMermaidCodeBlock";
+import { MarkdownMarkdownCodeBlock } from "./chat/MarkdownMarkdownCodeBlock";
+import { wrapStreamingCharacters } from "./chat/markdownStreamingChars";
+import { useStreamingTextReveal } from "./chat/useStreamingTextReveal";
 import { DeckUiBlock } from "./chat/DeckUiBlock";
 import { readDeckUiSpec } from "./chat/deckUiSpec";
 import { MarkdownTable } from "./chat/MarkdownTable";
@@ -795,7 +798,6 @@ function useChatMarkdownState(
   const openDeferredMarkdownLink = useOpenLink(threadRef);
   // Subscribe so hydrated settings apply before the anchor synchronously decides whether to intercept _blank.
   const linkTargetPreference = useClientSettings((settings) => settings.browserLinkTarget);
-  const mathEnabled = useClientSettings((settings) => settings.mathRenderingEnabled);
   // Keyed by the file links found, not the text, so streamed text that adds none keeps the
   // renderer context, and every block reading it, unchanged.
   // A template literal marks the key as a string, so the compiler memoizes the maps on its value.
@@ -1109,7 +1111,6 @@ function useChatMarkdownState(
     workspaceMutationId,
     inlineCodeFileLinkMetaByText,
     inline,
-    mathEnabled,
     isStreaming,
     linkTargetPreference,
     markdownFileLinkMetaByHref,
@@ -1148,6 +1149,12 @@ const ChatMarkdownRendererContext = React.createContext<
 
 // Isolate streamed source text from the renderer context; only offset-based renderers need it.
 const ChatMarkdownTextContext = React.createContext("");
+
+// Renders a formatted `markdown` fence's source with the enclosing block's renderer and context.
+// `cache` is false while the fence streams, so its prefixes never fill the parse cache.
+type ChatMarkdownFormattedMarkdownRenderer = (source: string, cache: boolean) => ReactNode;
+const ChatMarkdownFormattedMarkdownContext =
+  React.createContext<ChatMarkdownFormattedMarkdownRenderer | null>(null);
 
 // A quote card is a block. These say nothing else shares its paragraph or list item on that side.
 const LIST_MARKER = String.raw`(?:[-*+]|\d+[.)])[ \t]+`;
@@ -1857,6 +1864,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       ChatMarkdownRendererContext,
     );
     const text = use(ChatMarkdownTextContext);
+    const renderFormattedMarkdown = use(ChatMarkdownFormattedMarkdownContext);
     const codeBlock = extractCodeBlock(children);
     if (!codeBlock) {
       return <pre {...props}>{children}</pre>;
@@ -1908,6 +1916,20 @@ const CHAT_MARKDOWN_COMPONENTS = {
         >
           {highlightedCode}
         </MarkdownMermaidCodeBlock>
+      );
+    }
+    // A markdown fence reads as the document it describes, not as highlighted source.
+    if (renderFormattedMarkdown && /^(?:md|markdown)$/i.test(language)) {
+      return (
+        <MarkdownMarkdownCodeBlock
+          code={codeBlock.code}
+          fenceTitle={fenceTitle}
+          theme={resolvedTheme}
+          isStreaming={isStreaming && !isClosedCodeFence(node, text, codeBlock.code)}
+          renderMarkdown={renderFormattedMarkdown}
+        >
+          {highlightedCode}
+        </MarkdownMarkdownCodeBlock>
       );
     }
     return (
@@ -2074,11 +2096,14 @@ const MarkdownSource = memo(function MarkdownSource({
   text,
   markdown,
   cache,
+  formatFences = true,
 }: {
   text: string;
   markdown: WordsHastOptions;
   /** The text will not change again; streamed text would only fill the cache with prefixes. */
   cache: boolean;
+  /** A formatted `markdown` fence renders its own fences as code, so nesting stops at one level. */
+  formatFences?: boolean;
 }) {
   const render = markdownRenderer(markdown);
   const entry = render.parse(text);
@@ -2087,12 +2112,43 @@ const MarkdownSource = memo(function MarkdownSource({
     if (cache) render.remember(text, entry);
   }, [render, text, entry, cache]);
   const islandState = use(ChatMarkdownRendererContext);
+  const formattedRenderer = formatFences
+    ? (source: string, cache: boolean) => (
+        <MarkdownSource text={source} markdown={markdown} cache={cache} formatFences={false} />
+      )
+    : null;
   return (
-    <ChatMarkdownTextContext value={text}>
-      {islandState
-        ? renderHastWithIslands(entry.tree, markdownIslandOptions(islandState))
-        : render.element(entry)}
-    </ChatMarkdownTextContext>
+    <ChatMarkdownFormattedMarkdownContext value={formattedRenderer}>
+      <ChatMarkdownTextContext value={text}>
+        {islandState
+          ? renderHastWithIslands(entry.tree, markdownIslandOptions(islandState))
+          : render.element(entry)}
+      </ChatMarkdownTextContext>
+    </ChatMarkdownFormattedMarkdownContext>
+  );
+});
+
+/**
+ * The growing tail of a streamed reply: same renderer and context as `MarkdownSource`,
+ * but every prose character carries the onboarding fade, and React mounts only the
+ * characters appended since the previous tick.
+ */
+const StreamingMarkdownSource = memo(function StreamingMarkdownSource({
+  text,
+  markdown,
+}: {
+  text: string;
+  markdown: WordsHastOptions;
+}) {
+  const render = markdownRenderer(markdown);
+  const entry = { tree: wrapStreamingCharacters(render.parse(text).tree) };
+  const formattedRenderer = (source: string, cache: boolean) => (
+    <MarkdownSource text={source} markdown={markdown} cache={cache} formatFences={false} />
+  );
+  return (
+    <ChatMarkdownFormattedMarkdownContext value={formattedRenderer}>
+      <ChatMarkdownTextContext value={text}>{render.element(entry)}</ChatMarkdownTextContext>
+    </ChatMarkdownFormattedMarkdownContext>
   );
 });
 
@@ -2115,25 +2171,32 @@ function ChatMarkdown({
   useEffect(() => {
     if (isStreaming && streamingId !== undefined) shownStreamingIds.add(streamingId);
   }, [isStreaming, streamingId]);
+  // A reply shown before (thread switch, virtualized scroll) mounts complete; only live text types out,
+  // and inline markdown (labels) would wrap characters inside controls, so it shows as it arrives.
+  const reveal = useStreamingTextReveal(text, isStreaming === true && !inline && !remounted);
+  const displayedText = reveal.text;
   // Streaming re-renders only the last block; offsets for task edits, and extensions that read
   // the whole message, need the whole text.
   const streamingBlocks =
     props.isStreaming === true && !inline && extensions === NO_EXTENSIONS && !props.onTaskListChange
-      ? (splitMarkdownBlocks(text) ?? [text])
+      ? (splitMarkdownBlocks(displayedText) ?? [displayedText])
       : null;
   const { componentState, handleCopy, markdownRef, localMediaPreview, closeLocalMediaPreview } =
-    useChatMarkdownState({ text, inline, ...props }, streamingBlocks);
+    useChatMarkdownState({ text: displayedText, inline, ...props }, streamingBlocks);
   const Root = inline ? "span" : "div";
   const bindMarkdownRef = (node: HTMLElement | null) => {
     markdownRef.current = node;
   };
   const markdown = wordsOptions(extensions, {
-    math: componentState.mathEnabled,
+    // Math typesets wherever Markdown renders. The old opt-in preference has no control anymore, so a
+    // stored `false` would silently disable formulas forever; the parser already skips messages
+    // without TeX delimiters.
+    math: true,
     breaks: lineBreaks,
     escapeHtml: !parseRawHtml,
-    insights: renderInsights && text.includes("★ Insight"),
+    insights: renderInsights && displayedText.includes("★ Insight"),
   });
-  const blocks = streamingBlocks ?? [text];
+  const blocks = streamingBlocks ?? [displayedText];
 
   return (
     <Root
@@ -2150,16 +2213,26 @@ function ChatMarkdown({
       onCopy={handleCopy}
     >
       <ChatMarkdownRendererContext value={componentState}>
-        {blocks.map((source, index) => (
-          <MarkdownSource
-            // oxlint-disable-next-line react/no-array-index-key -- streamed blocks only change at the end
-            key={index}
-            text={source}
-            markdown={markdown}
-            // Every block before the last is finished, so its parse can be reused.
-            cache={!props.isStreaming || index < blocks.length - 1}
-          />
-        ))}
+        {blocks.map((source, index) => {
+          const last = index === blocks.length - 1;
+          return reveal.revealing && last ? (
+            <StreamingMarkdownSource
+              // oxlint-disable-next-line react/no-array-index-key -- streamed blocks only change at the end
+              key={index}
+              text={source}
+              markdown={markdown}
+            />
+          ) : (
+            <MarkdownSource
+              // oxlint-disable-next-line react/no-array-index-key -- streamed blocks only change at the end
+              key={index}
+              text={source}
+              markdown={markdown}
+              // Every block before the last is finished, so its parse can be reused.
+              cache={!props.isStreaming || !last}
+            />
+          );
+        })}
       </ChatMarkdownRendererContext>
       {localMediaPreview ? (
         <ExpandedImageDialog preview={localMediaPreview} onClose={closeLocalMediaPreview} />
