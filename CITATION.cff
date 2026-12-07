@@ -5,7 +5,6 @@ type: software
 authors:
   - name: "Deck Code Contributors"
 repository-code: "https://github.com/ianimatethings12-stack/deck-code"
-url: "https://deckcode.app"
 license: MIT
 version: "0.2.21"
 date-released: "2026-12-07"
