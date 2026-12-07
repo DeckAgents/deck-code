@@ -27,7 +27,7 @@ export const organizationJsonLd = (): JsonLd => ({
   name: "Deck Code Inc",
   url: SITE_ORIGIN,
   logo: absoluteUrl("/apple-touch-icon.png"),
-  sameAs: ["https://github.com/deckcode"],
+  sameAs: ["https://github.com/ianimatethings12-stack/deck-code"],
 });
 
 export const websiteJsonLd = (): JsonLd => ({

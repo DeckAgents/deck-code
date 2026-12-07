@@ -1,6 +1,30 @@
 {
   "name": "@deckcode/monorepo",
   "private": true,
+  "description": "Local-first, open-source AI coding workspace and multi-agent orchestrator across Desktop, Web, and Mobile.",
+  "keywords": [
+    "acp",
+    "ai-coding-agent",
+    "ai-workspace",
+    "claude-code",
+    "codex",
+    "cursor",
+    "electron",
+    "git-worktree",
+    "local-first",
+    "multi-agent",
+    "opencode",
+    "typescript"
+  ],
+  "homepage": "https://deckcode.app",
+  "bugs": {
+    "url": "https://github.com/ianimatethings12-stack/deck-code/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ianimatethings12-stack/deck-code.git"
+  },
   "type": "module",
   "scripts": {
     "prepare": "vp config --no-agent",

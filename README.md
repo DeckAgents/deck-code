@@ -1,12 +1,15 @@
 <div align="center">
-  <img src="assets/prod/deck-black-web-icon-192x192.png" alt="Deck Code Logo" width="96" height="96" />
-  <h1>Deck Code</h1>
+  <img src="assets/prod/deck-black-web-icon-192x192.png" alt="Deck Code — Open-Source AI Coding Workspace Logo" width="96" height="96" />
+  <h1>Deck Code — Local-First AI Coding Workspace &amp; Multi-Agent Orchestrator</h1>
   <p>
-    <strong>A multi-provider AI coding workspace across Desktop, Web, and Mobile.</strong>
+    <strong>Run Claude Code, Codex, Cursor, OpenCode, and ACP coding agents from one unified Desktop, Web, and Mobile app.</strong>
   </p>
   <p>
+    <a href="https://github.com/ianimatethings12-stack/deck-code/releases/latest"><img src="https://img.shields.io/github/v/release/ianimatethings12-stack/deck-code?label=Release&color=blue" alt="Latest Release" /></a>
+    <a href="https://github.com/ianimatethings12-stack/deck-code/stargazers"><img src="https://img.shields.io/github/stars/ianimatethings12-stack/deck-code?style=flat" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
     <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome" /></a>
+    <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-Monorepo-3178C6.svg" alt="TypeScript Monorepo" /></a>
     <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-26.13.1-339933.svg" alt="Node.js 26.13.1" /></a>
     <a href="https://pnpm.io/"><img src="https://img.shields.io/badge/pnpm-12.14.0-F69220.svg" alt="pnpm 12.14.0" /></a>
   </p>
@@ -14,18 +17,48 @@
 
 ---
 
+## Table of Contents
+
+- [Overview](#overview)
+- [Supported AI Providers & Agents](#supported-ai-providers--agents)
+- [Key Features](#key-features)
+- [Repository Structure](#repository-structure)
+- [Prerequisites](#prerequisites)
+- [Getting Started](#getting-started)
+- [Common Scripts](#common-scripts)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+
 ## Overview
 
-**Deck Code** (`@deckcode/monorepo`) is an open-source, multi-provider AI development environment and orchestration platform. It brings together local and remote coding agents, git worktree management, source control and issue tracker integrations, and native desktop/mobile/web clients in a single TypeScript monorepo.
+**Deck Code** (`@deckcode/monorepo`) is an open-source, local-first AI coding workspace and multi-agent orchestration platform built with TypeScript, Effect, Electron, and React. It gives developers a single interface across **Desktop**, **Web**, and **Mobile** to orchestrate coding agents, manage isolated **Git worktrees**, review diffs and pull requests, connect issue trackers, and switch seamlessly between **Chat** and **Code** workflows.
 
-## Features
+## Supported AI Providers & Agents
 
-- **Multi-Provider AI Orchestration** — Modular provider packages supporting ACP, Cursor, OpenCode, OpenAI-compatible endpoints, Grok, Kiro, Muse, Pi, and more.
-- **Cross-Platform Clients** — Electron desktop app (`apps/desktop`), React web client (`apps/web`), mobile client (`apps/mobile`), and Node.js server (`apps/server`).
-- **Source Control Integrations** — Built-in support for GitHub, GitLab, Bitbucket, Azure DevOps, Forgejo, and more.
-- **Issue Tracker & Secret Integrations** — Connect Linear and Jira issue trackers, plus 1Password and other secret providers.
-- **Remote Environments** — Connect to remote machines over SSH and Tailscale.
-- **Native Resource Monitor** — Rust-based system resource monitor (`native/resource-monitor`).
+Deck Code uses modular provider packages so you can run, compare, and switch between coding agents and models without lock-in:
+
+| Provider / Protocol        | Package                                                                 | Capabilities                                 |
+| -------------------------- | ----------------------------------------------------------------------- | -------------------------------------------- |
+| **ACP & ACP Registry**     | `packages/provider-acp`, `packages/provider-acp-registry`               | Agent Client Protocol harnesses & discovery  |
+| **Claude Code**            | `@anthropic-ai/claude-agent-sdk`                                        | Anthropic Claude agent orchestration         |
+| **Codex**                  | `packages/effect-codex-app-server`                                      | OpenAI Codex app-server integration          |
+| **Cursor**                 | `packages/provider-cursor`                                              | Cursor Agent SDK integration                 |
+| **OpenCode**               | `packages/provider-opencode`                                            | OpenCode SDK & local/remote agent sessions   |
+| **Grok**                   | `packages/provider-grok`                                                | Grok coding & chat provider                  |
+| **Kiro / Muse / Pi / Fx**  | `packages/provider-kiro`, `provider-muse`, `provider-pi`, `provider-fx` | Specialized & multi-harness agent providers  |
+| **OpenAI-Compatible APIs** | `packages/provider-openai-compatible`                                   | Custom, self-hosted, and local LLM endpoints |
+
+## Key Features
+
+- **Chat & Code Workspace Modes** — Switch cleanly in the sidebar between **Chat** mode (notebooks, inline document previews, schedules, artifacts) and **Code** mode (multi-repo Git worktrees, side-by-side diff viewer, integrated terminal, PR & issue workflows).
+- **Isolated Git Worktree Orchestration** — Spin up parallel agent tasks in dedicated Git worktrees so concurrent edits never collide.
+- **Cross-Platform Clients** — Native Electron desktop app (`apps/desktop`), React web client (`apps/web`), mobile client (`apps/mobile`), and Node.js backend server (`apps/server`).
+- **Source Control Integrations** — Built-in support for GitHub, GitLab, Bitbucket, Azure DevOps, Forgejo, GitCafe, and TanStack Source.
+- **Issue Trackers & Secret Management** — Connect Linear and Jira issue trackers (`packages/issue-tracker-*`) alongside 1Password and modular secret providers (`packages/secret-provider-*`).
+- **Conversation Imports & Artifact Indexing** — Scan and import sessions from Claude, Claude Cowork, ChatGPT, Antigravity, OpenCode, Kilo Code, and Grok Build, with automatic indexing for documents, spreadsheets, slides, and PDFs.
+- **Remote Environments** — Connect to remote machines and headless dev servers over SSH (`packages/ssh`) and Tailscale (`packages/tailscale`).
+- **Native System Resource Monitor** — Lightweight Rust-based CPU, memory, and process monitor (`native/resource-monitor`).
 
 ## Repository Structure
 
@@ -33,18 +66,20 @@
 deck-code/
 ├── apps/
 │   ├── desktop/          # Electron desktop application (@deckcode/desktop)
-│   ├── marketing/        # Marketing & landing site (@deckcode/marketing)
+│   ├── marketing/        # Astro marketing & landing site (@deckcode/marketing)
 │   ├── mobile/           # Mobile client application
 │   ├── server/           # Backend server & orchestration runtime (deck)
-│   └── web/              # Web frontend application
+│   └── web/              # React web frontend application (@deckcode/web)
 ├── packages/
 │   ├── client-runtime/   # Shared client runtime & operations
 │   ├── contracts/        # Shared RPC, IPC, and domain contracts
-│   ├── provider-*/       # AI provider integrations (ACP, Cursor, OpenCode, etc.)
+│   ├── effect-acp/       # Effect-based ACP runtime
+│   ├── effect-codex-app-server/ # Effect-based Codex app server
+│   ├── provider-*/       # AI provider integrations (ACP, Cursor, OpenCode, Grok, Kiro, Muse, Pi, etc.)
 │   ├── secret-provider-*/# Secret management integrations (1Password, etc.)
-│   ├── source-control-*/ # Git hosting integrations (GitHub, GitLab, Bitbucket, etc.)
+│   ├── source-control-*/ # Git hosting integrations (GitHub, GitLab, Bitbucket, Azure DevOps, Forgejo)
 │   ├── issue-tracker-*/  # Issue tracker integrations (Jira, Linear)
-│   ├── shared/           # Shared utilities
+│   ├── shared/           # Shared utilities & markdown pipeline
 │   ├── ssh/              # SSH launcher & remote helpers
 │   └── tailscale/        # Tailscale networking helpers
 ├── native/
@@ -57,7 +92,7 @@ deck-code/
 ## Prerequisites
 
 - **Node.js**: `26.13.1` (see `engines` in [`package.json`](package.json))
-- **pnpm**: `12.14.0` (`corepack enable` or install via `npm i -g pnpm@12.14.0`)
+- **pnpm**: `12.14.0` (`corepack enable` or `npm i -g pnpm@12.14.0`)
 - **Rust / Cargo** _(optional)_: Required only when building `native/resource-monitor`
 
 ## Getting Started

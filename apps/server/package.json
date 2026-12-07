@@ -1,6 +1,23 @@
 {
   "name": "deck",
   "version": "0.2.21",
+  "description": "Local-first server and multi-provider AI agent orchestration runtime for Deck Code.",
+  "keywords": [
+    "acp",
+    "ai-coding-agent",
+    "claude-code",
+    "codex",
+    "cursor",
+    "deck-code",
+    "local-first",
+    "multi-agent",
+    "opencode",
+    "orchestration"
+  ],
+  "homepage": "https://deckcode.app",
+  "bugs": {
+    "url": "https://github.com/ianimatethings12-stack/deck-code/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

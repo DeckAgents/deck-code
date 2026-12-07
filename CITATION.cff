@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+title: "Deck Code: Local-First AI Coding Workspace & Multi-Agent Orchestrator"
+message: "If you use Deck Code in your work, please cite it using the metadata from this file."
+type: software
+authors:
+  - name: "Deck Code Contributors"
+repository-code: "https://github.com/ianimatethings12-stack/deck-code"
+url: "https://deckcode.app"
+license: MIT
+version: "0.2.21"
+date-released: "2026-12-07"
+keywords:
+  - ai-coding-agent
+  - ai-workspace
+  - multi-agent-orchestration
+  - claude-code
+  - codex
+  - cursor
+  - opencode
+  - agent-client-protocol
+  - local-first
+  - typescript
+  - electron
