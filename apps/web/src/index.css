@@ -303,6 +303,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --color-sidebar-row-active: var(--sidebar-row-active);
   --color-sidebar-row-selected: var(--sidebar-row-selected);
   --color-sidebar-border: var(--contrast-sidebar-border);
+  --color-mode-switch-track: var(--mode-switch-track);
+  --color-mode-switch-thumb: var(--mode-switch-thumb);
+  --color-mode-switch-thumb-border: var(--mode-switch-thumb-border);
+  --color-mode-switch-foreground: var(--mode-switch-foreground);
+  --color-mode-switch-muted-foreground: var(--mode-switch-muted-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -1050,6 +1055,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
   --sidebar-row-selected: #e8e0d2;
   --sidebar-border: #e6dfd8;
   --sidebar-stage-fade: var(--sidebar);
+  --mode-switch-track: color-mix(in srgb, var(--sidebar-foreground) 6%, var(--sidebar));
+  --mode-switch-thumb: #ffffff;
+  --mode-switch-thumb-border: color-mix(in srgb, var(--sidebar-foreground) 10%, transparent);
+  --mode-switch-foreground: var(--sidebar-foreground);
+  --mode-switch-muted-foreground: color-mix(
+    in srgb,
+    var(--sidebar-muted-foreground) 80%,
+    transparent
+  );
   --code-background: #f5f0e8;
   --code-foreground: #141413;
   --terminal-background: #181715;
@@ -1116,6 +1130,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(deck-mob
     --sidebar-row-selected: #35322d;
     --sidebar-border: rgba(250, 249, 245, 0.1);
     --sidebar-stage-fade: var(--sidebar);
+    --mode-switch-track: color-mix(in srgb, var(--sidebar-foreground) 6%, var(--sidebar));
+    --mode-switch-thumb: color-mix(in srgb, var(--sidebar-foreground) 13%, var(--sidebar));
+    --mode-switch-thumb-border: color-mix(in srgb, var(--sidebar-foreground) 10%, transparent);
+    --mode-switch-foreground: var(--sidebar-foreground);
+    --mode-switch-muted-foreground: color-mix(
+      in srgb,
+      var(--sidebar-muted-foreground) 72%,
+      transparent
+    );
     --code-background: #141312;
     --code-foreground: #faf9f5;
     --terminal-background: #141312;

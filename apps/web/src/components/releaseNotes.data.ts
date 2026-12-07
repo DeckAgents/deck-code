@@ -72,6 +72,27 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.21": {
+      version: "0.2.21",
+      dateLabel: m(msg("December 2026")),
+      summary: m(msg("A redesigned sliding Chat and Code mode switch in the sidebar header.")),
+      items: [
+        {
+          title: m(msg("Sliding Chat & Code mode switch")),
+          description: m(
+            msg(
+              "Replaced the header dropdown with a compact icon switch on the right side of the sidebar header with a smooth sliding indicator.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Simplified sidebar heading")),
+          description: m(
+            msg("Shortened the sidebar brand heading to Deck for a cleaner header layout."),
+          ),
+        },
+      ],
+    },
     "0.2.20": {
       version: "0.2.20",
       dateLabel: m(msg("December 2026")),
