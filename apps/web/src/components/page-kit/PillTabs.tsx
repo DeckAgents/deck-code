@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 export interface PillTabOption<T extends string> {
   readonly value: T;
   readonly label: ReactNode;
+  readonly icon?: ReactNode;
 }
 
 /**
- * The rounded pill tab control from Customize. `aria-selected` carries the state for tests and
- * assistive tech; the active pill is the raised background with the hairline shadow.
+ * Segmented pill tab control. `aria-selected` carries the state for tests and
+ * assistive tech; the active pill is raised with subtle elevation in both light and dark themes.
  */
 export function PillTabs<T extends string>({
   options,
@@ -23,25 +24,29 @@ export function PillTabs<T extends string>({
   return (
     <div
       aria-label={label}
-      className="inline-flex items-center rounded-full border border-border/80 bg-muted/40 p-0.5"
+      className="inline-flex items-center rounded-lg border border-border/70 bg-muted/45 p-0.5"
       role="tablist"
     >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          aria-selected={value === option.value}
-          className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-            value === option.value
-              ? "bg-background text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-          role="tab"
-          type="button"
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
+      {options.map((option) => {
+        const selected = value === option.value;
+        return (
+          <button
+            key={option.value}
+            aria-selected={selected}
+            className={`inline-flex cursor-default items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+              selected
+                ? "bg-background text-foreground shadow-xs dark:bg-secondary"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+            role="tab"
+            type="button"
+            onClick={() => onChange(option.value)}
+          >
+            {option.icon ? <span className="shrink-0">{option.icon}</span> : null}
+            <span>{option.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -1,4 +1,8 @@
-import { GitCommandError, ImportArchiveInvalidError, OrchestrationDispatchCommandError } from "@deckcode/contracts";
+import {
+  GitCommandError,
+  ImportArchiveInvalidError,
+  OrchestrationDispatchCommandError,
+} from "@deckcode/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@deckcode/shared/FeatureFlags";
@@ -264,6 +268,7 @@ import * as DefectReporter from "./observability/DefectReporter.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as SupabaseAuthService from "./auth/SupabaseAuthService.ts";
 import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAuthorization.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
@@ -1582,6 +1587,7 @@ export const layerWsRpc = (
       const threadIssues = yield* ThreadIssueService.ThreadIssueService;
       const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
       const connectors = yield* ConnectorService.ConnectorService;
+      const supabaseAuth = yield* SupabaseAuthService.SupabaseAuthService;
       const skills = yield* SkillRegistryService.SkillRegistryService;
       const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
       const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
@@ -2168,6 +2174,12 @@ export const layerWsRpc = (
         [WS_METHODS.connectorsSetPermission]: (input) => connectors.setPermission(input),
         [WS_METHODS.connectorsDisconnect]: (input) => connectors.disconnect(input),
         [WS_METHODS.connectorsCapabilities]: (input) => connectors.capabilities(input),
+        [WS_METHODS.supabaseAuthGetSession]: () => supabaseAuth.getSession,
+        [WS_METHODS.supabaseAuthSignInPassword]: (input) => supabaseAuth.signInWithPassword(input),
+        [WS_METHODS.supabaseAuthSignUp]: (input) => supabaseAuth.signUp(input),
+        [WS_METHODS.supabaseAuthStartGoogleOAuth]: () => supabaseAuth.startGoogleOAuth,
+        [WS_METHODS.supabaseAuthSignOut]: () => supabaseAuth.signOut,
+        [WS_METHODS.supabaseAuthSaveOnboarding]: (input) => supabaseAuth.saveOnboarding(input),
         [WS_METHODS.skillsList]: (input) => skills.list(input),
         [WS_METHODS.skillsRead]: (input) => skills.read(input),
         [WS_METHODS.skillsCreate]: (input) => skills.create(input),
@@ -2175,6 +2187,7 @@ export const layerWsRpc = (
         [WS_METHODS.skillsToggle]: (input) => skills.toggle(input),
         [WS_METHODS.skillsImport]: (input) => skills.importFromUrl(input),
         [WS_METHODS.skillsDelete]: (input) => skills.delete(input),
+        [WS_METHODS.skillsMarketplaceList]: (input) => skills.listMarketplace(input),
         [WS_METHODS.memoryListFacts]: () =>
           listMemoryFacts().pipe(Effect.mapError(toMemoryRequestError(WS_METHODS.memoryListFacts))),
         [WS_METHODS.memoryDeleteFact]: (input) =>
@@ -4024,6 +4037,7 @@ export const layer = Layer.unwrap(
     const threadIssues = yield* ThreadIssueService.ThreadIssueService;
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
     const connectors = yield* ConnectorService.ConnectorService;
+    const supabaseAuth = yield* SupabaseAuthService.SupabaseAuthService;
     const skills = yield* SkillRegistryService.SkillRegistryService;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const peerLinks = yield* PeerLinks.PeerLinks;
@@ -4127,7 +4141,12 @@ export const layer = Layer.unwrap(
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
               ),
-              Layer.provide(Layer.succeed(ConnectorService.ConnectorService, connectors)),
+              Layer.provide(
+                Layer.merge(
+                  Layer.succeed(ConnectorService.ConnectorService, connectors),
+                  Layer.succeed(SupabaseAuthService.SupabaseAuthService, supabaseAuth),
+                ),
+              ),
               Layer.provide(Layer.succeed(SkillRegistryService.SkillRegistryService, skills)),
               Layer.provide(OtlpEndpointCheck.layer),
               Layer.provide(

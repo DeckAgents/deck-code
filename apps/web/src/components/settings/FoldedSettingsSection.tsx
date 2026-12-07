@@ -13,6 +13,8 @@ export function FoldedSettingsSection({
   control,
   headerPlacement = "inside",
   collapsedContent,
+  matchesTarget,
+  wrapInGroup = true,
   children,
 }: {
   readonly id: string;
@@ -22,6 +24,9 @@ export function FoldedSettingsSection({
   readonly headerPlacement?: "inside" | "outside";
   /** Shown under the header only while folded. */
   readonly collapsedContent?: ReactNode;
+  /** Optional predicate so search jumps to nested targets also auto-open this foldout. */
+  readonly matchesTarget?: (targetId: string) => boolean;
+  readonly wrapInGroup?: boolean;
   readonly children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -29,8 +34,10 @@ export function FoldedSettingsSection({
   const targetRef = useSettingsSearchTarget<HTMLElement>(id);
   // A search jump lands inside the fold, so open it before the scroll runs.
   const [openedForTarget, setOpenedForTarget] = useState<string | null>(null);
-  if (searchTargetId === id && openedForTarget !== id) {
-    setOpenedForTarget(id);
+  const isTargetMatch =
+    searchTargetId !== null && (searchTargetId === id || matchesTarget?.(searchTargetId) === true);
+  if (isTargetMatch && openedForTarget !== searchTargetId) {
+    setOpenedForTarget(searchTargetId);
     if (!open) setOpen(true);
   }
 
@@ -58,7 +65,11 @@ export function FoldedSettingsSection({
               {control}
             </div>
             <CollapsiblePanel>
-              <SettingsGroup>{children}</SettingsGroup>
+              {wrapInGroup ? (
+                <SettingsGroup>{children}</SettingsGroup>
+              ) : (
+                <div className="space-y-8 pt-2">{children}</div>
+              )}
             </CollapsiblePanel>
           </div>
         </Collapsible>

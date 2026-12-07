@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ChatSettingsPanel } from "../components/settings/SettingsPanels";
+import { ConsolidatedChatSettingsPanel } from "../components/settings/ConsolidatedSettingsPanels";
 
-export const Route = createFileRoute("/_chat/settings/chat")({ component: ChatSettingsPanel });
+export const Route = createFileRoute("/_chat/settings/chat")({
+  component: ConsolidatedChatSettingsPanel,
+});

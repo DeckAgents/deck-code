@@ -217,6 +217,8 @@ import {
   SkillReadInput,
   SkillsListInput,
   SkillsListResult,
+  SkillsMarketplaceListInput,
+  SkillsMarketplaceListResult,
   SkillSummary,
   SkillToggleInput,
   SkillUpdateInput,
@@ -790,6 +792,13 @@ export const WS_METHODS = {
   connectorsDisconnect: "connectors.disconnect",
   connectorsCapabilities: "connectors.capabilities",
 
+  supabaseAuthGetSession: "supabaseAuth.getSession",
+  supabaseAuthSignInPassword: "supabaseAuth.signInPassword",
+  supabaseAuthSignUp: "supabaseAuth.signUp",
+  supabaseAuthStartGoogleOAuth: "supabaseAuth.startGoogleOAuth",
+  supabaseAuthSignOut: "supabaseAuth.signOut",
+  supabaseAuthSaveOnboarding: "supabaseAuth.saveOnboarding",
+
   skillsList: "skills.list",
   skillsRead: "skills.read",
   skillsCreate: "skills.create",
@@ -797,6 +806,7 @@ export const WS_METHODS = {
   skillsToggle: "skills.toggle",
   skillsImport: "skills.import",
   skillsDelete: "skills.delete",
+  skillsMarketplaceList: "skills.marketplaceList",
 
   memoryListFacts: "memory.listFacts",
   memoryDeleteFact: "memory.deleteFact",
@@ -1689,6 +1699,94 @@ const WsConnectorsCapabilitiesRpc = Rpc.make(WS_METHODS.connectorsCapabilities, 
   error: CustomizeRpcError,
 });
 
+export const SupabaseAuthUser = Schema.Struct({
+  id: Schema.String,
+  email: Schema.NullOr(Schema.String),
+  displayName: Schema.NullOr(Schema.String),
+  avatarUrl: Schema.NullOr(Schema.String),
+});
+export type SupabaseAuthUser = typeof SupabaseAuthUser.Type;
+
+export const SupabaseAuthSessionResult = Schema.Struct({
+  authenticated: Schema.Boolean,
+  configured: Schema.Boolean,
+  user: Schema.NullOr(SupabaseAuthUser),
+});
+export type SupabaseAuthSessionResult = typeof SupabaseAuthSessionResult.Type;
+
+export const SupabaseAuthPasswordInput = Schema.Struct({
+  email: Schema.String,
+  password: Schema.String,
+});
+export type SupabaseAuthPasswordInput = typeof SupabaseAuthPasswordInput.Type;
+
+export const SupabaseAuthSignUpResult = Schema.Struct({
+  status: Schema.Literals(["signed_in", "confirmation_required"]),
+  session: SupabaseAuthSessionResult,
+  message: Schema.optional(Schema.String),
+});
+export type SupabaseAuthSignUpResult = typeof SupabaseAuthSignUpResult.Type;
+
+export const SupabaseAuthOAuthStartResult = Schema.Struct({
+  authorizeUrl: Schema.String,
+});
+export type SupabaseAuthOAuthStartResult = typeof SupabaseAuthOAuthStartResult.Type;
+
+export const SupabaseAuthOnboardingInput = Schema.Struct({
+  useCase: Schema.String,
+  customUseCase: Schema.optional(Schema.String),
+  usedAiBefore: Schema.Boolean,
+  aiTools: Schema.Array(Schema.String),
+  otherAiTools: Schema.optional(Schema.String),
+  username: Schema.String,
+  theme: Schema.String,
+  font: Schema.String,
+});
+export type SupabaseAuthOnboardingInput = typeof SupabaseAuthOnboardingInput.Type;
+
+export class SupabaseAuthRpcError extends Schema.TaggedError<SupabaseAuthRpcError>()(
+  "SupabaseAuthRpcError",
+  {
+    message: Schema.String,
+  },
+) {}
+
+const WsSupabaseAuthGetSessionRpc = Rpc.make(WS_METHODS.supabaseAuthGetSession, {
+  payload: Schema.Struct({}),
+  success: SupabaseAuthSessionResult,
+  error: SupabaseAuthRpcError,
+});
+
+const WsSupabaseAuthSignInPasswordRpc = Rpc.make(WS_METHODS.supabaseAuthSignInPassword, {
+  payload: SupabaseAuthPasswordInput,
+  success: SupabaseAuthSessionResult,
+  error: SupabaseAuthRpcError,
+});
+
+const WsSupabaseAuthSignUpRpc = Rpc.make(WS_METHODS.supabaseAuthSignUp, {
+  payload: SupabaseAuthPasswordInput,
+  success: SupabaseAuthSignUpResult,
+  error: SupabaseAuthRpcError,
+});
+
+const WsSupabaseAuthStartGoogleOAuthRpc = Rpc.make(WS_METHODS.supabaseAuthStartGoogleOAuth, {
+  payload: Schema.Struct({}),
+  success: SupabaseAuthOAuthStartResult,
+  error: SupabaseAuthRpcError,
+});
+
+const WsSupabaseAuthSignOutRpc = Rpc.make(WS_METHODS.supabaseAuthSignOut, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: SupabaseAuthRpcError,
+});
+
+const WsSupabaseAuthSaveOnboardingRpc = Rpc.make(WS_METHODS.supabaseAuthSaveOnboarding, {
+  payload: SupabaseAuthOnboardingInput,
+  success: Schema.Void,
+  error: SupabaseAuthRpcError,
+});
+
 const WsSkillsListRpc = Rpc.make(WS_METHODS.skillsList, {
   payload: SkillsListInput,
   success: SkillsListResult,
@@ -1728,6 +1826,12 @@ const WsSkillsImportRpc = Rpc.make(WS_METHODS.skillsImport, {
 const WsSkillsDeleteRpc = Rpc.make(WS_METHODS.skillsDelete, {
   payload: SkillDeleteInput,
   success: Schema.Void,
+  error: CustomizeRpcError,
+});
+
+const WsSkillsMarketplaceListRpc = Rpc.make(WS_METHODS.skillsMarketplaceList, {
+  payload: SkillsMarketplaceListInput,
+  success: SkillsMarketplaceListResult,
   error: CustomizeRpcError,
 });
 
@@ -2786,6 +2890,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsConnectorsSetPermissionRpc,
   WsConnectorsDisconnectRpc,
   WsConnectorsCapabilitiesRpc,
+  WsSupabaseAuthGetSessionRpc,
+  WsSupabaseAuthSignInPasswordRpc,
+  WsSupabaseAuthSignUpRpc,
+  WsSupabaseAuthStartGoogleOAuthRpc,
+  WsSupabaseAuthSignOutRpc,
+  WsSupabaseAuthSaveOnboardingRpc,
   WsSkillsListRpc,
   WsSkillsReadRpc,
   WsSkillsCreateRpc,
@@ -2793,6 +2903,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSkillsToggleRpc,
   WsSkillsImportRpc,
   WsSkillsDeleteRpc,
+  WsSkillsMarketplaceListRpc,
   WsMemoryListFactsRpc,
   WsMemoryDeleteFactRpc,
   WsMemoryForgetEverythingRpc,

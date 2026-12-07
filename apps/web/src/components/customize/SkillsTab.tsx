@@ -1,6 +1,8 @@
 import type {
   EnvironmentId,
+  MarketplaceSkillItem,
   SkillImportPreviewResult,
+  SkillMarketplaceCategory,
   SkillScope,
   SkillSummary,
 } from "@deckcode/contracts";
@@ -8,16 +10,22 @@ import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
   BotIcon,
+  CheckIcon,
+  Code2Icon,
+  CpuIcon,
   FileTextIcon,
   FolderGit2Icon,
   GlobeIcon,
-  LinkIcon,
+  PaletteIcon,
   PencilIcon,
   PlusIcon,
+  ScaleIcon,
+  ShieldCheckIcon,
   Trash2Icon,
   WrenchIcon,
+  ZapIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { customizeAtoms, unwrapCommandResult } from "../../state/customize";
 import { useProjects } from "../../state/entities";
@@ -36,14 +44,90 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { MenuItem, MenuSeparator } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
-import { EmptyCard, HeroCard, ListRow } from "../page-kit";
+import { EmptyCard, ListRow } from "../page-kit";
 
 const SCOPE_ORDER: ReadonlyArray<SkillScope> = ["global", "project", "builtin"];
+
+const MARKETPLACE_CATEGORY_ORDER: ReadonlyArray<SkillMarketplaceCategory> = [
+  "software",
+  "design",
+  "token_saving",
+  "law",
+  "docs_writing",
+  "data_ai",
+  "security",
+  "other",
+];
+
+const DEFAULT_VISIBLE_PER_SECTION = 6;
+const MAX_SEARCH_VISIBLE_PER_SECTION = 24;
+const FEATURED_SKILL_NAMES = [
+  "frontend-design",
+  "figma-implement-design",
+  "vercel-optimize",
+  "huggingface-datasets",
+  "supabase-postgres-best-practices",
+  "code-improver",
+] as const;
+const TILE_ROTATIONS = [
+  "-rotate-6 translate-y-1",
+  "rotate-3 -translate-y-2",
+  "-rotate-3 translate-y-2",
+  "rotate-6 -translate-y-1",
+  "-rotate-6 translate-y-1",
+  "rotate-3 translate-y-2",
+] as const;
+
+function getMarketplaceCategoryLabel(
+  gt: ReturnType<typeof useGT>,
+  category: SkillMarketplaceCategory,
+): string {
+  switch (category) {
+    case "software":
+      return gt("Software Engineering & DevOps");
+    case "design":
+      return gt("Design, UI & Media");
+    case "token_saving":
+      return gt("Token Saving & Context");
+    case "law":
+      return gt("Law, Compliance & Finance");
+    case "docs_writing":
+      return gt("Docs, Knowledge & Writing");
+    case "data_ai":
+      return gt("Data, Research & AI");
+    case "security":
+      return gt("Security & Auditing");
+    case "other":
+      return gt("Productivity & More");
+  }
+}
+
+function MarketplaceCategoryIcon({ category }: { readonly category: SkillMarketplaceCategory }) {
+  const cls = "size-7 shrink-0 text-muted-foreground";
+  switch (category) {
+    case "software":
+      return <Code2Icon className={cls} />;
+    case "design":
+      return <PaletteIcon className={cls} />;
+    case "token_saving":
+      return <ZapIcon className={cls} />;
+    case "law":
+      return <ScaleIcon className={cls} />;
+    case "docs_writing":
+      return <FileTextIcon className={cls} />;
+    case "data_ai":
+      return <CpuIcon className={cls} />;
+    case "security":
+      return <ShieldCheckIcon className={cls} />;
+    case "other":
+      return <BotIcon className={cls} />;
+  }
+}
 
 function getScopeMeta(
   gt: ReturnType<typeof useGT>,
@@ -134,6 +218,97 @@ function SkillRow({
   );
 }
 
+function SkillCreatorLogo({
+  skill,
+  sizeClass = "size-8",
+}: {
+  readonly skill: Pick<MarketplaceSkillItem, "name" | "author" | "repo" | "category">;
+  readonly sizeClass?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const owner = skill.repo.split("/")[0]?.trim();
+
+  if (!owner || failed) {
+    return <MarketplaceCategoryIcon category={skill.category} />;
+  }
+
+  return (
+    <img
+      alt={skill.author || owner}
+      className={`${sizeClass} shrink-0 rounded-md object-contain`}
+      loading="lazy"
+      src={`https://github.com/${encodeURIComponent(owner)}.png?size=64`}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function MarketplaceSkillRow({
+  skill,
+  busy,
+  onInstall,
+  onPreview,
+}: {
+  readonly skill: MarketplaceSkillItem;
+  readonly busy: boolean;
+  readonly onInstall: (skill: MarketplaceSkillItem, scope: "global" | "project") => void;
+  readonly onPreview: (skill: MarketplaceSkillItem) => void;
+}) {
+  const gt = useGT();
+
+  return (
+    <div className="group flex items-center justify-between gap-3.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/35">
+      <div
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5"
+        role="button"
+        tabIndex={0}
+        onClick={() => onPreview(skill)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onPreview(skill);
+          }
+        }}
+      >
+        <SkillCreatorLogo skill={skill} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate font-medium text-foreground text-sm">{skill.name}</span>
+            {skill.installed ? (
+              <span
+                aria-label={gt("Installed")}
+                className="inline-block size-2 shrink-0 rounded-full bg-success"
+              />
+            ) : null}
+          </div>
+          <p className="truncate text-muted-foreground text-xs">
+            {skill.description || gt("No description provided.")}
+          </p>
+        </div>
+      </div>
+
+      {skill.installed ? (
+        <span
+          aria-label={gt("Installed")}
+          className="flex size-8 shrink-0 items-center justify-center text-muted-foreground"
+        >
+          <CheckIcon className="size-4" />
+        </span>
+      ) : (
+        <Button
+          aria-label={gt("Install {name}", { name: skill.name })}
+          disabled={busy}
+          size="icon-sm"
+          variant="ghost"
+          onClick={() => onInstall(skill, "global")}
+        >
+          {busy ? <Spinner className="size-4" /> : <PlusIcon className="size-4" />}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function SkillsTab({
   environmentId,
   searchQuery,
@@ -148,6 +323,13 @@ export function SkillsTab({
 
   const query = useEnvironmentQuery(
     customizeAtoms.skillsList({
+      environmentId,
+      input: activeProjectPath ? { projectPath: activeProjectPath } : {},
+    }),
+  );
+
+  const marketplaceQuery = useEnvironmentQuery(
+    customizeAtoms.skillsMarketplaceList({
       environmentId,
       input: activeProjectPath ? { projectPath: activeProjectPath } : {},
     }),
@@ -176,7 +358,61 @@ export function SkillsTab({
   const [importPreview, setImportPreview] = useState<SkillImportPreviewResult | null>(null);
   const [importing, setImporting] = useState(false);
 
+  const [busyMarketplaceIds, setBusyMarketplaceIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [expandedCategories, setExpandedCategories] = useState<
+    ReadonlySet<SkillMarketplaceCategory>
+  >(() => new Set());
+  const [featuredId, setFeaturedId] = useState<string | null>(null);
+  const [panelFadingOut, setPanelFadingOut] = useState(false);
+  const featuredTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- clears the featured transition timer on unmount so it cannot fire after the panel is gone.
+  useEffect(() => {
+    return () => {
+      if (featuredTransitionTimerRef.current) {
+        clearTimeout(featuredTransitionTimerRef.current);
+      }
+    };
+  }, []);
+
   const skills = query.data?.skills ?? [];
+  const marketplaceSkills = marketplaceQuery.data?.skills ?? [];
+
+  const featuredSkills = (() => {
+    const picked = FEATURED_SKILL_NAMES.map((name) =>
+      marketplaceSkills.find((s) => s.name.toLowerCase() === name),
+    ).filter((item): item is MarketplaceSkillItem => item !== undefined);
+    if (picked.length >= 6) return picked.slice(0, 6);
+    const seen = new Set(picked.map((p) => p.id));
+    for (const s of marketplaceSkills) {
+      if (picked.length >= 6) break;
+      if (!seen.has(s.id)) {
+        seen.add(s.id);
+        picked.push(s);
+      }
+    }
+    return picked;
+  })();
+
+  const activeFeatured =
+    (featuredId ? featuredSkills.find((s) => s.id === featuredId) : undefined) ??
+    featuredSkills[0] ??
+    null;
+
+  const switchFeaturedTo = (nextId: string) => {
+    if (nextId === activeFeatured?.id) return;
+    if (featuredTransitionTimerRef.current) {
+      clearTimeout(featuredTransitionTimerRef.current);
+    }
+    setPanelFadingOut(true);
+    featuredTransitionTimerRef.current = setTimeout(() => {
+      setFeaturedId(nextId);
+      setPanelFadingOut(false);
+      featuredTransitionTimerRef.current = null;
+    }, 180);
+  };
 
   const needle = searchQuery.trim().toLowerCase();
   const filteredSkills = skills.filter((skill) => {
@@ -189,6 +425,22 @@ export function SkillsTab({
   const groupedSections = SCOPE_ORDER.map((scope) => ({
     scope,
     items: filteredSkills.filter((skill) => skill.scope === scope),
+  })).filter((section) => section.items.length > 0);
+
+  const filteredMarketplace = marketplaceSkills.filter((skill) => {
+    if (!needle) return true;
+    return (
+      skill.name.toLowerCase().includes(needle) ||
+      skill.description.toLowerCase().includes(needle) ||
+      skill.author.toLowerCase().includes(needle) ||
+      skill.repo.toLowerCase().includes(needle) ||
+      skill.tags.some((t) => t.toLowerCase().includes(needle))
+    );
+  });
+
+  const marketplaceSections = MARKETPLACE_CATEGORY_ORDER.map((category) => ({
+    category,
+    items: filteredMarketplace.filter((skill) => skill.category === category),
   })).filter((section) => section.items.length > 0);
 
   const openCreateManual = () => {
@@ -339,6 +591,68 @@ export function SkillsTab({
     if (!res.ok) setErrorMessage(res.message);
   };
 
+  const handleMarketplaceInstall = async (
+    skill: MarketplaceSkillItem,
+    scope: "global" | "project",
+  ) => {
+    setErrorMessage(null);
+    setBusyMarketplaceIds((prev) => new Set(prev).add(skill.id));
+    const res = unwrapCommandResult(
+      await importCmd({
+        environmentId,
+        input: {
+          url: skill.sourceUrl,
+          scope,
+          confirm: true,
+          ...(scope === "project" && activeProjectPath ? { projectPath: activeProjectPath } : {}),
+        },
+      }),
+    );
+    setBusyMarketplaceIds((prev) => {
+      const next = new Set(prev);
+      next.delete(skill.id);
+      return next;
+    });
+    if (!res.ok) {
+      setErrorMessage(res.message);
+    }
+  };
+
+  const handleMarketplacePreview = async (skill: MarketplaceSkillItem) => {
+    setErrorMessage(null);
+    setImportUrl(skill.sourceUrl);
+    setImportScope("global");
+    setImportPreview(null);
+    setImportOpen(true);
+    setImporting(true);
+    const res = unwrapCommandResult(
+      await importCmd({
+        environmentId,
+        input: {
+          url: skill.sourceUrl,
+          scope: "global",
+          confirm: false,
+          ...(activeProjectPath ? { projectPath: activeProjectPath } : {}),
+        },
+      }),
+    );
+    setImporting(false);
+    if (!res.ok) {
+      setErrorMessage(res.message);
+      return;
+    }
+    setImportPreview(res.value);
+  };
+
+  const toggleExpandCategory = (category: SkillMarketplaceCategory) => {
+    setExpandedCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+  };
+
   return (
     <div className="flex flex-col gap-6">
       {errorMessage ? (
@@ -347,88 +661,132 @@ export function SkillsTab({
         </div>
       ) : null}
 
-      {needle.length === 0 ? (
-        <HeroCard
-          artActions={[
-            {
-              icon: <BotIcon className="size-7 text-foreground" />,
-              label: gt("Create with Agent"),
-              onClick: handleCreateWithAgent,
-            },
-            {
-              icon: <FileTextIcon className="size-7 text-foreground" />,
-              label: gt("Create Manually"),
-              onClick: openCreateManual,
-            },
-            {
-              icon: <LinkIcon className="size-7 text-foreground" />,
-              label: gt("Import from GitHub / URL"),
-              onClick: () => {
-                setImportPreview(null);
-                setImportOpen(true);
-              },
-            },
-          ]}
-          eyebrow={<T>Skill Studio</T>}
-          title={<T>Build & Install Skills</T>}
-          body={
-            <T>
-              Teach your agents repeatable workflows with SKILL.md playbooks, or import skills
-              directly from GitHub.
-            </T>
-          }
-          actions={
-            <>
-              <Button size="sm" onClick={handleCreateWithAgent}>
-                <BotIcon className="size-3.5" />
-                <span>
-                  <T>Create with Agent</T>
-                </span>
-              </Button>
-              <Menu>
-                <MenuTrigger
-                  render={
-                    <Button size="sm" variant="secondary">
+      {needle.length === 0 && activeFeatured ? (
+        <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border/80 bg-card/60 md:h-52 md:grid-cols-12">
+          <div className="customize-hero-backdrop relative flex min-h-48 items-center justify-center overflow-hidden p-6 md:col-span-6 md:h-full">
+            <div className="grid grid-cols-3 gap-4">
+              {featuredSkills.map((skill, index) => {
+                const isActive = skill.id === activeFeatured.id;
+                const tiltClass = TILE_ROTATIONS[index % TILE_ROTATIONS.length];
+                return (
+                  <div
+                    key={skill.id}
+                    className="customize-tile-float"
+                    style={{ animationDelay: `${index * 0.45}s` }}
+                  >
+                    <button
+                      aria-label={skill.name}
+                      className={`relative flex size-14 items-center justify-center rounded-2xl border bg-background p-3 shadow-md transition-transform duration-200 ease-out hover:scale-105 ${tiltClass} ${
+                        isActive
+                          ? "scale-105 border-transparent"
+                          : "border-border/60 opacity-80 hover:opacity-100"
+                      }`}
+                      type="button"
+                      onClick={() => switchFeaturedTo(skill.id)}
+                    >
+                      {isActive ? (
+                        <svg
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -inset-0.5 size-[calc(100%+4px)] text-primary"
+                          viewBox="0 0 60 60"
+                        >
+                          <rect
+                            key={activeFeatured.id}
+                            className="customize-orbit-rect"
+                            fill="none"
+                            height="56"
+                            pathLength={100}
+                            rx="16"
+                            stroke="currentColor"
+                            strokeLinecap="round"
+                            strokeWidth="2.5"
+                            width="56"
+                            x="2"
+                            y="2"
+                            onAnimationEnd={() => {
+                              const currentIdx = featuredSkills.findIndex(
+                                (item) => item.id === activeFeatured.id,
+                              );
+                              const nextSkill =
+                                featuredSkills[(currentIdx + 1) % featuredSkills.length];
+                              if (nextSkill) switchFeaturedTo(nextSkill.id);
+                            }}
+                          />
+                        </svg>
+                      ) : null}
+                      <SkillCreatorLogo skill={skill} sizeClass="size-8" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            className={`customize-panel-fade flex flex-col justify-center gap-3 p-6 md:col-span-6 md:h-full ${
+              panelFadingOut ? "translate-y-2 opacity-0" : "translate-y-0 opacity-100"
+            }`}
+          >
+            <div className="text-xs font-medium text-muted-foreground">
+              <T>Featured</T>
+            </div>
+            <div className="truncate text-xl font-semibold tracking-tight text-foreground">
+              {activeFeatured.name}
+            </div>
+            <p className="line-clamp-2 min-h-[2.85rem] text-sm leading-relaxed text-muted-foreground">
+              {activeFeatured.description}
+            </p>
+            <div className="mt-1 flex items-center gap-2">
+              {activeFeatured.installed ? (
+                <Badge size="sm" variant="secondary">
+                  <CheckIcon className="mr-1 size-3" />
+                  <span>
+                    <T>Installed</T>
+                  </span>
+                </Badge>
+              ) : (
+                <Button
+                  disabled={busyMarketplaceIds.has(activeFeatured.id)}
+                  size="sm"
+                  onClick={() => handleMarketplaceInstall(activeFeatured, "global")}
+                >
+                  {busyMarketplaceIds.has(activeFeatured.id) ? (
+                    <>
+                      <Spinner className="size-3.5" />
+                      <span>
+                        <T>Installing</T>
+                      </span>
+                    </>
+                  ) : (
+                    <>
                       <PlusIcon className="size-3.5" />
                       <span>
-                        <T>Add Skill</T>
+                        <T>Install</T>
                       </span>
-                    </Button>
-                  }
-                />
-                <MenuPopup align="start">
-                  <MenuItem onClick={openCreateManual}>
-                    <FileTextIcon className="size-3.5" />
-                    <span>
-                      <T>Create Manually</T>
-                    </span>
-                  </MenuItem>
-                  <MenuItem
-                    onClick={() => {
-                      setImportPreview(null);
-                      setImportOpen(true);
-                    }}
-                  >
-                    <LinkIcon className="size-3.5" />
-                    <span>
-                      <T>Import from GitHub / URL</T>
-                    </span>
-                  </MenuItem>
-                </MenuPopup>
-              </Menu>
-            </>
-          }
-        />
+                    </>
+                  )}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => handleMarketplacePreview(activeFeatured)}
+              >
+                <T>Details</T>
+              </Button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {query.isPending && skills.length === 0 ? (
-        <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
+        <div className="flex items-center justify-center py-8 text-muted-foreground text-sm">
           <Spinner className="mr-2 size-4" />
           <span>
             <T>Scanning installed skills...</T>
           </span>
         </div>
-      ) : groupedSections.length === 0 ? (
+      ) : groupedSections.length === 0 && marketplaceSections.length === 0 ? (
         <EmptyCard
           message={<T>No skills found.</T>}
           actions={
@@ -453,9 +811,12 @@ export function SkillsTab({
             const meta = getScopeMeta(gt, section.scope);
             return (
               <section key={section.scope} className="flex flex-col gap-3">
-                <h2 className="font-semibold text-base tracking-tight text-foreground">
-                  {meta.label}
-                </h2>
+                <div className="flex items-baseline gap-2">
+                  <h2 className="font-semibold text-base tracking-tight text-foreground">
+                    {meta.label}
+                  </h2>
+                  <span className="text-xs text-muted-foreground">({section.items.length})</span>
+                </div>
 
                 <div className="grid grid-cols-1 gap-x-10 gap-y-2 md:grid-cols-2">
                   {section.items.map((skill) => (
@@ -471,6 +832,72 @@ export function SkillsTab({
               </section>
             );
           })}
+
+          {marketplaceQuery.isPending && marketplaceSkills.length === 0 ? (
+            <div className="flex items-center justify-center py-10 text-muted-foreground text-sm">
+              <Spinner className="mr-2 size-4" />
+              <span>
+                <T>Loading skill marketplace...</T>
+              </span>
+            </div>
+          ) : (
+            marketplaceSections.map((section) => {
+              const label = getMarketplaceCategoryLabel(gt, section.category);
+              const isSearching = needle.length > 0;
+              const isExpanded = expandedCategories.has(section.category);
+              const visibleItems = isExpanded
+                ? section.items
+                : section.items.slice(
+                    0,
+                    isSearching ? MAX_SEARCH_VISIBLE_PER_SECTION : DEFAULT_VISIBLE_PER_SECTION,
+                  );
+              const remainingCount = section.items.length - visibleItems.length;
+
+              return (
+                <section key={section.category} className="flex flex-col gap-3">
+                  <div className="flex items-baseline gap-2">
+                    <h2 className="font-semibold text-base tracking-tight text-foreground">
+                      {label}
+                    </h2>
+                    <span className="text-xs text-muted-foreground">({section.items.length})</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-x-10 gap-y-2 md:grid-cols-2">
+                    {visibleItems.map((skill) => (
+                      <MarketplaceSkillRow
+                        key={skill.id}
+                        busy={busyMarketplaceIds.has(skill.id)}
+                        skill={skill}
+                        onInstall={handleMarketplaceInstall}
+                        onPreview={handleMarketplacePreview}
+                      />
+                    ))}
+                  </div>
+
+                  {!isSearching && section.items.length > DEFAULT_VISIBLE_PER_SECTION ? (
+                    <div>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => toggleExpandCategory(section.category)}
+                      >
+                        {remainingCount > 0 ? (
+                          <>
+                            <PlusIcon className="size-3.5" />
+                            <span>{gt("See {count} more", { count: remainingCount })}</span>
+                          </>
+                        ) : (
+                          <span>
+                            <T>Show less</T>
+                          </span>
+                        )}
+                      </Button>
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })
+          )}
         </div>
       )}
 

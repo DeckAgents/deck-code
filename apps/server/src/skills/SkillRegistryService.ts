@@ -1,11 +1,13 @@
 import {
   CustomizeRpcError,
+  type MarketplaceSkillItem,
   type SkillCreateInput,
   type SkillDeleteInput,
   type SkillDetail,
   type SkillFileEntry,
   type SkillImportInput,
   type SkillImportPreviewResult,
+  type SkillMarketplaceCategory,
   type SkillReadInput,
   type SkillScope,
   type SkillSource,
@@ -14,6 +16,8 @@ import {
   type SkillUpdateInput,
   type SkillsListInput,
   type SkillsListResult,
+  type SkillsMarketplaceListInput,
+  type SkillsMarketplaceListResult,
 } from "@deckcode/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -27,6 +31,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeOS from "node:os";
 import { fetch as undiciFetch } from "undici";
 import { parse as parseYamlDocument, stringify as stringifyYaml } from "yaml";
+
+import rawSkillsIndex from "./skills-index.json" with { type: "json" };
 
 interface SkillPreferenceRow {
   readonly skill_id: string;
@@ -101,7 +107,9 @@ function makeSkillId(scope: SkillScope, directory: string): string {
 
 function parseGitHubUrl(rawUrl: string): {
   readonly rawSkillUrl: string;
+  readonly owner?: string;
   readonly repo?: string;
+  readonly branch?: string;
   readonly subPath?: string;
 } {
   const trimmed = rawUrl.trim();
@@ -114,7 +122,9 @@ function parseGitHubUrl(rawUrl: string): {
     const skillPath = cleanSub ? `${cleanSub}/SKILL.md` : "SKILL.md";
     return {
       rawSkillUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${skillPath}`,
+      owner: owner!,
       repo: repo!,
+      branch: branch!,
       subPath: cleanSub,
     };
   }
@@ -125,8 +135,10 @@ function parseGitHubUrl(rawUrl: string): {
     const [, owner, repo, branch, filePath] = blobMatch;
     return {
       rawSkillUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${filePath}`,
+      owner: owner!,
       repo: repo!,
-      subPath: filePath!.replace(/\/SKILL\.md$/i, ""),
+      branch: branch!,
+      subPath: filePath!.replace(/\/?SKILL\.md$/i, ""),
     };
   }
   const repoMatch = /^https?:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i.exec(trimmed);
@@ -134,7 +146,9 @@ function parseGitHubUrl(rawUrl: string): {
     const [, owner, repo] = repoMatch;
     return {
       rawSkillUrl: `https://raw.githubusercontent.com/${owner}/${repo}/main/SKILL.md`,
+      owner: owner!,
       repo: repo!,
+      branch: "main",
       subPath: "",
     };
   }
@@ -149,6 +163,55 @@ async function fetchTextAsync(url: string): Promise<string> {
   return await response.text();
 }
 
+async function fetchGitHubFolderFilesAsync(
+  owner: string,
+  repo: string,
+  branch: string,
+  subPath: string,
+): Promise<ReadonlyArray<{ readonly relativePath: string; readonly content: Uint8Array }>> {
+  const treeUrl = `https://api.github.com/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`;
+  const response = await undiciFetch(treeUrl, {
+    headers: { "User-Agent": "deck-code-skill-installer" },
+  });
+  if (!response.ok) return [];
+  const data = (await response.json()) as {
+    readonly tree?: ReadonlyArray<{
+      readonly path?: string;
+      readonly type?: string;
+      readonly size?: number;
+    }>;
+  };
+  const prefix = subPath ? `${subPath}/` : "";
+  const blobs = (data.tree ?? [])
+    .filter(
+      (entry) =>
+        entry.type === "blob" &&
+        typeof entry.path === "string" &&
+        entry.path.startsWith(prefix) &&
+        (entry.size ?? 0) <= 512 * 1024,
+    )
+    .slice(0, 40);
+
+  if (blobs.length === 0) return [];
+
+  const downloaded: Array<{ readonly relativePath: string; readonly content: Uint8Array }> = [];
+  for (const blob of blobs) {
+    const fullPath = blob.path!;
+    const relativePath = prefix ? fullPath.slice(prefix.length) : fullPath;
+    if (!relativePath || relativePath.includes("..")) continue;
+    const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${fullPath}`;
+    try {
+      const fileRes = await undiciFetch(rawUrl);
+      if (!fileRes.ok) continue;
+      const buf = new Uint8Array(await fileRes.arrayBuffer());
+      downloaded.push({ relativePath, content: buf });
+    } catch {
+      // Skip individual non-essential files if one fails.
+    }
+  }
+  return downloaded;
+}
+
 export interface SkillRegistryServiceShape {
   readonly list: (input: SkillsListInput) => Effect.Effect<SkillsListResult, CustomizeRpcError>;
   readonly read: (input: SkillReadInput) => Effect.Effect<SkillDetail, CustomizeRpcError>;
@@ -159,6 +222,9 @@ export interface SkillRegistryServiceShape {
     input: SkillImportInput,
   ) => Effect.Effect<SkillImportPreviewResult, CustomizeRpcError>;
   readonly delete: (input: SkillDeleteInput) => Effect.Effect<void, CustomizeRpcError>;
+  readonly listMarketplace: (
+    input: SkillsMarketplaceListInput,
+  ) => Effect.Effect<SkillsMarketplaceListResult, CustomizeRpcError>;
 }
 
 export class SkillRegistryService extends Context.Service<
@@ -496,6 +562,34 @@ const make = Effect.gen(function* () {
 
     const updatedAt = yield* writeSkillFile(skillDir, skillFilePath, rawContent);
 
+    const writtenFiles = ["SKILL.md"];
+    if (parsedUrl.owner && parsedUrl.repo && parsedUrl.branch && parsedUrl.subPath) {
+      const folderFiles = yield* Effect.tryPromise({
+        try: () =>
+          fetchGitHubFolderFilesAsync(
+            parsedUrl.owner!,
+            parsedUrl.repo!,
+            parsedUrl.branch!,
+            parsedUrl.subPath!,
+          ),
+        catch: toRpcError,
+      }).pipe(Effect.orElseSucceed(() => []));
+
+      for (const file of folderFiles) {
+        if (file.relativePath === "SKILL.md") continue;
+        const targetPath = path.join(skillDir, file.relativePath);
+        yield* fs
+          .makeDirectory(path.dirname(targetPath), { recursive: true })
+          .pipe(Effect.mapError(toRpcError));
+        yield* fs.writeFile(targetPath, file.content).pipe(Effect.mapError(toRpcError));
+        writtenFiles.push(file.relativePath);
+      }
+    }
+
+    const hasScripts = writtenFiles.some(
+      (f) => f.startsWith("scripts/") || f.endsWith(".sh") || f.endsWith(".py"),
+    );
+
     const id = makeSkillId(input.scope, skillDir);
     yield* upsertPreference({
       skillId: id,
@@ -513,7 +607,7 @@ const make = Effect.gen(function* () {
       enabled: true,
       directory: skillDir,
       skillFilePath,
-      hasScripts: false,
+      hasScripts,
       sourceUrl: input.url.trim(),
       updatedAt,
     };
@@ -523,9 +617,57 @@ const make = Effect.gen(function* () {
       name: parsed.name,
       description: parsed.description,
       rawContent,
-      files: ["SKILL.md"],
+      files: writtenFiles,
       skill: summary,
     };
+  });
+
+  const listMarketplace: SkillRegistryServiceShape["listMarketplace"] = Effect.fn(
+    "SkillRegistryService.listMarketplace",
+  )(function* (input) {
+    const installedResult = yield* list(
+      input.projectPath ? { projectPath: input.projectPath } : {},
+    );
+    const bySourceUrl = new Map<string, SkillSummary>();
+    const byName = new Map<string, SkillSummary>();
+    for (const s of installedResult.skills) {
+      if (s.sourceUrl) bySourceUrl.set(s.sourceUrl.trim().toLowerCase(), s);
+      byName.set(s.name.trim().toLowerCase(), s);
+    }
+
+    const rawItems = rawSkillsIndex as ReadonlyArray<{
+      readonly id: string;
+      readonly name: string;
+      readonly description: string;
+      readonly category: SkillMarketplaceCategory;
+      readonly author: string;
+      readonly repo: string;
+      readonly subPath: string;
+      readonly sourceUrl: string;
+      readonly rawSkillUrl: string;
+      readonly tags: ReadonlyArray<string>;
+      readonly featured: boolean;
+      readonly hasScripts: boolean;
+    }>;
+
+    const skills: Array<MarketplaceSkillItem> = rawItems
+      .map((item) => {
+        const match =
+          bySourceUrl.get(item.sourceUrl.trim().toLowerCase()) ??
+          byName.get(item.name.trim().toLowerCase()) ??
+          null;
+        return {
+          ...item,
+          installed: match !== null,
+          installedSkillId: match?.id ?? null,
+        };
+      })
+      .sort((a, b) => {
+        if (a.featured !== b.featured) return a.featured ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+
+    return { skills };
   });
 
   const remove: SkillRegistryServiceShape["delete"] = Effect.fn("SkillRegistryService.delete")(
@@ -555,6 +697,7 @@ const make = Effect.gen(function* () {
     toggle,
     importFromUrl,
     delete: remove,
+    listMarketplace,
   });
 });
 

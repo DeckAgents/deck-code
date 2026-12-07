@@ -1,12 +1,10 @@
 import { thrownErrorMessage } from "@deckcode/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
-import { useEnvironmentScope } from "../../state/session";
 import { useEnvironmentsWithScope, readEnvironmentScope } from "../../state/session";
 import {
   ChevronDownIcon,
   CircleXIcon,
   EllipsisIcon,
-  FileJsonIcon,
   MinusIcon,
   PlusIcon,
   SearchIcon,
@@ -26,7 +24,6 @@ import {
 import { flushSync } from "react-dom";
 import { T, useGT, useMessages } from "gt-react";
 import {
-  AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   type KeybindingCommand,
   type KeybindingShortcut,
@@ -43,8 +40,6 @@ import {
   squashAtomCommandFailure,
 } from "@deckcode/client-runtime/state/runtime";
 
-import { isElectron } from "../../env";
-import { useOpenInPreferredEditor } from "../../editorPreferences";
 import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
@@ -1055,34 +1050,6 @@ function KeybindingRowTitle({ row }: { row: KeybindingRow }) {
   );
 }
 
-function KeybindingRowWhen({
-  row,
-  editor,
-  variables,
-}: {
-  row: KeybindingRow;
-  editor: KeybindingRowEditor;
-  variables: ReadonlyArray<WhenVariableOption>;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  return (
-    <span className="flex h-6 items-center gap-1.5">
-      <span className="text-xs leading-none text-muted-foreground/70">
-        {gt("When", { $context: "heading for keybinding conditions" })}
-      </span>
-      <WhenClauseControl
-        editLabel={gt("Edit when clause for {command}", { command: commandLabel(row.command, m) })}
-        expression={editor.whenDraftExpression}
-        value={editor.whenDraft}
-        variables={variables}
-        onChange={(whenDraft) => editor.setDraft({ whenDraft })}
-        onValidityChange={(isWhenDraftValid) => editor.setDraft({ isWhenDraftValid })}
-      />
-    </span>
-  );
-}
-
 function KeybindingHoverRowMenu(props: {
   row: KeybindingRow;
   isSaving: boolean;
@@ -1098,8 +1065,7 @@ function KeybindingHoverRowMenu(props: {
 }
 
 function KeybindingSettingsRow(props: KeybindingRowProps) {
-  const { row, isSaving, anchorId, allRows, variables, onSave, onReset, onUnassign, onRemove } =
-    props;
+  const { row, isSaving, anchorId, allRows, onSave, onReset, onUnassign, onRemove } = props;
   const editor = useKeybindingRowEditor({ row, allRows, onSave });
 
   return (
@@ -1107,13 +1073,6 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
       id={anchorId}
       className="group/row rounded-none"
       title={<KeybindingRowTitle row={row} />}
-      description={
-        row.isUnassigned && !editor.isDirty ? (
-          <T>No keyboard shortcut assigned. Click Unassigned to set one.</T>
-        ) : (
-          <KeybindingRowWhen row={row} editor={editor} variables={variables} />
-        )
-      }
       control={
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           <KeybindingConflictWarning labels={editor.conflictLabels} />
@@ -1458,28 +1417,6 @@ function KeybindingsGroupsSkeleton() {
   );
 }
 
-function BrowserKeybindingNotice() {
-  const gt = useGT();
-  const message = gt(
-    "The browser may claim some shortcuts first. The desktop app receives them all.",
-  );
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        delay={200}
-        render={
-          <Button size="icon-micro" variant="ghost-muted" aria-label={message}>
-            <TriangleAlertIcon className="size-3.5 text-warning" />
-          </Button>
-        }
-      />
-      <TooltipPopup side="top" className="max-w-72">
-        {message}
-      </TooltipPopup>
-    </Tooltip>
-  );
-}
-
 function keybindingAnchorIds(rows: ReturnType<typeof buildKeybindingRows>) {
   const ids = new Map<string, string>();
   const seen = new Set<KeybindingCommand>();
@@ -1508,26 +1445,16 @@ export function KeybindingsSettingsPanel() {
   const gt = useGT();
   const m = useMessages();
   const { environment: primaryEnvironment, connectedEnvironments } = useSettingsScope();
-  const canOpenKeybindingsFile = useEnvironmentScope(
-    primaryEnvironment?.environmentId ?? null,
-    AuthOrchestrationOperateScope,
-  );
   const writableIds = useEnvironmentsWithScope(connectedEnvironments, AuthSettingsWriteScope);
   const canWriteSettings =
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every((target) => writableIds.has(target.environmentId));
-  const keybindingsConfigPath = primaryEnvironment?.serverConfig?.keybindingsConfigPath ?? null;
-  const availableEditors = primaryEnvironment?.serverConfig?.availableEditors ?? [];
   const upsertKeybinding = useAtomCommand(serverEnvironment.upsertKeybinding, {
     reportFailure: false,
   });
   const removeKeybindingMutation = useAtomCommand(serverEnvironment.removeKeybinding, {
     reportFailure: false,
   });
-  const openInPreferredEditor = useOpenInPreferredEditor(
-    primaryEnvironment?.environmentId ?? null,
-    availableEditors,
-  );
   const [query, setQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [savingCommand, setSavingCommand] = useState<KeybindingCommand | null>(null);
@@ -1547,30 +1474,6 @@ export function KeybindingsSettingsPanel() {
   // without blocking input. A search the user types renders the same way.
   const shownGroups = useDeferredValue(groups, null);
   const anchorIds = keybindingAnchorIds(rows);
-
-  const openKeybindingsFile = () => {
-    if (
-      !keybindingsConfigPath ||
-      !primaryEnvironment ||
-      !readEnvironmentScope(primaryEnvironment.environmentId, AuthOrchestrationOperateScope)
-    )
-      return;
-    void (async () => {
-      const result = await openInPreferredEditor(keybindingsConfigPath);
-      if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
-        return;
-      }
-      const error = squashAtomCommandFailure(result);
-      toastManager.add({
-        title: gt("Unable to open keybindings file"),
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-            : gt("The keybindings file was not opened."),
-        type: "error",
-      });
-    })();
-  };
 
   const saveKeybinding = (input: ServerUpsertKeybindingInput) => {
     if (
@@ -1684,40 +1587,19 @@ export function KeybindingsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection
-        {...searchableSetting("keybindings")}
-        headerAction={!isElectron ? <BrowserKeybindingNotice /> : null}
-      >
-        <div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
+      <SettingsSection {...searchableSetting("keybindings")} title={gt("Keyboard shortcuts")}>
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 sm:px-4">
           <KeybindingsSearchInput query={query} onChange={setQuery} inputRef={searchInputRef} />
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={isAddingBinding || !canWriteSettings}
             onClick={() => setIsAddingBinding(true)}
           >
-            <PlusIcon aria-hidden className="size-4" />
-            <T>Add keybinding</T>
+            <PlusIcon aria-hidden className="size-3.5" />
+            <T>Add</T>
           </Button>
-          <SharedTooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={!keybindingsConfigPath || !canOpenKeybindingsFile}
-                onClick={openKeybindingsFile}
-                aria-label={gt("Open keybindings.json")}
-              >
-                <FileJsonIcon aria-hidden className="size-4" />
-              </Button>
-            }
-            label={
-              <>
-                <T>Open keybindings.json</T>
-              </>
-            }
-          />
         </div>
       </SettingsSection>
 
@@ -1728,7 +1610,7 @@ export function KeybindingsSettingsPanel() {
             : gt("This connection can view keybindings but cannot change them.")}
         </p>
       ) : null}
-      <div inert={!canWriteSettings} className="flex flex-col gap-8">
+      <div inert={!canWriteSettings} className="flex flex-col gap-5">
         {isAddingBinding ? (
           <SettingsGroup>
             <NewKeybindingSettingsRow

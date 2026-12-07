@@ -27,7 +27,6 @@ import { Badge } from "../ui/badge";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
-import { readLocalApi } from "~/localApi";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
 import { useAtomValue } from "@effect/atom-react";
@@ -229,17 +228,6 @@ export const ChatHeader = memo(function ChatHeader({
     if (!isServerThread && onOpenProjectSettings === undefined) return;
     event.preventDefault();
     if (!isServerThread) {
-      const api = readLocalApi();
-      if (!api) return;
-      void api.contextMenu
-        .show(
-          [{ id: "project-settings", label: gt("Project settings"), icon: "settings" }],
-          { x: event.clientX, y: event.clientY },
-          contextMenuSourceOf(event),
-        )
-        .then((action) => {
-          if (action === "project-settings") onOpenProjectSettings?.();
-        });
       return;
     }
     openMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));

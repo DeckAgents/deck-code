@@ -515,6 +515,28 @@ export function useRenderedAppearance() {
   return previewAppearance ?? resolvedTheme;
 }
 
+function applyThemeWithSmoothTransition(applyFn: () => void): void {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    applyFn();
+    return;
+  }
+  const prefersReducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (prefersReducedMotion) {
+    applyFn();
+    return;
+  }
+  const startViewTransition = (
+    document as Document & { startViewTransition?: (callback: () => void) => unknown }
+  ).startViewTransition;
+  if (typeof startViewTransition === "function") {
+    startViewTransition.call(document, applyFn);
+    return;
+  }
+  applyFn();
+}
+
 export function setTheme(next: Theme): boolean {
   if (typeof window === "undefined") return false;
   try {
@@ -550,8 +572,10 @@ export function setTheme(next: Theme): boolean {
     });
     return false;
   }
-  applyTheme(next, { suppressTransitions: true });
-  emitChange();
+  applyThemeWithSmoothTransition(() => {
+    applyTheme(next, { suppressTransitions: false });
+    emitChange();
+  });
   return true;
 }
 
@@ -575,8 +599,10 @@ export function setAppearanceMode(nextAppearanceMode: ThemePreferenceMode): bool
     return false;
   }
   themeStorageReadFailure = null;
-  applyTheme(getStored(), { suppressTransitions: true });
-  emitChange();
+  applyThemeWithSmoothTransition(() => {
+    applyTheme(getStored(), { suppressTransitions: false });
+    emitChange();
+  });
   return true;
 }
 

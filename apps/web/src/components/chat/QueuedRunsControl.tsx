@@ -20,7 +20,6 @@ import {
   type ThreadId,
 } from "@deckcode/contracts";
 import { resolveUserMessagePresentation } from "@deckcode/client-runtime/user-message";
-import { Link } from "@tanstack/react-router";
 import {
   ArrowUpIcon,
   CalendarClockIcon,
@@ -602,19 +601,6 @@ function QueuedMessage(props: {
                 onClick={() => props.onOpenThread(senderRef.threadId, senderRef.environmentId)}
               >
                 <T>Open thread</T>
-              </InlineButton>
-            ) : null}
-            {scheduledTaskId ? (
-              <InlineButton
-                tone="muted"
-                render={
-                  <Link
-                    to="/settings/scheduled-tasks"
-                    search={{ environmentId: props.environmentId, taskId: scheduledTaskId }}
-                  />
-                }
-              >
-                <T>Open automation</T>
               </InlineButton>
             ) : null}
             <TimelineRowTimestamp

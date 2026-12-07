@@ -563,72 +563,77 @@ export function ConnectorsTab({
       ) : null}
 
       {needle.length === 0 && activeFeatured ? (
-        <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border/80 bg-card/60 md:grid-cols-12">
-          <div className="customize-hero-backdrop relative flex min-h-48 items-center justify-center overflow-hidden p-6 md:col-span-6">
+        <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border/80 bg-card/60 md:h-52 md:grid-cols-12">
+          <div className="customize-hero-backdrop relative flex min-h-48 items-center justify-center overflow-hidden p-6 md:col-span-6 md:h-full">
             <div className="grid grid-cols-3 gap-4">
               {featuredApps.map((app, index) => {
                 const isActive = app.id === activeFeatured.id;
                 const tiltClass = TILE_ROTATIONS[index % TILE_ROTATIONS.length];
                 return (
-                  <button
+                  <div
                     key={app.id}
-                    aria-label={app.name}
-                    className={`relative flex size-14 items-center justify-center rounded-2xl border bg-background p-3 shadow-md transition-transform duration-200 ease-out hover:scale-105 ${tiltClass} ${
-                      isActive
-                        ? "scale-105 border-transparent"
-                        : "border-border/60 opacity-80 hover:opacity-100"
-                    }`}
-                    type="button"
-                    onClick={() => switchFeaturedTo(app.id)}
+                    className="customize-tile-float"
+                    style={{ animationDelay: `${index * 0.45}s` }}
                   >
-                    {isActive ? (
-                      <svg
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -inset-0.5 size-[calc(100%+4px)] text-primary"
-                        viewBox="0 0 60 60"
-                      >
-                        <rect
-                          key={activeFeatured.id}
-                          className="customize-orbit-rect"
-                          fill="none"
-                          height="56"
-                          pathLength={100}
-                          rx="16"
-                          stroke="currentColor"
-                          strokeLinecap="round"
-                          strokeWidth="2.5"
-                          width="56"
-                          x="2"
-                          y="2"
-                          onAnimationEnd={() => {
-                            const currentIdx = featuredApps.findIndex(
-                              (item) => item.id === activeFeatured.id,
-                            );
-                            const nextApp = featuredApps[(currentIdx + 1) % featuredApps.length];
-                            if (nextApp) switchFeaturedTo(nextApp.id);
-                          }}
-                        />
-                      </svg>
-                    ) : null}
-                    <ConnectorLogo connector={app} sizeClass="size-8" />
-                  </button>
+                    <button
+                      aria-label={app.name}
+                      className={`relative flex size-14 items-center justify-center rounded-2xl border bg-background p-3 shadow-md transition-transform duration-200 ease-out hover:scale-105 ${tiltClass} ${
+                        isActive
+                          ? "scale-105 border-transparent"
+                          : "border-border/60 opacity-80 hover:opacity-100"
+                      }`}
+                      type="button"
+                      onClick={() => switchFeaturedTo(app.id)}
+                    >
+                      {isActive ? (
+                        <svg
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -inset-0.5 size-[calc(100%+4px)] text-primary"
+                          viewBox="0 0 60 60"
+                        >
+                          <rect
+                            key={activeFeatured.id}
+                            className="customize-orbit-rect"
+                            fill="none"
+                            height="56"
+                            pathLength={100}
+                            rx="16"
+                            stroke="currentColor"
+                            strokeLinecap="round"
+                            strokeWidth="2.5"
+                            width="56"
+                            x="2"
+                            y="2"
+                            onAnimationEnd={() => {
+                              const currentIdx = featuredApps.findIndex(
+                                (item) => item.id === activeFeatured.id,
+                              );
+                              const nextApp = featuredApps[(currentIdx + 1) % featuredApps.length];
+                              if (nextApp) switchFeaturedTo(nextApp.id);
+                            }}
+                          />
+                        </svg>
+                      ) : null}
+                      <ConnectorLogo connector={app} sizeClass="size-8" />
+                    </button>
+                  </div>
                 );
               })}
             </div>
           </div>
 
           <div
-            className={`customize-panel-fade flex flex-col justify-center gap-3 p-6 md:col-span-6 ${
-              panelFadingOut ? "translate-y-1 opacity-0" : "translate-y-0 opacity-100"
+            className={`customize-panel-fade flex flex-col justify-center gap-3 p-6 md:col-span-6 md:h-full ${
+              panelFadingOut ? "translate-y-2 opacity-0" : "translate-y-0 opacity-100"
             }`}
           >
             <div className="text-xs font-medium text-muted-foreground">
               <T>Featured</T>
             </div>
-            <div className="text-xl font-semibold tracking-tight text-foreground">
+            <div className="truncate text-xl font-semibold tracking-tight text-foreground">
               {activeFeatured.name}
             </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="line-clamp-2 min-h-[2.85rem] text-sm leading-relaxed text-muted-foreground">
               {activeFeatured.description}
             </p>
             <div className="mt-1 flex items-center gap-2">

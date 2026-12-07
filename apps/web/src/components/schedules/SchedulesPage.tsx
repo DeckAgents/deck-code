@@ -9,7 +9,6 @@ import {
   type ScheduledTask,
 } from "@deckcode/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { Link } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react";
 import {
@@ -537,19 +536,6 @@ export function SchedulesPage() {
               </div>
             </section>
           )}
-
-          <p className="text-muted-foreground text-xs">
-            <T>
-              Webhook-triggered tasks live in{" "}
-              <Link
-                to="/settings/scheduled-tasks"
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                Settings &gt; Scheduled tasks
-              </Link>
-              .
-            </T>
-          </p>
         </div>
       )}
 

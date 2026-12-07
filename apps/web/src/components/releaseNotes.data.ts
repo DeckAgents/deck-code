@@ -72,6 +72,67 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.22": {
+      version: "0.2.22",
+      dateLabel: m(msg("December 2026")),
+      summary: m(msg("Sign in once, set up in a minute, and start from 100 hand-picked skills.")),
+      items: [
+        {
+          title: m(msg("Sign in, set up once")),
+          description: m(
+            msg(
+              "Use email or Google. A short first-run survey learns what you build and how you like Deck to look, then saves it to your account.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Settings, down to six pages")),
+          description: m(
+            msg(
+              "General, Appearance, Chat & Voice, Models, Projects & Git, and System. No more digging through pages you never used.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("100 skills, one click")),
+          description: m(
+            msg(
+              "A curated library with the best skills from OpenAI, Anthropic, Vercel, Hugging Face and more. Each card shows its creator and installs with a single +.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Skills bring their tools")),
+          description: m(
+            msg(
+              "Installing a skill now pulls its scripts and assets from GitHub, not just the instructions.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Plugins, clearer")),
+          description: m(
+            msg(
+              "Customize is now Plugins, split into Connectors and Skills, with a livelier featured section.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("A calmer start")),
+          description: m(
+            msg("The splash is a clean DECK CODE wordmark, and the app fades in behind it."),
+          ),
+        },
+        {
+          title: m(msg("Your account, one click away")),
+          description: m(
+            msg(
+              "The sidebar footer shows who you're signed in as, with Issues, Pull requests, Settings and Usage limits in one menu. Theme changes cross-fade instead of snapping.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.21": {
       version: "0.2.21",
       dateLabel: m(msg("December 2026")),

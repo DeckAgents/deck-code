@@ -23,9 +23,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import { fetch as undiciFetch } from "undici";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as SupabaseAuthService from "../auth/SupabaseAuthService.ts";
 import * as ComposioClient from "./ComposioClient.ts";
 import {
   CURATED_CONNECTORS,
@@ -34,43 +34,11 @@ import {
 } from "./ConnectorCatalog.ts";
 
 const COMPOSIO_API_KEY_SECRET = "composio_api_key";
-const SUPABASE_SESSION_SECRET = "supabase_composio_session";
 const DEFAULT_COMPOSIO_USER_ID = "deck-code-default";
-const DEFAULT_SUPABASE_URL = "https://nrjbgsghxqkugivppmrd.supabase.co";
-const DEFAULT_SUPABASE_ANON_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5yamJnc2doeHFrdWdpdnBwbXJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODQwODQsImV4cCI6MjExMTg2MDA4NH0.LUzzyaMbgoKI6MwaPfKkH5M2fZmF8gQ7Hyo-4p-B7E4";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 const isCustomizeRpcError = Schema.is(CustomizeRpcError);
-
-interface StoredSupabaseSession {
-  readonly accessToken: string;
-  readonly refreshToken: string;
-  readonly expiresAtMs: number;
-  readonly userId: string;
-}
-
-function parseStoredSession(raw: string): StoredSupabaseSession | null {
-  try {
-    const parsed = JSON.parse(raw) as Partial<StoredSupabaseSession>;
-    if (
-      typeof parsed?.accessToken === "string" &&
-      typeof parsed?.refreshToken === "string" &&
-      typeof parsed?.expiresAtMs === "number" &&
-      typeof parsed?.userId === "string"
-    ) {
-      return parsed as StoredSupabaseSession;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function serializeStoredSession(session: StoredSupabaseSession): string {
-  return JSON.stringify(session);
-}
 
 function readEnvComposioApiKey(): string | null {
   const value = process.env.COMPOSIO_API_KEY?.trim();
@@ -79,55 +47,6 @@ function readEnvComposioApiKey(): string | null {
 
 function isProxyForced(): boolean {
   return process.env.COMPOSIO_USE_PROXY === "1";
-}
-
-function getSupabaseConfig(): { readonly url: string; readonly anonKey: string } {
-  return {
-    url: (process.env.DECK_SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL).replace(/\/+$/, ""),
-    anonKey: process.env.DECK_SUPABASE_ANON_KEY?.trim() || DEFAULT_SUPABASE_ANON_KEY,
-  };
-}
-
-async function fetchSupabaseAuthSession(
-  url: string,
-  anonKey: string,
-  nowMs: number,
-  refreshToken?: string,
-): Promise<StoredSupabaseSession> {
-  const endpoint = refreshToken
-    ? `${url}/auth/v1/token?grant_type=refresh_token`
-    : `${url}/auth/v1/signup`;
-  const response = await undiciFetch(endpoint, {
-    method: "POST",
-    headers: {
-      apikey: anonKey,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
-  });
-  const text = await response.text();
-  if (!response.ok) {
-    throw new Error(`Supabase auth failed (${response.status}): ${text}`);
-  }
-  const parsed = JSON.parse(text) as {
-    readonly access_token?: string;
-    readonly refresh_token?: string;
-    readonly expires_in?: number;
-    readonly expires_at?: number;
-    readonly user?: { readonly id?: string };
-  };
-  if (!parsed.access_token || !parsed.refresh_token || !parsed.user?.id) {
-    throw new Error("Supabase auth did not return a valid session.");
-  }
-  const expiresAtMs = parsed.expires_at
-    ? parsed.expires_at * 1000
-    : nowMs + (parsed.expires_in ?? 3600) * 1000;
-  return {
-    accessToken: parsed.access_token,
-    refreshToken: parsed.refresh_token,
-    expiresAtMs,
-    userId: parsed.user.id,
-  };
 }
 
 interface ConnectorRow {
@@ -191,9 +110,7 @@ export interface ConnectorServiceShape {
   readonly setPermission: (
     input: ConnectorSetPermissionInput,
   ) => Effect.Effect<ConnectorCatalogItem, CustomizeRpcError>;
-  readonly disconnect: (
-    input: ConnectorDisconnectInput,
-  ) => Effect.Effect<void, CustomizeRpcError>;
+  readonly disconnect: (input: ConnectorDisconnectInput) => Effect.Effect<void, CustomizeRpcError>;
   readonly capabilities: (
     input: ConnectorCapabilitiesInput,
   ) => Effect.Effect<ConnectorCapabilitiesResult, CustomizeRpcError>;
@@ -209,7 +126,11 @@ export interface ConnectorServiceShape {
     readonly bypassAskWrite?: boolean;
   }) => Effect.Effect<
     | { readonly kind: "executed"; readonly data: unknown }
-    | { readonly kind: "needs_auth"; readonly connectorId: string; readonly redirectUrl: string | null }
+    | {
+        readonly kind: "needs_auth";
+        readonly connectorId: string;
+        readonly redirectUrl: string | null;
+      }
     | { readonly kind: "blocked_read_only"; readonly message: string }
     | { readonly kind: "needs_confirmation"; readonly message: string },
     CustomizeRpcError
@@ -223,53 +144,16 @@ export class ConnectorService extends Context.Service<ConnectorService, Connecto
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
+  const supabaseAuth = yield* SupabaseAuthService.SupabaseAuthService;
   let cachedToolkits: {
     readonly fetchedAtMs: number;
     readonly items: ReadonlyArray<ComposioClient.ComposioToolkitItem>;
   } | null = null;
 
-  const ensureProxySession = Effect.gen(function* () {
-    const { url, anonKey } = getSupabaseConfig();
-    if (!url || !anonKey) return null;
-
-    const stored = yield* secrets
-      .get(SUPABASE_SESSION_SECRET)
-      .pipe(Effect.orElseSucceed(() => Option.none()));
-    const current = Option.isSome(stored)
-      ? parseStoredSession(textDecoder.decode(stored.value))
-      : null;
-
-    const nowMs = yield* Clock.currentTimeMillis;
-    if (current && current.expiresAtMs - nowMs > 60_000) {
-      return current;
-    }
-
-    const refreshed = yield* Effect.tryPromise({
-      try: async () => {
-        if (current?.refreshToken) {
-          try {
-            return await fetchSupabaseAuthSession(url, anonKey, nowMs, current.refreshToken);
-          } catch {
-            // Fall back to fresh anonymous signup if refresh token expired/invalid.
-          }
-        }
-        return await fetchSupabaseAuthSession(url, anonKey, nowMs);
-      },
-      catch: (cause) =>
-        new CustomizeRpcError({
-          message: cause instanceof Error ? cause.message : String(cause),
-        }),
-    }).pipe(Effect.orElseSucceed(() => null));
-
-    if (!refreshed) return null;
-    yield* secrets
-      .set(SUPABASE_SESSION_SECRET, textEncoder.encode(serializeStoredSession(refreshed)))
-      .pipe(Effect.ignore);
-    return refreshed;
-  });
-
   const resolveComposioAuth = Effect.gen(function* () {
-    const stored = yield* secrets.get(COMPOSIO_API_KEY_SECRET).pipe(Effect.orElseSucceed(() => Option.none()));
+    const stored = yield* secrets
+      .get(COMPOSIO_API_KEY_SECRET)
+      .pipe(Effect.orElseSucceed(() => Option.none()));
     if (Option.isSome(stored)) {
       const value = textDecoder.decode(stored.value).trim();
       if (value) {
@@ -290,17 +174,16 @@ const make = Effect.gen(function* () {
         };
       }
     }
-    const session = yield* ensureProxySession;
-    if (session) {
-      const { url, anonKey } = getSupabaseConfig();
+    const proxyAuth = yield* supabaseAuth.getProxyAuth;
+    if (proxyAuth) {
       return {
         auth: {
           mode: "proxy",
-          proxyUrl: `${url}/functions/v1/composio-proxy`,
-          accessToken: session.accessToken,
-          anonKey,
+          proxyUrl: `${proxyAuth.url}/functions/v1/composio-proxy`,
+          accessToken: proxyAuth.accessToken,
+          anonKey: proxyAuth.anonKey,
         } satisfies ComposioClient.ComposioProxyAuth as ComposioClient.ComposioAuth,
-        userId: session.userId,
+        userId: proxyAuth.userId,
         source: "env" as const,
       };
     }
@@ -315,7 +198,8 @@ const make = Effect.gen(function* () {
     const resolved = yield* resolveComposioAuth;
     if (!resolved.auth) {
       return yield* new CustomizeRpcError({
-        message: "Unable to authenticate with Deck Code Connectors service. Check your internet connection or add a Composio API key in Customize → Connectors.",
+        message:
+          "Unable to authenticate with Deck Code Connectors service. Check your internet connection or add a Composio API key in Customize → Connectors.",
       });
     }
     return { auth: resolved.auth, userId: resolved.userId };
@@ -442,10 +326,9 @@ const make = Effect.gen(function* () {
     auth: ComposioClient.ComposioAuth,
     userId: string,
   ) {
-    const remoteAccounts = yield* ComposioClient.listConnectedAccounts(
-      auth,
-      userId,
-    ).pipe(Effect.orElseSucceed(() => [] as ReadonlyArray<ComposioClient.ComposioConnectedAccountItem>));
+    const remoteAccounts = yield* ComposioClient.listConnectedAccounts(auth, userId).pipe(
+      Effect.orElseSucceed(() => [] as ReadonlyArray<ComposioClient.ComposioConnectedAccountItem>),
+    );
 
     const rows = yield* readAllRows();
     const rowBySlug = new Map(rows.map((r) => [r.composio_toolkit_slug.toLowerCase(), r]));
@@ -470,7 +353,8 @@ const make = Effect.gen(function* () {
           name: existing?.name ?? curated?.name ?? slug,
           description: existing?.description ?? curated?.description ?? "",
           category: existing?.category ?? curated?.category ?? "other",
-          logoUrl: existing?.logo_url ?? curated?.logoUrl ?? `https://logos.composio.dev/api/${slug}`,
+          logoUrl:
+            existing?.logo_url ?? curated?.logoUrl ?? `https://logos.composio.dev/api/${slug}`,
           composioAccountId: account.id,
           status: normalized,
           accountLabel: label ?? existing?.account_label ?? null,
@@ -481,21 +365,21 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const loadAllComposioToolkits = Effect.fn("ConnectorService.loadAllComposioToolkits")(
-    function* (auth: ComposioClient.ComposioAuth) {
-      const nowMs = yield* Clock.currentTimeMillis;
-      if (cachedToolkits && nowMs - cachedToolkits.fetchedAtMs < 15 * 60 * 1000) {
-        return cachedToolkits.items;
-      }
-      const items = yield* ComposioClient.listAllToolkits(auth).pipe(
-        Effect.orElseSucceed(() => [] as ReadonlyArray<ComposioClient.ComposioToolkitItem>),
-      );
-      if (items.length > 0) {
-        cachedToolkits = { fetchedAtMs: nowMs, items };
-      }
-      return items;
-    },
-  );
+  const loadAllComposioToolkits = Effect.fn("ConnectorService.loadAllComposioToolkits")(function* (
+    auth: ComposioClient.ComposioAuth,
+  ) {
+    const nowMs = yield* Clock.currentTimeMillis;
+    if (cachedToolkits && nowMs - cachedToolkits.fetchedAtMs < 15 * 60 * 1000) {
+      return cachedToolkits.items;
+    }
+    const items = yield* ComposioClient.listAllToolkits(auth).pipe(
+      Effect.orElseSucceed(() => [] as ReadonlyArray<ComposioClient.ComposioToolkitItem>),
+    );
+    if (items.length > 0) {
+      cachedToolkits = { fetchedAtMs: nowMs, items };
+    }
+    return items;
+  });
 
   const list: ConnectorServiceShape["list"] = Effect.gen(function* () {
     const { auth, userId, source } = yield* resolveComposioAuth;
@@ -511,9 +395,7 @@ const make = Effect.gen(function* () {
 
     const items: Array<ConnectorCatalogItem> = [];
     const seenSlugs = new Set<string>();
-    const remoteBySlug = new Map(
-      remoteToolkits.map((tk) => [tk.slug.toLowerCase(), tk] as const),
-    );
+    const remoteBySlug = new Map(remoteToolkits.map((tk) => [tk.slug.toLowerCase(), tk] as const));
 
     for (const seed of CURATED_CONNECTORS) {
       const slug = seed.composioToolkitSlug.toLowerCase();
@@ -596,7 +478,9 @@ const make = Effect.gen(function* () {
       if (input.apiKey === null) {
         yield* secrets.remove(COMPOSIO_API_KEY_SECRET).pipe(Effect.mapError(toRpcError));
       } else {
-        yield* ComposioClient.listToolkits(input.apiKey, { limit: 1 }).pipe(Effect.mapError(toRpcError));
+        yield* ComposioClient.listToolkits(input.apiKey, { limit: 1 }).pipe(
+          Effect.mapError(toRpcError),
+        );
         yield* secrets
           .set(COMPOSIO_API_KEY_SECRET, textEncoder.encode(input.apiKey))
           .pipe(Effect.mapError(toRpcError));
@@ -622,7 +506,9 @@ const make = Effect.gen(function* () {
         const slug = tk.slug.toLowerCase();
         const row = rowBySlug.get(slug);
         if (row) return buildItemFromRow(row);
-        const curated = CURATED_CONNECTORS.find((c) => c.composioToolkitSlug.toLowerCase() === slug);
+        const curated = CURATED_CONNECTORS.find(
+          (c) => c.composioToolkitSlug.toLowerCase() === slug,
+        );
         const resolvedLogo = tk.meta?.logo ?? curated?.logoUrl;
         return {
           id: curated?.id ?? slug,
@@ -648,11 +534,18 @@ const make = Effect.gen(function* () {
       const curated = CURATED_CONNECTORS_BY_ID.get(input.connectorId);
       const existing = yield* readRow(input.connectorId);
       const toolkitSlug =
-        input.composioToolkitSlug ?? curated?.composioToolkitSlug ?? existing?.composio_toolkit_slug ?? input.connectorId;
+        input.composioToolkitSlug ??
+        curated?.composioToolkitSlug ??
+        existing?.composio_toolkit_slug ??
+        input.connectorId;
       const name = input.name ?? curated?.name ?? existing?.name ?? toolkitSlug;
       const description = input.description ?? curated?.description ?? existing?.description ?? "";
       const category = curated?.category ?? existing?.category ?? "other";
-      const logoUrl = input.logoUrl ?? curated?.logoUrl ?? existing?.logo_url ?? `https://logos.composio.dev/api/${toolkitSlug}`;
+      const logoUrl =
+        input.logoUrl ??
+        curated?.logoUrl ??
+        existing?.logo_url ??
+        `https://logos.composio.dev/api/${toolkitSlug}`;
 
       const authConfigId = yield* ComposioClient.ensureManagedAuthConfig(auth, toolkitSlug).pipe(
         Effect.mapError(toRpcError),
@@ -752,7 +645,8 @@ const make = Effect.gen(function* () {
     }
     yield* upsertRow({
       connectorId: input.connectorId,
-      composioToolkitSlug: existing?.composio_toolkit_slug ?? curated?.composioToolkitSlug ?? input.connectorId,
+      composioToolkitSlug:
+        existing?.composio_toolkit_slug ?? curated?.composioToolkitSlug ?? input.connectorId,
       name: existing?.name ?? curated?.name ?? input.connectorId,
       description: existing?.description ?? curated?.description ?? "",
       category: existing?.category ?? curated?.category ?? "other",
@@ -770,23 +664,23 @@ const make = Effect.gen(function* () {
     return buildItemFromRow(updated);
   });
 
-  const disconnect: ConnectorServiceShape["disconnect"] = Effect.fn(
-    "ConnectorService.disconnect",
-  )(function* (input) {
-    const row = yield* readRow(input.connectorId);
-    if (row?.composio_account_id) {
-      const { auth } = yield* resolveComposioAuth;
-      if (auth) {
-        yield* ComposioClient.deleteConnectedAccount(auth, row.composio_account_id).pipe(
-          Effect.ignore,
-        );
+  const disconnect: ConnectorServiceShape["disconnect"] = Effect.fn("ConnectorService.disconnect")(
+    function* (input) {
+      const row = yield* readRow(input.connectorId);
+      if (row?.composio_account_id) {
+        const { auth } = yield* resolveComposioAuth;
+        if (auth) {
+          yield* ComposioClient.deleteConnectedAccount(auth, row.composio_account_id).pipe(
+            Effect.ignore,
+          );
+        }
       }
-    }
-    yield* sql`
+      yield* sql`
       DELETE FROM connector_connections
       WHERE connector_id = ${input.connectorId}
     `.pipe(Effect.asVoid, Effect.mapError(toRpcError));
-  });
+    },
+  );
 
   const capabilities: ConnectorServiceShape["capabilities"] = Effect.fn(
     "ConnectorService.capabilities",

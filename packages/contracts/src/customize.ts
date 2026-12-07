@@ -16,11 +16,7 @@ export const ConnectorCategory = Schema.Literals([
 ]);
 export type ConnectorCategory = typeof ConnectorCategory.Type;
 
-export const ConnectorPermissionMode = Schema.Literals([
-  "read_only",
-  "ask_write",
-  "full_auto",
-]);
+export const ConnectorPermissionMode = Schema.Literals(["read_only", "ask_write", "full_auto"]);
 export type ConnectorPermissionMode = typeof ConnectorPermissionMode.Type;
 
 export const ConnectorConnectionStatus = Schema.Literals([
@@ -228,3 +224,43 @@ export const SkillImportPreviewResult = Schema.Struct({
   skill: Schema.NullOr(SkillSummary),
 });
 export type SkillImportPreviewResult = typeof SkillImportPreviewResult.Type;
+
+export const SkillMarketplaceCategory = Schema.Literals([
+  "software",
+  "design",
+  "token_saving",
+  "law",
+  "docs_writing",
+  "data_ai",
+  "security",
+  "other",
+]);
+export type SkillMarketplaceCategory = typeof SkillMarketplaceCategory.Type;
+
+export const MarketplaceSkillItem = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  name: TrimmedNonEmptyString,
+  description: Schema.String,
+  category: SkillMarketplaceCategory,
+  author: Schema.String,
+  repo: Schema.String,
+  subPath: Schema.String,
+  sourceUrl: TrimmedNonEmptyString,
+  rawSkillUrl: TrimmedNonEmptyString,
+  tags: Schema.Array(Schema.String),
+  featured: Schema.Boolean,
+  hasScripts: Schema.Boolean,
+  installed: Schema.Boolean,
+  installedSkillId: Schema.NullOr(Schema.String),
+});
+export type MarketplaceSkillItem = typeof MarketplaceSkillItem.Type;
+
+export const SkillsMarketplaceListInput = Schema.Struct({
+  projectPath: Schema.optionalKey(Schema.String),
+});
+export type SkillsMarketplaceListInput = typeof SkillsMarketplaceListInput.Type;
+
+export const SkillsMarketplaceListResult = Schema.Struct({
+  skills: Schema.Array(MarketplaceSkillItem),
+});
+export type SkillsMarketplaceListResult = typeof SkillsMarketplaceListResult.Type;

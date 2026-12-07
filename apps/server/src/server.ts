@@ -177,6 +177,7 @@ import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as AuthHttp from "./auth/http.ts";
 import * as ReplayMarkers from "./auth/replayMarkers.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import * as SupabaseAuthService from "./auth/SupabaseAuthService.ts";
 import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts";
 import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
 import * as RelayDeliveryProof from "./scheduledTasks/RelayDeliveryProof.ts";
@@ -990,7 +991,7 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(layerPullRequestService),
   Layer.provide(layerThreadIssueService),
   Layer.provide(layerIssueService),
-  Layer.provide(ConnectorService.layer),
+  Layer.provide(ConnectorService.layer.pipe(Layer.provideMerge(SupabaseAuthService.layer))),
   Layer.provide(SkillRegistryService.layer),
   // The same activity instance RunExecutionService reports to, by layer memoization.
   Layer.provide(

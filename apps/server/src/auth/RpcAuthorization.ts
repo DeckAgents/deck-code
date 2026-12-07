@@ -264,6 +264,12 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.connectorsSetPermission]: AuthSettingsWriteScope,
   [WS_METHODS.connectorsDisconnect]: AuthSettingsWriteScope,
   [WS_METHODS.connectorsCapabilities]: AuthOrchestrationReadScope,
+  [WS_METHODS.supabaseAuthGetSession]: AuthOrchestrationReadScope,
+  [WS_METHODS.supabaseAuthSignInPassword]: AuthSettingsWriteScope,
+  [WS_METHODS.supabaseAuthSignUp]: AuthSettingsWriteScope,
+  [WS_METHODS.supabaseAuthStartGoogleOAuth]: AuthSettingsWriteScope,
+  [WS_METHODS.supabaseAuthSignOut]: AuthSettingsWriteScope,
+  [WS_METHODS.supabaseAuthSaveOnboarding]: AuthSettingsWriteScope,
   [WS_METHODS.skillsList]: AuthOrchestrationReadScope,
   [WS_METHODS.skillsRead]: AuthOrchestrationReadScope,
   [WS_METHODS.skillsCreate]: AuthSettingsWriteScope,
@@ -271,6 +277,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.skillsToggle]: AuthSettingsWriteScope,
   [WS_METHODS.skillsImport]: AuthSettingsWriteScope,
   [WS_METHODS.skillsDelete]: AuthSettingsWriteScope,
+  [WS_METHODS.skillsMarketplaceList]: AuthOrchestrationReadScope,
   // Reading what memory stored is read scope; removing facts or flipping the master switch is a
   // settings change, so it needs the settings-write scope like other Settings pages' writes.
   [WS_METHODS.memoryListFacts]: AuthOrchestrationReadScope,

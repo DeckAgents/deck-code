@@ -1,20 +1,25 @@
+import type { EnvironmentId } from "@deckcode/contracts";
+import { useAtomValue } from "@effect/atom-react";
 import { ArrowLeftIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
-import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
-import { memo } from "react";
+import { memo, useRef } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { ChatSideModeSwitch } from "../../chat-side/mode/ChatSideModeSwitch";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import { useEnvironmentQuery } from "../../state/query";
+import { primaryServerConfigAtom } from "../../state/server";
+import { supabaseAuthAtoms } from "../../state/supabaseAuth";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
   SidebarStageBackdrop,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
+import { readOnboardingSurveyProfile } from "../onboarding/OnboardingSurvey";
 import { Badge } from "../ui/badge";
+import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import {
   SidebarFooter,
   SidebarMenu,
@@ -32,7 +37,6 @@ import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
@@ -145,30 +149,41 @@ function SidebarBrandMark() {
   );
 }
 
-function SidebarUtilityItem({
-  icon,
-  label,
-  onClick,
+function SidebarFooterSessionInfo({
+  environmentId,
+  children,
 }: {
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
+  environmentId: EnvironmentId;
+  children: (user: {
+    userId: string | null;
+    email: string | null;
+    displayName: string | null;
+  }) => React.ReactNode;
 }) {
+  const sessionAtom = supabaseAuthAtoms.session({ environmentId, input: {} });
+  const sessionQuery = useEnvironmentQuery(sessionAtom);
+  const user = sessionQuery.data?.user ?? null;
+
   return (
-    <SidebarMenuItem className="shrink-0">
-      <SharedTooltipTrigger
-        render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
-            {icon}
-          </SidebarMenuButton>
-        }
-        label={label}
-      />
-    </SidebarMenuItem>
+    <>
+      {children({
+        userId: user?.id ?? null,
+        email: user?.email ?? null,
+        displayName: user?.displayName ?? null,
+      })}
+    </>
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
+  userId,
+  email,
+  fallbackDisplayName,
+}: {
+  userId: string | null;
+  email: string | null;
+  fallbackDisplayName: string | null;
+}) {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
@@ -176,8 +191,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
-  const pullRequestsSupported = usePullRequestsSupported();
-  const issuesSupported = useIssuesSupported();
+  const footerRowRef = useRef<HTMLDivElement>(null);
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -200,9 +214,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   const handleUsageClick = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
+    closeMobileSidebar();
     void navigate({ to: "/usage" });
   };
 
@@ -211,9 +223,9 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigateToMainApp();
   };
 
-  return (
-    <SidebarMenu className="flex-row items-center">
-      {isOnUtilityPage ? (
+  if (isOnUtilityPage) {
+    return (
+      <SidebarMenu className="flex-row items-center">
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
             <ArrowLeftIcon />
@@ -222,46 +234,105 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
-      ) : (
-        <>
-          <SidebarUtilityItem
-            icon={<SettingsIcon />}
-            label={gt("Settings")}
-            onClick={handleSettingsClick}
-          />
-          {pullRequestsSupported ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt("Pull requests")}
-              onClick={handlePullRequestsClick}
+        <SidebarThreadUndoNotice />
+        <SidebarUpdatePill />
+      </SidebarMenu>
+    );
+  }
+
+  const surveyProfile = readOnboardingSurveyProfile(userId) ?? readOnboardingSurveyProfile(null);
+  const displayName =
+    surveyProfile?.username.trim() ||
+    fallbackDisplayName?.trim() ||
+    email?.split("@")[0] ||
+    gt("User");
+  const avatarInitial = (displayName[0] ?? "U").toUpperCase();
+
+  return (
+    <div ref={footerRowRef} className="border-t border-sidebar-border/70 pt-2">
+      <SidebarMenu className="flex-row items-center">
+        <SidebarMenuItem className="min-w-0 flex-1">
+          <Menu>
+            <MenuTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={gt("Settings")}
+                  className="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-sidebar-row-hover focus:outline-none focus-visible:bg-sidebar-row-hover"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="flex size-7 shrink-0 select-none items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                    >
+                      {avatarInitial}
+                    </span>
+                    <span className="truncate text-sm font-medium text-sidebar-foreground">
+                      {displayName}
+                    </span>
+                  </div>
+                  <SettingsIcon className="size-4 shrink-0 text-sidebar-muted-foreground" />
+                </button>
+              }
             />
-          ) : null}
-          {issuesSupported ? (
-            <SidebarUtilityItem
-              icon={<IssueGlyph.issue />}
-              label={gt("Issues", { $context: "sidebar link to the list of issues" })}
-              onClick={handleIssuesClick}
-            />
-          ) : null}
-          <SidebarUtilityItem
-            icon={<ChartNoAxesColumnIcon />}
-            label={gt("Usage")}
-            onClick={handleUsageClick}
-          />
-        </>
-      )}
-      <SidebarThreadUndoNotice />
-      <SidebarUpdatePill />
-    </SidebarMenu>
+            <MenuPopup
+              align="center"
+              anchor={footerRowRef}
+              className="w-(--anchor-width)"
+              side="top"
+              sideOffset={8}
+            >
+              {email ? (
+                <>
+                  <div className="truncate px-2 py-1.5 text-xs text-muted-foreground">{email}</div>
+                  <MenuSeparator />
+                </>
+              ) : null}
+              <MenuItem onClick={handleIssuesClick}>
+                <IssueGlyph.issue />
+                <MenuItemLabel>
+                  {gt("Issues", { $context: "sidebar link to the list of issues" })}
+                </MenuItemLabel>
+              </MenuItem>
+              <MenuItem onClick={handlePullRequestsClick}>
+                <PullRequestGlyph.pullRequest />
+                <MenuItemLabel>{gt("Pull requests")}</MenuItemLabel>
+              </MenuItem>
+              <MenuItem onClick={handleSettingsClick}>
+                <SettingsIcon />
+                <MenuItemLabel>{gt("Settings")}</MenuItemLabel>
+              </MenuItem>
+              <MenuItem onClick={handleUsageClick}>
+                <ChartNoAxesColumnIcon />
+                <MenuItemLabel>{gt("Usage limits")}</MenuItemLabel>
+              </MenuItem>
+            </MenuPopup>
+          </Menu>
+        </SidebarMenuItem>
+        <SidebarThreadUndoNotice />
+        <SidebarUpdatePill />
+      </SidebarMenu>
+    </div>
   );
 });
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
+  const serverConfig = useAtomValue(primaryServerConfigAtom);
+  const environmentId = serverConfig?.environment.environmentId ?? null;
+
   return (
     <SidebarFooter>
       <SidebarProviderUpdatePill />
       <SidebarUpdateArchitectureWarning />
-      <SidebarUtilityMenu />
+      {environmentId ? (
+        <SidebarFooterSessionInfo environmentId={environmentId}>
+          {({ userId, email, displayName }) => (
+            <SidebarUtilityMenu userId={userId} email={email} fallbackDisplayName={displayName} />
+          )}
+        </SidebarFooterSessionInfo>
+      ) : (
+        <SidebarUtilityMenu userId={null} email={null} fallbackDisplayName={null} />
+      )}
     </SidebarFooter>
   );
 });

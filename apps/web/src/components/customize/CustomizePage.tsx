@@ -32,14 +32,14 @@ export function CustomizePage() {
   };
 
   return (
-    <PageShell title={<T>Customize</T>}>
+    <PageShell title={<T>Plugins</T>}>
       <div className="flex flex-col gap-3">
         <PageHeading
-          title={<T>Customizations</T>}
+          title={activeTab === "skills" ? <T>Skills</T> : <T>Plugins</T>}
           right={
             <PillTabs
               options={[
-                { value: "connectors", label: <T>Plugins</T> },
+                { value: "connectors", label: <T>Connectors</T> },
                 { value: "skills", label: <T>Skills</T> },
               ]}
               value={activeTab}
@@ -50,7 +50,7 @@ export function CustomizePage() {
 
         <SearchField
           placeholder={
-            activeTab === "connectors" ? gt("Search plugins...") : gt("Search skills...")
+            activeTab === "connectors" ? gt("Search connectors...") : gt("Search skills...")
           }
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}

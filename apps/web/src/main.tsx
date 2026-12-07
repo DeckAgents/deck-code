@@ -39,7 +39,22 @@ export const startup = Promise.all([
   .then(([ManagedAuthShell]) => {
     // Route chunk failures resolve router.load() and surface later through the error boundary.
     if (chunkLoadState.reloadScheduled) return;
-    ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    const rootEl = document.getElementById("root") as HTMLElement;
+    const bootShell = document.getElementById("boot-shell");
+
+    if (bootShell) {
+      bootShell.style.position = "fixed";
+      bootShell.style.inset = "0";
+      bootShell.style.zIndex = "9999";
+      bootShell.style.pointerEvents = "none";
+      bootShell.style.transition = "opacity 380ms cubic-bezier(0.22, 1, 0.36, 1)";
+      document.body.appendChild(bootShell);
+
+      rootEl.style.opacity = "0";
+      rootEl.style.transition = "opacity 380ms cubic-bezier(0.22, 1, 0.36, 1)";
+    }
+
+    ReactDOM.createRoot(rootEl).render(
       <React.StrictMode>
         {ManagedAuthShell && clerkPublishableKey ? (
           <ManagedAuthShell publishableKey={clerkPublishableKey}>{app}</ManagedAuthShell>
@@ -48,6 +63,20 @@ export const startup = Promise.all([
         )}
       </React.StrictMode>,
     );
+
+    if (bootShell) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          bootShell.style.opacity = "0";
+          rootEl.style.opacity = "1";
+          window.setTimeout(() => {
+            bootShell.remove();
+            rootEl.style.removeProperty("opacity");
+            rootEl.style.removeProperty("transition");
+          }, 400);
+        });
+      });
+    }
   })
   .catch((error: unknown) => {
     if (chunkLoadState.reloadScheduled) return;

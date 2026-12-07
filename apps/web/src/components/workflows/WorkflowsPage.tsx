@@ -1,6 +1,6 @@
 import { workflowReferenceThreadId } from "@deckcode/client-runtime/workflows";
 import { EnvironmentId, type WorkflowRunSubject } from "@deckcode/contracts";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { FileCode2Icon } from "lucide-react";
 import { lazy, Suspense, useState, type MouseEvent } from "react";
@@ -279,15 +279,7 @@ export function WorkflowsPage() {
           ) : turnedOff ? (
             <WorkflowsEmpty
               title={gt("Workflows are off")}
-              description={
-                <T>
-                  Turn them on for this server in{" "}
-                  <Link to="/settings/labs" className="underline underline-offset-2">
-                    Settings → Labs
-                  </Link>
-                  .
-                </T>
-              }
+              description={gt("Workflows are disabled on this server.")}
             />
           ) : environmentId === null ? (
             <WorkflowsEmpty

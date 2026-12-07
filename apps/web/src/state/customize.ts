@@ -31,6 +31,11 @@ const skillsListQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntim
   tag: WS_METHODS.skillsList,
 });
 
+const skillsMarketplaceListQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "customize:skills:marketplaceList",
+  tag: WS_METHODS.skillsMarketplaceList,
+});
+
 const serialByEnvironment = {
   mode: "serial" as const,
   key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
@@ -39,6 +44,7 @@ const serialByEnvironment = {
 export const customizeAtoms = {
   connectorsList: connectorsListQuery,
   skillsList: skillsListQuery,
+  skillsMarketplaceList: skillsMarketplaceListQuery,
 
   setApiKey: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "customize:connectors:set-api-key",
@@ -144,9 +150,12 @@ export const customizeAtoms = {
     tag: WS_METHODS.skillsImport,
     scheduler: commandScheduler,
     onSettled: (target, registry) =>
-      Effect.sync(() =>
-        registry.refresh(skillsListQuery({ environmentId: target.environmentId, input: {} })),
-      ),
+      Effect.sync(() => {
+        registry.refresh(skillsListQuery({ environmentId: target.environmentId, input: {} }));
+        registry.refresh(
+          skillsMarketplaceListQuery({ environmentId: target.environmentId, input: {} }),
+        );
+      }),
   }),
 
   deleteSkill: createEnvironmentRpcCommand(connectionAtomRuntime, {
@@ -154,8 +163,11 @@ export const customizeAtoms = {
     tag: WS_METHODS.skillsDelete,
     scheduler: commandScheduler,
     onSettled: (target, registry) =>
-      Effect.sync(() =>
-        registry.refresh(skillsListQuery({ environmentId: target.environmentId, input: {} })),
-      ),
+      Effect.sync(() => {
+        registry.refresh(skillsListQuery({ environmentId: target.environmentId, input: {} }));
+        registry.refresh(
+          skillsMarketplaceListQuery({ environmentId: target.environmentId, input: {} }),
+        );
+      }),
   }),
 };

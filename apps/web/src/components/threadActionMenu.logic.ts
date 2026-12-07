@@ -74,15 +74,6 @@ export function buildDraftActionMenuItems(
           : []),
       ],
     },
-    ...(options.hasProject
-      ? [
-          {
-            id: "project-settings" as const,
-            label: resolve(msg("Project settings")),
-            icon: "settings",
-          },
-        ]
-      : []),
     {
       id: "discard",
       label: resolve(msg("Discard draft")),

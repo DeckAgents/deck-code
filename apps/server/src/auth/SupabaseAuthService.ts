@@ -1,0 +1,826 @@
+// @effect-diagnostics nodeBuiltinImport:off - OAuth loopback listener uses Node APIs.
+import * as NodeCrypto from "node:crypto";
+import * as NodeHttp from "node:http";
+
+import {
+  type SupabaseAuthOAuthStartResult,
+  type SupabaseAuthOnboardingInput,
+  type SupabaseAuthPasswordInput,
+  SupabaseAuthRpcError,
+  type SupabaseAuthSessionResult,
+  type SupabaseAuthSignUpResult,
+  type SupabaseAuthUser,
+} from "@deckcode/contracts";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import { fetch as undiciFetch } from "undici";
+
+import * as ServerSecretStore from "./ServerSecretStore.ts";
+
+export const SUPABASE_USER_SESSION_SECRET = "supabase_user_session";
+export const SUPABASE_LEGACY_ANON_SESSION_SECRET = "supabase_composio_session";
+
+const DEFAULT_SUPABASE_URL = "https://qhchamhmogcfjzomdwxh.supabase.co";
+const DEFAULT_SUPABASE_ANON_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoY2hhbWhtb2djZmp6b21kd3hoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2Mjk1NDIsImV4cCI6MjExMjIwNTU0Mn0._MTeWqwzSLSqVJyvpvj74-Gcmbbh2Ja9hgdb0gKf_PI";
+
+const OAUTH_TIMEOUT_MS = 5 * 60 * 1000;
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+
+export interface StoredSupabaseUserSession {
+  readonly accessToken: string;
+  readonly refreshToken: string;
+  readonly expiresAtMs: number;
+  readonly user: SupabaseAuthUser;
+  readonly isAnonymous?: boolean;
+}
+
+export interface SupabaseProxyAuthContext {
+  readonly url: string;
+  readonly anonKey: string;
+  readonly accessToken: string;
+  readonly userId: string;
+}
+
+export interface SupabaseAuthServiceShape {
+  readonly getSession: Effect.Effect<SupabaseAuthSessionResult, SupabaseAuthRpcError>;
+  readonly signInWithPassword: (
+    input: SupabaseAuthPasswordInput,
+  ) => Effect.Effect<SupabaseAuthSessionResult, SupabaseAuthRpcError>;
+  readonly signUp: (
+    input: SupabaseAuthPasswordInput,
+  ) => Effect.Effect<SupabaseAuthSignUpResult, SupabaseAuthRpcError>;
+  readonly startGoogleOAuth: Effect.Effect<SupabaseAuthOAuthStartResult, SupabaseAuthRpcError>;
+  readonly signOut: Effect.Effect<void, SupabaseAuthRpcError>;
+  readonly saveOnboarding: (
+    input: SupabaseAuthOnboardingInput,
+  ) => Effect.Effect<void, SupabaseAuthRpcError>;
+  readonly getProxyAuth: Effect.Effect<SupabaseProxyAuthContext | null>;
+}
+
+export class SupabaseAuthService extends Context.Service<
+  SupabaseAuthService,
+  SupabaseAuthServiceShape
+>()("deck/auth/SupabaseAuthService") {}
+
+export function getSupabaseConfig(): { readonly url: string; readonly anonKey: string } {
+  return {
+    url: (process.env.DECK_SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL).replace(/\/+$/, ""),
+    anonKey: process.env.DECK_SUPABASE_ANON_KEY?.trim() || DEFAULT_SUPABASE_ANON_KEY,
+  };
+}
+
+interface RawSupabaseUser {
+  readonly id?: string;
+  readonly email?: string | null;
+  readonly is_anonymous?: boolean;
+  readonly user_metadata?: {
+    readonly full_name?: string;
+    readonly name?: string;
+    readonly avatar_url?: string;
+    readonly picture?: string;
+  };
+}
+
+interface RawSupabaseAuthPayload {
+  readonly access_token?: string;
+  readonly refresh_token?: string;
+  readonly expires_in?: number;
+  readonly expires_at?: number;
+  readonly user?: RawSupabaseUser;
+  readonly error?: string;
+  readonly error_description?: string;
+  readonly msg?: string;
+  readonly message?: string;
+}
+
+function toSupabaseAuthUser(raw: RawSupabaseUser): SupabaseAuthUser {
+  const displayName =
+    raw.user_metadata?.full_name?.trim() || raw.user_metadata?.name?.trim() || null;
+  const avatarUrl =
+    raw.user_metadata?.avatar_url?.trim() || raw.user_metadata?.picture?.trim() || null;
+  return {
+    id: raw.id ?? "",
+    email: raw.email?.trim() || null,
+    displayName,
+    avatarUrl,
+  };
+}
+
+function extractSupabaseError(status: number, rawText: string): string {
+  try {
+    const parsed = JSON.parse(rawText) as RawSupabaseAuthPayload;
+    const message = parsed.error_description || parsed.msg || parsed.message || parsed.error;
+    if (typeof message === "string" && message.trim()) {
+      return message.trim();
+    }
+  } catch {
+    // Non-JSON response
+  }
+  return `Supabase auth failed (${status}).`;
+}
+
+function parseStoredSession(raw: string): StoredSupabaseUserSession | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredSupabaseUserSession>;
+    if (
+      typeof parsed?.accessToken === "string" &&
+      typeof parsed?.refreshToken === "string" &&
+      typeof parsed?.expiresAtMs === "number" &&
+      parsed?.user &&
+      typeof parsed.user.id === "string"
+    ) {
+      return parsed as StoredSupabaseUserSession;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function toSessionResult(
+  configured: boolean,
+  session: StoredSupabaseUserSession | null,
+): SupabaseAuthSessionResult {
+  if (!session || session.isAnonymous) {
+    return {
+      authenticated: false,
+      configured,
+      user: null,
+    };
+  }
+  return {
+    authenticated: true,
+    configured,
+    user: session.user,
+  };
+}
+
+function parseAuthPayloadToSession(
+  payload: RawSupabaseAuthPayload,
+  nowMs: number,
+): StoredSupabaseUserSession | null {
+  if (!payload.access_token || !payload.refresh_token || !payload.user?.id) {
+    return null;
+  }
+  const expiresAtMs = payload.expires_at
+    ? payload.expires_at * 1000
+    : nowMs + (payload.expires_in ?? 3600) * 1000;
+  return {
+    accessToken: payload.access_token,
+    refreshToken: payload.refresh_token,
+    expiresAtMs,
+    user: toSupabaseAuthUser(payload.user),
+    ...(payload.user.is_anonymous ? { isAnonymous: true } : {}),
+  };
+}
+
+async function postSupabaseAuth(
+  url: string,
+  anonKey: string,
+  path: string,
+  body: Record<string, unknown>,
+): Promise<RawSupabaseAuthPayload> {
+  const response = await undiciFetch(`${url}${path}`, {
+    method: "POST",
+    headers: {
+      apikey: anonKey,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    throw new Error(extractSupabaseError(response.status, text));
+  }
+  return JSON.parse(text) as RawSupabaseAuthPayload;
+}
+
+async function updateSupabaseUserMetadata(
+  url: string,
+  anonKey: string,
+  accessToken: string,
+  data: Record<string, unknown>,
+): Promise<void> {
+  const response = await undiciFetch(`${url}/auth/v1/user`, {
+    method: "PUT",
+    headers: {
+      apikey: anonKey,
+      authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ data }),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(extractSupabaseError(response.status, text));
+  }
+}
+
+async function upsertSupabaseOnboardingRow(
+  url: string,
+  anonKey: string,
+  accessToken: string,
+  row: Record<string, unknown>,
+): Promise<void> {
+  await undiciFetch(`${url}/rest/v1/onboarding_responses?on_conflict=user_id`, {
+    method: "POST",
+    headers: {
+      apikey: anonKey,
+      authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+      prefer: "resolution=merge-duplicates,return=minimal",
+    },
+    body: JSON.stringify(row),
+  });
+}
+
+function generatePkcePair(): { readonly verifier: string; readonly challenge: string } {
+  const verifier = NodeCrypto.randomBytes(32).toString("base64url");
+  const challenge = NodeCrypto.createHash("sha256").update(verifier).digest("base64url");
+  return { verifier, challenge };
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function renderOAuthCallbackHtml(success: boolean, message: string): string {
+  const title = success ? "Signed in to Deck Code" : "Sign-in failed";
+  const safeMessage = escapeHtml(message);
+  const statusIcon = success
+    ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`
+    : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>`;
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title}</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        position: relative;
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        padding: 24px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+        background: #0b0c0f;
+        color: #f4f4f5;
+      }
+      .rings-bg {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      main {
+        position: relative;
+        z-index: 10;
+        width: 100%;
+        max-width: 380px;
+        text-align: center;
+      }
+      .brand {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        color: #a1a1aa;
+        margin-bottom: 18px;
+      }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 9999px;
+        border: 1px solid ${success ? "rgba(255,255,255,0.16)" : "rgba(239,68,68,0.35)"};
+        background: ${success ? "rgba(255,255,255,0.05)" : "rgba(239,68,68,0.1)"};
+        color: ${success ? "#ffffff" : "#f87171"};
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: #fafafa;
+      }
+      p.desc {
+        margin: 8px 0 0;
+        font-size: 14px;
+        line-height: 1.55;
+        color: #a1a1aa;
+      }
+      .divider {
+        margin: 28px auto 20px;
+        height: 1px;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.1);
+      }
+      .promo-text {
+        margin: 0 0 12px;
+        font-size: 12px;
+        color: #71717a;
+      }
+      .github-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 9px 16px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.04);
+        color: #e4e4e7;
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+      }
+      .github-link:hover {
+        background: rgba(255, 255, 255, 0.09);
+        border-color: rgba(255, 255, 255, 0.28);
+        color: #ffffff;
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      aria-hidden="true"
+      class="rings-bg"
+      viewBox="0 0 1440 900"
+      preserveAspectRatio="xMidYMid slice"
+      fill="none"
+    >
+      <defs>
+        <linearGradient id="ring-3d-bl-outer" x1="85%" y1="15%" x2="10%" y2="95%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.75" />
+          <stop offset="40%" stop-color="#ffffff" stop-opacity="0.24" />
+          <stop offset="78%" stop-color="#ffffff" stop-opacity="0.04" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0.16" />
+        </linearGradient>
+        <linearGradient id="ring-3d-bl-inner" x1="85%" y1="20%" x2="15%" y2="90%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52" />
+          <stop offset="45%" stop-color="#ffffff" stop-opacity="0.14" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04" />
+        </linearGradient>
+        <linearGradient id="ring-3d-br-outer" x1="15%" y1="15%" x2="90%" y2="95%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.75" />
+          <stop offset="40%" stop-color="#ffffff" stop-opacity="0.24" />
+          <stop offset="78%" stop-color="#ffffff" stop-opacity="0.04" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0.16" />
+        </linearGradient>
+        <linearGradient id="ring-3d-br-inner" x1="15%" y1="20%" x2="85%" y2="90%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52" />
+          <stop offset="45%" stop-color="#ffffff" stop-opacity="0.14" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04" />
+        </linearGradient>
+      </defs>
+      <g transform="translate(110, 880) rotate(24)">
+        <ellipse cx="0" cy="0" rx="420" ry="152" stroke="url(#ring-3d-bl-outer)" stroke-width="3.6" />
+        <ellipse cx="0" cy="4" rx="417" ry="148" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.1" />
+        <ellipse cx="0" cy="0" rx="362" ry="128" stroke="url(#ring-3d-bl-inner)" stroke-width="2.4" />
+        <ellipse cx="0" cy="3" rx="359" ry="124" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1" />
+      </g>
+      <g transform="translate(1330, 880) rotate(-24)">
+        <ellipse cx="0" cy="0" rx="420" ry="152" stroke="url(#ring-3d-br-outer)" stroke-width="3.6" />
+        <ellipse cx="0" cy="4" rx="417" ry="148" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.1" />
+        <ellipse cx="0" cy="0" rx="362" ry="128" stroke="url(#ring-3d-br-inner)" stroke-width="2.4" />
+        <ellipse cx="0" cy="3" rx="359" ry="124" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1" />
+      </g>
+    </svg>
+    <main>
+      <div class="brand">Deck Code</div>
+      <div class="status-pill">${statusIcon}</div>
+      <h1>${title}</h1>
+      <p class="desc">${safeMessage}</p>
+      <div class="divider"></div>
+      <p class="promo-text">Open-source AI workspace built for speed.</p>
+      <a
+        class="github-link"
+        href="https://github.com/ianimatethings12-stack/deck-code"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+        </svg>
+        <span>Star Deck Code on GitHub</span>
+      </a>
+    </main>
+  </body>
+</html>`;
+}
+
+const make = Effect.gen(function* () {
+  const secrets = yield* ServerSecretStore.ServerSecretStore;
+  let activeOAuthServer: { close: () => void } | null = null;
+
+  const readStoredSession = secrets.get(SUPABASE_USER_SESSION_SECRET).pipe(
+    Effect.map((opt) =>
+      Option.isSome(opt) ? parseStoredSession(textDecoder.decode(opt.value)) : null,
+    ),
+    Effect.orElseSucceed(() => null),
+  );
+
+  const persistSession = (session: StoredSupabaseUserSession) =>
+    secrets
+      .set(SUPABASE_USER_SESSION_SECRET, textEncoder.encode(JSON.stringify(session)))
+      .pipe(Effect.ignore);
+
+  const clearStoredSessions = Effect.all([
+    secrets.remove(SUPABASE_USER_SESSION_SECRET).pipe(Effect.ignore),
+    secrets.remove(SUPABASE_LEGACY_ANON_SESSION_SECRET).pipe(Effect.ignore),
+  ]).pipe(Effect.asVoid);
+
+  const ensureValidSession = Effect.fn("SupabaseAuthService.ensureValidSession")(function* (
+    allowAnonymousFallback: boolean,
+  ) {
+    const { url, anonKey } = getSupabaseConfig();
+    if (!url || !anonKey) {
+      return { configured: false, session: null as StoredSupabaseUserSession | null };
+    }
+    const current = yield* readStoredSession;
+    const nowMs = yield* Clock.currentTimeMillis;
+
+    if (current && (!current.isAnonymous || allowAnonymousFallback)) {
+      if (current.expiresAtMs - nowMs > 60_000) {
+        return { configured: true, session: current };
+      }
+      const refreshed = yield* Effect.tryPromise({
+        try: async () => {
+          const payload = await postSupabaseAuth(
+            url,
+            anonKey,
+            "/auth/v1/token?grant_type=refresh_token",
+            { refresh_token: current.refreshToken },
+          );
+          return parseAuthPayloadToSession(payload, nowMs);
+        },
+        catch: () => null,
+      }).pipe(Effect.orElseSucceed(() => null));
+
+      if (refreshed) {
+        yield* persistSession(refreshed);
+        return { configured: true, session: refreshed };
+      }
+      yield* clearStoredSessions;
+    }
+
+    if (!allowAnonymousFallback) {
+      return { configured: true, session: null as StoredSupabaseUserSession | null };
+    }
+
+    const anon = yield* Effect.tryPromise({
+      try: async () => {
+        const payload = await postSupabaseAuth(url, anonKey, "/auth/v1/signup", {});
+        const parsed = parseAuthPayloadToSession(payload, nowMs);
+        return parsed ? { ...parsed, isAnonymous: true } : null;
+      },
+      catch: () => null,
+    }).pipe(Effect.orElseSucceed(() => null));
+
+    if (anon) {
+      yield* persistSession(anon);
+    }
+    return { configured: true, session: anon };
+  });
+
+  const getSession: SupabaseAuthServiceShape["getSession"] = ensureValidSession(false).pipe(
+    Effect.map(({ configured, session }) => toSessionResult(configured, session)),
+  );
+
+  const signInWithPassword: SupabaseAuthServiceShape["signInWithPassword"] = Effect.fn(
+    "SupabaseAuthService.signInWithPassword",
+  )(function* (input) {
+    const email = input.email.trim();
+    const password = input.password;
+    if (!email || !password) {
+      return yield* new SupabaseAuthRpcError({
+        message: "Email and password are required.",
+      });
+    }
+    const { url, anonKey } = getSupabaseConfig();
+    if (!url || !anonKey) {
+      return yield* new SupabaseAuthRpcError({
+        message: "Supabase is not configured.",
+      });
+    }
+    const nowMs = yield* Clock.currentTimeMillis;
+    const session = yield* Effect.tryPromise({
+      try: async () => {
+        const payload = await postSupabaseAuth(url, anonKey, "/auth/v1/token?grant_type=password", {
+          email,
+          password,
+        });
+        const parsed = parseAuthPayloadToSession(payload, nowMs);
+        if (!parsed) {
+          throw new Error("Supabase did not return a valid session.");
+        }
+        return parsed;
+      },
+      catch: (cause) =>
+        new SupabaseAuthRpcError({
+          message: cause instanceof Error ? cause.message : String(cause),
+        }),
+    });
+    yield* persistSession(session);
+    return toSessionResult(true, session);
+  });
+
+  const signUp: SupabaseAuthServiceShape["signUp"] = Effect.fn("SupabaseAuthService.signUp")(
+    function* (input) {
+      const email = input.email.trim();
+      const password = input.password;
+      if (!email || !password) {
+        return yield* new SupabaseAuthRpcError({
+          message: "Email and password are required.",
+        });
+      }
+      const { url, anonKey } = getSupabaseConfig();
+      if (!url || !anonKey) {
+        return yield* new SupabaseAuthRpcError({
+          message: "Supabase is not configured.",
+        });
+      }
+      const nowMs = yield* Clock.currentTimeMillis;
+      const payload = yield* Effect.tryPromise({
+        try: () => postSupabaseAuth(url, anonKey, "/auth/v1/signup", { email, password }),
+        catch: (cause) =>
+          new SupabaseAuthRpcError({
+            message: cause instanceof Error ? cause.message : String(cause),
+          }),
+      });
+      const session = parseAuthPayloadToSession(payload, nowMs);
+      if (session) {
+        yield* persistSession(session);
+        return {
+          status: "signed_in",
+          session: toSessionResult(true, session),
+        } satisfies SupabaseAuthSignUpResult;
+      }
+      return {
+        status: "confirmation_required",
+        session: toSessionResult(true, null),
+        message: "Check your email to confirm your account, then sign in.",
+      } satisfies SupabaseAuthSignUpResult;
+    },
+  );
+
+  const startGoogleOAuth: SupabaseAuthServiceShape["startGoogleOAuth"] = Effect.gen(function* () {
+    const { url, anonKey } = getSupabaseConfig();
+    if (!url || !anonKey) {
+      return yield* new SupabaseAuthRpcError({
+        message: "Supabase is not configured.",
+      });
+    }
+
+    if (activeOAuthServer) {
+      activeOAuthServer.close();
+      activeOAuthServer = null;
+    }
+
+    const { verifier, challenge } = generatePkcePair();
+    const oauthStartedAtMs = yield* Clock.currentTimeMillis;
+    const services = yield* Effect.context<never>();
+    const runPromise = Effect.runPromiseWith(services);
+    let closeServer: (() => void) | null = null;
+    const { redirectUri } = yield* Effect.tryPromise({
+      try: () =>
+        new Promise<{ redirectUri: string }>((resolve, reject) => {
+          const server = NodeHttp.createServer(async (req, res) => {
+            try {
+              const reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+              if (req.method !== "GET" || reqUrl.pathname !== "/auth/callback") {
+                res.writeHead(404, { "content-type": "text/plain" });
+                res.end("Not found");
+                return;
+              }
+              const errorParam =
+                reqUrl.searchParams.get("error_description") || reqUrl.searchParams.get("error");
+              if (errorParam) {
+                res.writeHead(400, { "content-type": "text/html; charset=utf-8" });
+                res.end(renderOAuthCallbackHtml(false, errorParam));
+                cleanup();
+                return;
+              }
+              const code = reqUrl.searchParams.get("code");
+              if (!code) {
+                res.writeHead(400, { "content-type": "text/html; charset=utf-8" });
+                res.end(renderOAuthCallbackHtml(false, "Missing authorization code."));
+                cleanup();
+                return;
+              }
+
+              const payload = await postSupabaseAuth(
+                url,
+                anonKey,
+                "/auth/v1/token?grant_type=pkce",
+                { auth_code: code, code_verifier: verifier },
+              );
+              const session = parseAuthPayloadToSession(payload, oauthStartedAtMs);
+              if (!session) {
+                res.writeHead(500, { "content-type": "text/html; charset=utf-8" });
+                res.end(renderOAuthCallbackHtml(false, "Supabase did not return a valid session."));
+                cleanup();
+                return;
+              }
+
+              await runPromise(persistSession(session));
+              res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+              res.end(
+                renderOAuthCallbackHtml(
+                  true,
+                  "You are signed in. You can close this tab and return to Deck Code.",
+                ),
+              );
+              cleanup();
+            } catch (cause) {
+              const msg = cause instanceof Error ? cause.message : String(cause);
+              res.writeHead(500, { "content-type": "text/html; charset=utf-8" });
+              res.end(renderOAuthCallbackHtml(false, msg));
+              cleanup();
+            }
+          });
+
+          const cleanup = () => {
+            if (activeOAuthServer === controller) {
+              activeOAuthServer = null;
+            }
+            server.close();
+          };
+
+          const controller = { close: cleanup };
+          activeOAuthServer = controller;
+          closeServer = cleanup;
+
+          server.on("error", (err) => {
+            cleanup();
+            reject(err);
+          });
+
+          server.listen(0, "127.0.0.1", () => {
+            const addr = server.address();
+            if (!addr || typeof addr === "string") {
+              cleanup();
+              reject(new Error("Failed to bind OAuth callback server."));
+              return;
+            }
+            resolve({ redirectUri: `http://127.0.0.1:${addr.port}/auth/callback` });
+          });
+        }),
+      catch: (cause) =>
+        new SupabaseAuthRpcError({
+          message: cause instanceof Error ? cause.message : String(cause),
+        }),
+    });
+
+    if (closeServer) {
+      const closeFn = closeServer;
+      yield* Effect.forkDetach(
+        Effect.sleep(OAUTH_TIMEOUT_MS).pipe(Effect.andThen(Effect.sync(closeFn))),
+      );
+    }
+
+    const params = new URLSearchParams({
+      provider: "google",
+      redirect_to: redirectUri,
+      code_challenge: challenge,
+      code_challenge_method: "s256",
+    });
+
+    return {
+      authorizeUrl: `${url}/auth/v1/authorize?${params.toString()}`,
+    } satisfies SupabaseAuthOAuthStartResult;
+  });
+
+  const signOut: SupabaseAuthServiceShape["signOut"] = Effect.gen(function* () {
+    const { url, anonKey } = getSupabaseConfig();
+    const current = yield* readStoredSession;
+    if (url && anonKey && current?.accessToken) {
+      yield* Effect.tryPromise({
+        try: () =>
+          undiciFetch(`${url}/auth/v1/logout`, {
+            method: "POST",
+            headers: {
+              apikey: anonKey,
+              authorization: `Bearer ${current.accessToken}`,
+            },
+          }),
+        catch: () => undefined,
+      }).pipe(Effect.ignore);
+    }
+    yield* clearStoredSessions;
+  });
+
+  const saveOnboarding: SupabaseAuthServiceShape["saveOnboarding"] = Effect.fn(
+    "SupabaseAuthService.saveOnboarding",
+  )(function* (input) {
+    const { configured, session } = yield* ensureValidSession(false);
+    if (!configured || !session) {
+      return;
+    }
+    const { url, anonKey } = getSupabaseConfig();
+    if (!url || !anonKey) {
+      return;
+    }
+
+    const completedAt = DateTime.formatIso(yield* DateTime.now);
+    const onboardingPayload = {
+      useCase: input.useCase,
+      customUseCase: input.customUseCase ?? null,
+      usedAiBefore: input.usedAiBefore,
+      aiTools: input.aiTools,
+      otherAiTools: input.otherAiTools ?? null,
+      username: input.username,
+      theme: input.theme,
+      font: input.font,
+      completedAt,
+    };
+
+    // 1. Save into Supabase Auth user_metadata (works out-of-the-box in Dashboard -> Auth -> Users).
+    yield* Effect.tryPromise({
+      try: () =>
+        updateSupabaseUserMetadata(url, anonKey, session.accessToken, {
+          full_name: input.username,
+          name: input.username,
+          onboarding: onboardingPayload,
+        }),
+      catch: (cause) =>
+        new SupabaseAuthRpcError({
+          message: cause instanceof Error ? cause.message : String(cause),
+        }),
+    });
+
+    // Update locally cached displayName so Settings -> Account reflects it immediately.
+    yield* persistSession({
+      ...session,
+      user: {
+        ...session.user,
+        displayName: input.username,
+      },
+    });
+
+    // 2. Best-effort upsert into `onboarding_responses` table if present in Supabase.
+    yield* Effect.tryPromise({
+      try: () =>
+        upsertSupabaseOnboardingRow(url, anonKey, session.accessToken, {
+          user_id: session.user.id,
+          email: session.user.email,
+          username: input.username,
+          use_case: input.useCase,
+          custom_use_case: input.customUseCase ?? null,
+          used_ai_before: input.usedAiBefore,
+          ai_tools: input.aiTools,
+          other_ai_tools: input.otherAiTools ?? null,
+          theme: input.theme,
+          font: input.font,
+          completed_at: completedAt,
+        }),
+      catch: () => undefined,
+    }).pipe(Effect.ignore);
+  });
+
+  const getProxyAuth: SupabaseAuthServiceShape["getProxyAuth"] = ensureValidSession(true).pipe(
+    Effect.map(({ configured, session }) => {
+      if (!configured || !session) return null;
+      const { url, anonKey } = getSupabaseConfig();
+      return {
+        url,
+        anonKey,
+        accessToken: session.accessToken,
+        userId: session.user.id,
+      };
+    }),
+  );
+
+  return SupabaseAuthService.of({
+    getSession,
+    signInWithPassword,
+    signUp,
+    startGoogleOAuth,
+    signOut,
+    saveOnboarding,
+    getProxyAuth,
+  });
+});
+
+export const layer = Layer.effect(SupabaseAuthService, make);

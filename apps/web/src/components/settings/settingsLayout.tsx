@@ -55,6 +55,7 @@ interface SettingsSearchTargetContextValue {
 }
 
 const noop = () => undefined;
+const SettingsPageNestedContext = createContext(false);
 const SettingsSearchTargetContext = createContext<SettingsSearchTargetContextValue>({
   targetId: null,
   highlightTarget: true,
@@ -632,6 +633,7 @@ export function SettingsPageContainer({
   width?: WorkspacePageWidth;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
+  const isNested = useContext(SettingsPageNestedContext);
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
   const highlightTarget = useLocation({
@@ -647,23 +649,39 @@ export function SettingsPageContainer({
       state: { settingsTargetHighlight: true },
     });
   };
+  const resolvedTargetId =
+    targetId === null ? null : (searchTargetFallbacks?.[targetId] ?? targetId);
+
+  if (isNested) {
+    return (
+      <SettingsSearchTargetProvider
+        targetId={resolvedTargetId}
+        highlightTarget={highlightTarget}
+        onTargetHandled={clearTargetHash}
+      >
+        {children}
+      </SettingsSearchTargetProvider>
+    );
+  }
 
   return (
-    <SettingsSearchTargetProvider
-      targetId={targetId === null ? null : (searchTargetFallbacks?.[targetId] ?? targetId)}
-      highlightTarget={highlightTarget}
-      onTargetHandled={clearTargetHash}
-    >
-      <div
-        className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
-        data-settings-page-scroll
+    <SettingsPageNestedContext value={true}>
+      <SettingsSearchTargetProvider
+        targetId={resolvedTargetId}
+        highlightTarget={highlightTarget}
+        onTargetHandled={clearTargetHash}
       >
-        <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
-          <SettingsScopeSentence />
-          {children}
-        </WorkspacePageContainer>
-      </div>
-    </SettingsSearchTargetProvider>
+        <div
+          className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
+          data-settings-page-scroll
+        >
+          <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
+            <SettingsScopeSentence />
+            {children}
+          </WorkspacePageContainer>
+        </div>
+      </SettingsSearchTargetProvider>
+    </SettingsPageNestedContext>
   );
 }
 

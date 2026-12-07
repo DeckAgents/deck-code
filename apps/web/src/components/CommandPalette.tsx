@@ -1162,7 +1162,7 @@ function OpenCommandPaletteDialog(props: {
 
   const openSourceControlSettings = () => {
     setOpen(false);
-    void navigate({ to: "/settings/source-control" });
+    void navigate({ to: "/settings/projects" });
   };
 
   const buildAddProjectSourceGroups = (
