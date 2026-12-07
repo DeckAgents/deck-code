@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 
-/** One character per frame, like the onboarding survey's typed question. */
-const REVEAL_INTERVAL_MS = 16;
-/** A burst reveals gap/divisor characters per tick, so the view stays a few frames behind. */
-const CATCH_UP_DIVISOR = 8;
-/** One huge delta still catches up in a few frames instead of one janky commit. */
-const MAX_STEP_PER_TICK = 512;
+/** Base reveal pace (~1.5 chars per 60Hz frame) for a fluid, legible stream. */
+const BASE_CHARS_PER_SEC = 90;
+/** Exponential catch-up rate (1/s) when a token burst arrives while streaming. */
+const STREAM_CATCH_UP_RATE = 12;
+/** Faster drain rate (1/s) once streaming ends so buffered tail chars still fade in cleanly. */
+const FINISH_CATCH_UP_RATE = 28;
+/** Minimum drain pace (chars/s) after streaming ends so short tails finish within ~120ms. */
+const FINISH_MIN_CHARS_PER_SEC = 360;
+/** Cap frame delta to 50ms so backgrounded tabs catch up smoothly instead of jumping. */
+const MAX_FRAME_DT_SEC = 0.05;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -23,48 +27,101 @@ export interface StreamingTextReveal {
 }
 
 /**
- * Reveals `text` a character at a time while `active`, on the survey's 16ms
- * cadence and faster during bursts. `Array.from` keeps emoji surrogate pairs whole.
+ * Reveals `text` character-by-character synced to display VSync via `requestAnimationFrame`
+ * with sub-frame fractional accumulation and exponential burst catch-up.
+ * `Array.from` keeps emoji surrogate pairs whole.
  */
 export function useStreamingTextReveal(text: string, active: boolean): StreamingTextReveal {
   const characters = Array.from(text);
-  const charactersRef = useRef(characters);
+
   // Reduced motion is read once per mount; toggling it takes a reload, as the CSS animations do.
   const [reducedMotion] = useState(prefersReducedMotion);
-  const reveal = active && !reducedMotion;
-  const [visibleCount, setVisibleCount] = useState(() => (reveal ? 0 : characters.length));
+  const canAnimate = !reducedMotion;
 
-  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- feeds the newest graphemes to the running reveal interval without restarting it on every streamed token
-  useEffect(() => {
-    charactersRef.current = characters;
-  }, [characters]);
+  // Track whether this instance ever streamed so settled history/remounts never animate,
+  // while an active stream that just ended smoothly drains its remaining buffered tail.
+  const [wasActive, setWasActive] = useState(active);
+  if (active && !wasActive) setWasActive(true);
 
-  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- the reply stopped streaming or the user prefers reduced motion, so everything shows at once
-  useEffect(() => {
-    if (reveal) return;
-    setVisibleCount(charactersRef.current.length);
-  }, [reveal]);
+  const [visibleCount, setVisibleCount] = useState(() =>
+    active && canAnimate ? 0 : characters.length,
+  );
+  const totalRef = useRef(characters.length);
+  const activeRef = useRef(active);
+  const progressRef = useRef(visibleCount);
+  const rafIdRef = useRef<number | null>(null);
+  const lastFrameTimeRef = useRef<number>(0);
 
-  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- drives the per-character reveal interval from the reveal flag
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- cancels any active rAF loop on unmount or when reduced motion takes effect
   useEffect(() => {
-    if (!reveal) return;
-    const interval = window.setInterval(() => {
-      setVisibleCount((current) => {
-        const total = charactersRef.current.length;
-        if (current >= total) return current;
-        const step = Math.min(
-          MAX_STEP_PER_TICK,
-          Math.max(1, Math.ceil((total - current) / CATCH_UP_DIVISOR)),
-        );
-        return Math.min(total, current + step);
-      });
-    }, REVEAL_INTERVAL_MS);
-    return () => {
-      window.clearInterval(interval);
+    if (canAnimate) {
+      return () => {
+        if (rafIdRef.current !== null) {
+          window.cancelAnimationFrame(rafIdRef.current);
+          rafIdRef.current = null;
+        }
+      };
+    }
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    progressRef.current = totalRef.current;
+    setVisibleCount(totalRef.current);
+    return undefined;
+  }, [canAnimate]);
+
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- feeds latest length/active state to the VSync rAF loop and wakes it from idle
+  useEffect(() => {
+    totalRef.current = characters.length;
+    activeRef.current = active;
+
+    if (!canAnimate || !wasActive) return;
+    if (progressRef.current >= characters.length) return;
+    if (rafIdRef.current !== null) return;
+
+    lastFrameTimeRef.current = performance.now();
+
+    const step = (now: number) => {
+      const dt = Math.min(Math.max((now - lastFrameTimeRef.current) / 1000, 0), MAX_FRAME_DT_SEC);
+      lastFrameTimeRef.current = now;
+
+      const total = totalRef.current;
+      const current = progressRef.current;
+      const gap = total - current;
+
+      if (gap <= 0) {
+        progressRef.current = total;
+        setVisibleCount((prev) => (prev >= total ? prev : total));
+        rafIdRef.current = null;
+        return;
+      }
+
+      const isStreaming = activeRef.current;
+      const minSpeed = isStreaming ? BASE_CHARS_PER_SEC : FINISH_MIN_CHARS_PER_SEC;
+      const catchUpRate = isStreaming ? STREAM_CATCH_UP_RATE : FINISH_CATCH_UP_RATE;
+      const delta = Math.min(gap, Math.max(minSpeed * dt, gap * (1 - Math.exp(-catchUpRate * dt))));
+
+      const nextProgress = Math.min(total, current + delta);
+      progressRef.current = nextProgress;
+      const nextCount = nextProgress >= total - 0.001 ? total : Math.floor(nextProgress);
+
+      if (nextCount > Math.floor(current)) {
+        setVisibleCount(nextCount);
+      }
+
+      if (nextCount < total) {
+        rafIdRef.current = window.requestAnimationFrame(step);
+      } else {
+        rafIdRef.current = null;
+      }
     };
-  }, [reveal]);
 
+    rafIdRef.current = window.requestAnimationFrame(step);
+  }, [canAnimate, wasActive, active, characters.length]);
+
+  const revealing = canAnimate && wasActive && (active || visibleCount < characters.length);
   const count = Math.min(visibleCount, characters.length);
-  if (!reveal || count >= characters.length) return { text, revealing: reveal };
+  if (!revealing || count >= characters.length) return { text, revealing };
   return { text: characters.slice(0, count).join(""), revealing: true };
 }

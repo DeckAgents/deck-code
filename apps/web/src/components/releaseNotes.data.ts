@@ -72,6 +72,33 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.24": {
+      version: "0.2.24",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "VSync-locked streaming reveal with exponential burst catch-up and a softer ease-out character fade.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Silky-smooth streaming reveal")),
+          description: m(
+            msg(
+              "Streaming replies now advance on display VSync with sub-frame fractional pacing and exponential burst catch-up, eliminating timer jitter on 60Hz and high-refresh screens.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Softer fade and tail drain")),
+          description: m(
+            msg(
+              "Characters fade in with a smoother ease-out curve, and any remaining buffered tail glides in cleanly when a response finishes instead of snapping.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.23": {
       version: "0.2.23",
       dateLabel: m(msg("December 2026")),
