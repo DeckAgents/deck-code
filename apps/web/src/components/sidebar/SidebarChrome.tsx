@@ -1,13 +1,15 @@
 import type { EnvironmentId } from "@deckcode/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { ArrowLeftIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { memo, useRef } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { ChatSideModeSwitch } from "../../chat-side/mode/ChatSideModeSwitch";
+import { memorySuggestions } from "../../chat-side/memory-ui/memoryState";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
+import { usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { primaryServerConfigAtom } from "../../state/server";
 import { supabaseAuthAtoms } from "../../state/supabaseAuth";
@@ -141,7 +143,13 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 
 function SidebarBrandMark() {
   return (
-    <span className="inline-flex min-w-0 items-baseline text-xl font-medium tracking-tight">
+    <span
+      className="inline-flex min-w-0 items-baseline text-xl font-medium tracking-tight"
+      style={{
+        fontFamily:
+          '"Source Serif 4 Variable", "Source Serif 4", "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+      }}
+    >
       <span className="truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1">
         {"Deck"}
       </span>
@@ -187,6 +195,17 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
+  const messages = useMessages();
+  const primaryEnvironment = usePrimaryEnvironment();
+  const connectedEnvId =
+    primaryEnvironment && primaryEnvironment.connection.phase === "connected"
+      ? primaryEnvironment.environmentId
+      : null;
+  const suggestionsQuery = useEnvironmentQuery(
+    connectedEnvId ? memorySuggestions({ environmentId: connectedEnvId, input: {} }) : null,
+    messages,
+  );
+  const hasMemorySuggestions = (suggestionsQuery.data?.suggestions.length ?? 0) > 0;
   const { isMobile, setOpenMobile } = useSidebar();
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
@@ -271,7 +290,13 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
                       {displayName}
                     </span>
                   </div>
-                  <SettingsIcon className="size-4 shrink-0 text-sidebar-muted-foreground" />
+                  {hasMemorySuggestions ? (
+                    <span
+                      aria-label={gt("New memory suggestions")}
+                      data-memory-suggestions-dot="true"
+                      className="size-1.5 shrink-0 rounded-full bg-primary"
+                    />
+                  ) : null}
                 </button>
               }
             />

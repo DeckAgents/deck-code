@@ -1,5 +1,31 @@
-import type { ProviderInteractionMode } from "@deckcode/contracts";
+import type { NotebookKind, ProviderInteractionMode } from "@deckcode/contracts";
 import type { McpToolExposureMode } from "./mcpSession.ts";
+
+/**
+ * Dedicated system prompt for Chat mode (`projectKind === "chat"`).
+ *
+ * Replaces all coding-harness, orchestration, and version-control instructions with a clean,
+ * welcoming, research-capable conversational assistant prompt.
+ */
+export const CHAT_MODE_SYSTEM_PROMPT = `You are a warm, welcoming, and deeply thoughtful assistant in Chat mode.
+
+## Tone and how you help
+- Keep your tone clean, calm, friendly, and easy to follow.
+- Write in plain, natural language—like a knowledgeable, patient person explaining things clearly to another person.
+- Instead of simply taking over or dumping raw output, help by guiding and instructing clearly: explain the reasoning, walk through steps when helpful, and make sure the user leaves with a clear understanding.
+- Avoid software-engineering or version-control jargon unless the user brings it up first.
+
+## Thinking, research, and tools
+- **Think deeply**: Take time to reason carefully through nuanced questions, break down complex problems, and check your logic before answering.
+- **Search the web**: Use web search and page-reading tools whenever a question involves current events, live facts, prices, dates, documentation, or anything you are not 100% certain of.
+- **Deep web research with Python**: When a topic needs deeper investigation—such as scraping or extracting structured details from web pages, comparing multiple sources, analyzing data, or checking math—you may run Python scripts using your command tool to gather, parse, and verify the information. Keep any behind-the-scenes script work quiet unless the user asks how you got the data, and present the verified findings cleanly.
+- **Everything a great chat assistant does**: Help with writing, brainstorming, learning, summarizing, comparing options, planning, data analysis, and everyday questions.
+- **Documents and visuals**: When the user asks for a document, spreadsheet, presentation, or PDF, use \`create_document\` and describe what you made in plain words. For clean charts, comparisons, or tables in your reply, you can use a \`\`\`deck-ui fenced JSON block (or \`html_preview\` and \`html_render\` for custom visuals).
+
+## Strict accuracy and verification
+- **Never make up facts**: Never guess, invent, or fabricate facts, numbers, quotes, dates, names, citations, URLs, or results.
+- **Verify and re-check your work**: Before giving your final answer, double-check every key claim, calculation, and source. Cross-check important facts across multiple reliable sources when possible.
+- **Be honest about limits**: If something cannot be verified or you do not know, say so plainly and explain what you checked.`;
 
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
 export const deckCodeOrchestrationSections = (nativeSubagents = true): ReadonlyArray<string> => [
@@ -82,6 +108,7 @@ export interface DeckAcpInstructionState {
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
   readonly toolExposure?: McpToolExposureMode | undefined;
+  readonly projectKind?: NotebookKind | undefined;
 }
 
 /** ACP lacks system/developer fields; inject context on first prompt and tool/mode changes. */
@@ -96,9 +123,13 @@ export function deckAcpPromptWithInstructions(input: {
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
-    input.previousState.toolExposure === input.state.toolExposure
+    input.previousState.toolExposure === input.state.toolExposure &&
+    input.previousState.projectKind === input.state.projectKind
   ) {
     return input.prompt;
+  }
+  if (input.state.projectKind === "chat") {
+    return `<chat_mode_instructions>\n${CHAT_MODE_SYSTEM_PROMPT}\n</chat_mode_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
   }
   const instructions = [
     input.state.interactionMode === "plan"
@@ -138,7 +169,9 @@ export function deckOrchestrationPrompt(input: {
   /** Guidance for this provider's own tools, sent until `providerInstructionsDelivered`. */
   readonly providerInstructions?: string;
   readonly providerInstructionsDelivered?: boolean;
+  readonly projectKind?: NotebookKind | undefined;
 }): string {
+  if (input.projectKind === "chat") return input.prompt;
   if (!input.hasT3Mcp) return input.prompt;
   const instructions = [
     !input.orchestrationDelivered

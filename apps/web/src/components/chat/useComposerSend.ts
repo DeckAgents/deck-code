@@ -53,7 +53,9 @@ import { createModelSelection } from "@deckcode/shared/model";
 import { conversationCapabilitiesForProject } from "../../chat-side/conversation/ConversationCapabilities";
 import { buildNotebookThreadCreation } from "../../chat-side/conversation/notebookThreadCreation";
 import { useChatSideMode } from "../../chat-side/mode/useChatSideMode";
-import { type SetStateAction, useLayoutEffect, useRef } from "react";
+import { redactSecrets, scanForSecrets, type SecretMatch } from "@deckcode/shared/secretScan";
+import { type SetStateAction, useLayoutEffect, useRef, useState } from "react";
+import type { SecretScanBannerState } from "./SecretScanBanner";
 import { useNavigate } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
@@ -417,6 +419,13 @@ export function useComposerSend(input: ComposerSendInput) {
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
   const composerSendGenerationRef = useRef(0);
   const environmentUnavailableSendToastSlotRef = useRef(0);
+  const secretScanBypassRef = useRef(false);
+  const [pendingSecretScan, setPendingSecretScan] = useState<{
+    readonly threadKey: string;
+    readonly banner: SecretScanBannerState;
+    readonly args: Parameters<typeof onSend>;
+    readonly promptAtSend: string;
+  } | null>(null);
   // A send awaits uploads before it declines, so it reads the approvals pending by then.
   const pendingApprovalsRef = useRef(pendingApprovals);
   const respondingRequestIdsRef = useRef(respondingRequestIds);
@@ -560,6 +569,31 @@ export function useComposerSend(input: ComposerSendInput) {
         }),
       );
       return;
+    }
+    if (secretScanBypassRef.current) {
+      secretScanBypassRef.current = false;
+    } else {
+      const terminalAttachments = composerTerminalContextsRef.current.map((ctx) => ({
+        name: ctx.terminalLabel,
+        text: ctx.text,
+      }));
+      const scanResult = scanForSecrets({
+        text: promptAtSend,
+        attachments: terminalAttachments,
+      });
+      if (scanResult.hasSecrets) {
+        setPendingSecretScan({
+          threadKey: routeThreadKey,
+          banner: {
+            matches: scanResult.matches,
+            reviewing: false,
+            confirmingSendAnyway: false,
+          },
+          args: [e, dispatchMode, submissionIntent, directAnnotation, detachedOverride],
+          promptAtSend,
+        });
+        return;
+      }
     }
     const heldForImages = directAnnotation ? null : holdComposerSend(composerDraftTarget);
     if (heldForImages) {
@@ -1870,8 +1904,83 @@ export function useComposerSend(input: ComposerSendInput) {
     if (result === false || result === "moved" || !draftReady || !sameRoute) return;
     return sendWithEnvironmentRefreshLatest(...args);
   };
+  const activeSecretScan =
+    pendingSecretScan && pendingSecretScan.threadKey === routeThreadKey ? pendingSecretScan : null;
+  const toggleSecretScanReview = useStableCallback(() => {
+    setPendingSecretScan((current) =>
+      current && current.threadKey === routeThreadKey
+        ? { ...current, banner: { ...current.banner, reviewing: !current.banner.reviewing } }
+        : current,
+    );
+  });
+  const requestSendAnywaySecretScan = useStableCallback(() => {
+    setPendingSecretScan((current) =>
+      current && current.threadKey === routeThreadKey
+        ? { ...current, banner: { ...current.banner, confirmingSendAnyway: true } }
+        : current,
+    );
+  });
+  const cancelSecretScan = useStableCallback(() => {
+    setPendingSecretScan((current) =>
+      current && current.threadKey === routeThreadKey ? null : current,
+    );
+  });
+  const confirmSendAnywaySecretScan = useStableCallback(() => {
+    if (!activeSecretScan) return;
+    const args = activeSecretScan.args;
+    setPendingSecretScan(null);
+    secretScanBypassRef.current = true;
+    void onSendWithRouting(...args);
+  });
+  const redactAndContinueSecretScan = useStableCallback(() => {
+    if (!activeSecretScan) return;
+    const {
+      banner: { matches },
+      args,
+      promptAtSend,
+    } = activeSecretScan;
+    const textMatches = matches.filter((match: SecretMatch) => match.source === "text");
+    const redactedPrompt = redactSecrets(promptAtSend, textMatches);
+    if (textMatches.length > 0) {
+      setComposerDraftPrompt(composerDraftTarget, redactedPrompt);
+      if (currentRouteThreadKeyRef.current === routeThreadKey) {
+        promptRef.current = redactedPrompt;
+      }
+    }
+    const terminalContexts = composerTerminalContextsRef.current;
+    if (terminalContexts.length > 0) {
+      const updatedContexts = terminalContexts.map((ctx, index) => {
+        const ctxMatches = matches.filter(
+          (match: SecretMatch) => match.source === "attachment" && match.attachmentIndex === index,
+        );
+        return ctxMatches.length > 0 ? { ...ctx, text: redactSecrets(ctx.text, ctxMatches) } : ctx;
+      });
+      composerTerminalContextsRef.current = updatedContexts;
+    }
+    const [, dispatchMode, submissionIntent, directAnnotation, detachedOverride] = args;
+    const nextArgs: Parameters<typeof onSend> = [
+      undefined,
+      dispatchMode,
+      submissionIntent,
+      directAnnotation,
+      detachedOverride ? { ...detachedOverride, prompt: redactedPrompt } : undefined,
+    ];
+    setPendingSecretScan(null);
+    secretScanBypassRef.current = true;
+    void onSendWithRouting(...nextArgs);
+  });
+
   // No load-balancing refresh: it bails once the draft is no longer displayed, which is the
   // only time a detached send runs, so the draft keeps the environment it was dictated for.
   const captureDetachedSend = useStableCallback(() => onSend);
-  return { onSend: onSendWithRouting, captureDetachedSend };
+  return {
+    onSend: onSendWithRouting,
+    captureDetachedSend,
+    secretScanBanner: activeSecretScan?.banner ?? null,
+    toggleSecretScanReview,
+    redactAndContinueSecretScan,
+    requestSendAnywaySecretScan,
+    confirmSendAnywaySecretScan,
+    cancelSecretScan,
+  };
 }

@@ -18,11 +18,11 @@
     "generate": "graphqlgen"
   },
   "dependencies": {
-    "@effect/platform-node": "catalog:",
     "@deckcode/contracts": "workspace:*",
     "@deckcode/provider-core": "workspace:*",
     "@deckcode/shared": "workspace:*",
     "@deckcode/source-control-core": "workspace:*",
+    "@effect/platform-node": "catalog:",
     "effect": "catalog:",
     "yaml": "catalog:"
   },

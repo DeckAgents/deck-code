@@ -800,7 +800,10 @@ export const AntigravityDriver: ProviderDriver<
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.provideService(Path.Path, path),
               Effect.flatMap(([skills, disabledDirs]) =>
-                provider.snapshotForCwd(cwd, filterEnabledProviderSkills(path, skills, disabledDirs)),
+                provider.snapshotForCwd(
+                  cwd,
+                  filterEnabledProviderSkills(path, skills, disabledDirs),
+                ),
               ),
               Effect.mapError(
                 (cause) =>

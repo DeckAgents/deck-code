@@ -73,7 +73,9 @@ export function RelayClientInstallDialog() {
           </DialogTitle>
           <DialogDescription>
             {isInstalling
-              ? gt("Deck Code is preparing this environment for secure access through Deck Connect.")
+              ? gt(
+                  "Deck Code is preparing this environment for secure access through Deck Connect.",
+                )
               : gt(
                   "Deck Code needs the relay client to make this environment available through Deck Connect.",
                 )}

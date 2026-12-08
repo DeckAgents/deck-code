@@ -50,12 +50,16 @@ export const CHAT_PROXY_DIRECT_MCP_TOOLS: ReadonlySet<string> = new Set([
   TOOL_CALL_NAME,
 ]);
 
-/** Built-in Claude tools permitted in `"chat"` mode: web search/fetch and reading attachments. */
-export const CLAUDE_CHAT_BUILT_IN_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch", "Read"];
+/** Built-in Claude tools permitted in `"chat"` mode: web search/fetch, reading attachments, and shell (for Python research/scraping). */
+export const CLAUDE_CHAT_BUILT_IN_TOOLS: ReadonlyArray<string> = [
+  "WebSearch",
+  "WebFetch",
+  "Read",
+  "Bash",
+];
 
 /** Built-in Claude coding tools explicitly blocked in `"chat"` mode. */
 export const CLAUDE_CHAT_DISALLOWED_TOOLS: ReadonlyArray<string> = [
-  "Bash",
   "Edit",
   "Write",
   "MultiEdit",

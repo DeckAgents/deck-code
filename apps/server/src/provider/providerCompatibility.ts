@@ -77,7 +77,8 @@ export function resolveProviderCompatibility(
   deckCodeVersion = packageJson.version,
 ): ServerProviderCompatibilityAdvisory | undefined {
   const policy = policies?.find(
-    (entry) => entry.driver === driver && satisfiesSemverRange(deckCodeVersion, entry.deckCodeRange),
+    (entry) =>
+      entry.driver === driver && satisfiesSemverRange(deckCodeVersion, entry.deckCodeRange),
   );
   if (!policy) return undefined;
   const unprefixed = version?.replace(/^v/, "");

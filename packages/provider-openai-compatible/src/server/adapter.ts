@@ -127,9 +127,11 @@ export const makeOpenAICompatibleAdapterV2 = Effect.fn("makeOpenAICompatibleAdap
     getCapabilities: Effect.fn("OpenAICompatibleAdapter.getCapabilities")(function () {
       return Effect.succeed(OPENAI_COMPATIBLE_CAPABILITIES as any);
     }),
-    planSelectionTransition: Effect.fn("OpenAICompatibleAdapter.planSelectionTransition")(function () {
-      return Effect.succeed(turnScopedSelectionTransition());
-    }),
+    planSelectionTransition: Effect.fn("OpenAICompatibleAdapter.planSelectionTransition")(
+      function () {
+        return Effect.succeed(turnScopedSelectionTransition());
+      },
+    ),
     openSession: Effect.fn("OpenAICompatibleAdapter.openSession")(function* (
       input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
     ) {
@@ -163,7 +165,9 @@ export const makeOpenAICompatibleAdapterV2 = Effect.fn("makeOpenAICompatibleAdap
         providerSessionId: input.providerSessionId,
         providerSession: session,
         events: Stream.fromQueue(events),
-        ensureThread: Effect.fn("OpenAICompatibleAdapter.ensureThread")(function* (threadInput: any) {
+        ensureThread: Effect.fn("OpenAICompatibleAdapter.ensureThread")(function* (
+          threadInput: any,
+        ) {
           const threadNow = yield* DateTime.now;
           const providerThread: any = {
             id: threadInput.providerThreadId ?? threadInput.threadId,
@@ -185,7 +189,9 @@ export const makeOpenAICompatibleAdapterV2 = Effect.fn("makeOpenAICompatibleAdap
           });
           return providerThread;
         }),
-        resumeThread: Effect.fn("OpenAICompatibleAdapter.resumeThread")(function* (threadInput: any) {
+        resumeThread: Effect.fn("OpenAICompatibleAdapter.resumeThread")(function* (
+          threadInput: any,
+        ) {
           return threadInput.providerThread;
         }),
         startTurn: Effect.fn("OpenAICompatibleAdapter.startTurn")(function* (turnInput: any) {
@@ -213,15 +219,25 @@ export const makeOpenAICompatibleAdapterV2 = Effect.fn("makeOpenAICompatibleAdap
             apiKey: typeof options.settings.apiKey === "string" ? options.settings.apiKey : "",
           };
           const model =
-            (typeof turnInput.modelSelection?.model === "string" && turnInput.modelSelection.model.trim()) ||
+            (typeof turnInput.modelSelection?.model === "string" &&
+              turnInput.modelSelection.model.trim()) ||
             options.settings.modelId ||
             "Opus";
           const messages = [{ role: "user", content: turnInput.message?.text ?? "" }] as const;
 
           try {
-            const result = yield* createChatCompletion(connection, { model, messages: [...messages] }).pipe(
+            const result = yield* createChatCompletion(connection, {
+              model,
+              messages: [...messages],
+            }).pipe(
               Effect.provideService(HttpClient.HttpClient, options.httpClient),
-              Effect.mapError((e: any) => new ProviderAdapter.ProviderAdapterProtocolError({ driver: DRIVER_KIND, detail: e?.message ?? String(e) })),
+              Effect.mapError(
+                (e: any) =>
+                  new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver: DRIVER_KIND,
+                    detail: e?.message ?? String(e),
+                  }),
+              ),
             );
             const text = result.content?.trim() ?? "";
             const messageId = idAllocator.derive.messageFromProviderItem({
@@ -259,7 +275,11 @@ export const makeOpenAICompatibleAdapterV2 = Effect.fn("makeOpenAICompatibleAdap
               nodeId,
               providerThreadId: turnInput.providerThread.id,
               providerTurnId,
-              nativeItemRef: { driver: DRIVER_KIND, nativeId: `${providerTurnId}:assistant`, strength: "strong" },
+              nativeItemRef: {
+                driver: DRIVER_KIND,
+                nativeId: `${providerTurnId}:assistant`,
+                strength: "strong",
+              },
               parentItemId: null,
               ordinal: 1,
               startedAt: turnNow,
@@ -322,17 +342,23 @@ export const makeOpenAICompatibleAdapterV2 = Effect.fn("makeOpenAICompatibleAdap
         interruptTurn: Effect.fn("OpenAICompatibleAdapter.interruptTurn")(function* () {
           return;
         }),
-        respondToRuntimeRequest: Effect.fn("OpenAICompatibleAdapter.respondToRuntimeRequest")(function* () {
-          return;
-        }),
-        readThreadSnapshot: Effect.fn("OpenAICompatibleAdapter.readThreadSnapshot")(function* (snapInput: any) {
+        respondToRuntimeRequest: Effect.fn("OpenAICompatibleAdapter.respondToRuntimeRequest")(
+          function* () {
+            return;
+          },
+        ),
+        readThreadSnapshot: Effect.fn("OpenAICompatibleAdapter.readThreadSnapshot")(function* (
+          snapInput: any,
+        ) {
           return {
             providerThread: snapInput.providerThread,
             messages: [],
             runtimeRequests: [],
           };
         }),
-        rollbackThread: Effect.fn("OpenAICompatibleAdapter.rollbackThread")(function* (rollbackInput: any) {
+        rollbackThread: Effect.fn("OpenAICompatibleAdapter.rollbackThread")(function* (
+          rollbackInput: any,
+        ) {
           return {
             providerThread: rollbackInput.providerThread,
             messages: [],

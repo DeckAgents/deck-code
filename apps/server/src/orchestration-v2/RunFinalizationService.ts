@@ -13,7 +13,9 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import * as WorkspaceEntries from "../workspace/WorkspaceEntries.ts";
 import * as CheckpointCapture from "./CheckpointCaptureService.ts";
+import * as PostTurnCheckService from "./PostTurnCheckService.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ThreadIssueService from "./ThreadIssueService.ts";
 
 const REPOSITORY_REFRESH_CONCURRENCY = 4;
 
@@ -128,6 +130,8 @@ export const layerObserver = Layer.effect(
     const pullRequests = yield* PullRequestService.PullRequestService;
     const projects = yield* ProjectService.ProjectService;
     const enrichment = yield* ProjectEnrichment.ProjectEnrichmentService;
+    const postTurnChecks = yield* Effect.serviceOption(PostTurnCheckService.PostTurnCheckService);
+    const threadIssues = yield* Effect.serviceOption(ThreadIssueService.ThreadIssueService);
     const pullRequestLookups = yield* FiberMap.make<string>();
     const repositoryRefreshes = yield* FiberMap.make<ThreadId>();
     const identityRefreshes = yield* FiberMap.make<ProjectId>();
@@ -184,12 +188,24 @@ export const layerObserver = Layer.effect(
           );
           const thread = yield* projections.getThreadShell(threadId);
           if (!thread) return;
+          if (Option.isSome(postTurnChecks)) {
+            yield* postTurnChecks.value.scheduleAfterTurn({ cwd, threadId, runId });
+          }
           // Forge discovery probes can take seconds; like the PR lookup, the next turn must not wait.
           yield* refreshMissingRepositoryIdentity(thread.projectId).pipe(
             FiberMap.run(identityRefreshes, thread.projectId),
           );
           if (local.refName === null || local.isDefaultRef) return;
           if (thread.branch !== local.refName) return;
+          if (Option.isSome(threadIssues)) {
+            yield* threadIssues.value
+              .autoLinkFromBranch({
+                threadId,
+                projectId: thread.projectId,
+                branch: local.refName,
+              })
+              .pipe(Effect.ignoreCause);
+          }
           if (thread.activeRunId !== null && thread.activeRunId !== runId) return;
           // The forge CLI can take minutes, so the next turn must not wait for it. A newer
           // turn's lookup replaces a running one instead of queueing behind the cwd's lock.

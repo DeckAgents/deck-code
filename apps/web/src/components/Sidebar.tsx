@@ -434,6 +434,7 @@ function useSidebarThreads(input: {
     folderGroups,
     keepEmptyFolders: keepEmpty,
   } = input;
+  const { mode: chatSideMode } = useChatSideMode();
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
   const workingShelfEnabled =
@@ -531,9 +532,12 @@ function useSidebarThreads(input: {
         ),
       ),
   );
-  const conversationThreads = activeThreads.filter((thread) =>
-    conversationProjectKeys.has(`${thread.environmentId}:${thread.projectId}`),
-  );
+  const conversationThreads =
+    chatSideMode === "chat"
+      ? activeThreads.filter((thread) =>
+          conversationProjectKeys.has(`${thread.environmentId}:${thread.projectId}`),
+        )
+      : EMPTY_THREADS;
   const projectFolders =
     projectFolderGroups === null
       ? null

@@ -1,4 +1,7 @@
-import type { PullRequestReviewGuideExcerpt, PullRequestReviewGuideStop } from "@deckcode/contracts";
+import type {
+  PullRequestReviewGuideExcerpt,
+  PullRequestReviewGuideStop,
+} from "@deckcode/contracts";
 import type { ReviewGuideGenerationResult } from "@deckcode/provider-core/server/textGeneration";
 import { unquoteGitPatchPath } from "@deckcode/shared/gitPatchPath";
 

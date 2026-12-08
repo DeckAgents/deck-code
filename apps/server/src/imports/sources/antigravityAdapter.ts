@@ -2,7 +2,11 @@ import type { ImportedMessage } from "@deckcode/contracts";
 
 import { buildThread, normalizeText, nowIso, toIso, pathExists } from "../normalize.ts";
 import { readSqliteRows, sqliteTables } from "../sqliteRead.ts";
-import type { AdapterDetection, ImportSourceAdapter, SourceSnapshot } from "./ImportSourceAdapter.ts";
+import type {
+  AdapterDetection,
+  ImportSourceAdapter,
+  SourceSnapshot,
+} from "./ImportSourceAdapter.ts";
 
 const SOURCE = "antigravity" as const;
 
@@ -21,7 +25,8 @@ async function conversationsDirs(): Promise<string[]> {
 function mapRole(value: unknown): ImportedMessage["role"] | null {
   const v = String(value ?? "").toLowerCase();
   if (v.includes("user") || v === "human" || v === "1") return "user";
-  if (v.includes("assistant") || v.includes("model") || v.includes("agent") || v === "2") return "assistant";
+  if (v.includes("assistant") || v.includes("model") || v.includes("agent") || v === "2")
+    return "assistant";
   if (v.includes("tool") || v.includes("function")) return "tool";
   if (v.includes("system")) return "system";
   return null;
@@ -36,7 +41,8 @@ function rowText(row: Record<string, unknown>): string {
         const parsed = JSON.parse(v);
         if (typeof parsed === "string") return parsed;
         if (parsed && typeof parsed === "object") {
-          const inner = (parsed as Record<string, unknown>).text ?? (parsed as Record<string, unknown>).content;
+          const inner =
+            (parsed as Record<string, unknown>).text ?? (parsed as Record<string, unknown>).content;
           if (typeof inner === "string") return inner;
         }
       } catch {
@@ -48,7 +54,15 @@ function rowText(row: Record<string, unknown>): string {
   return "";
 }
 
-async function readAntigravityDb(dbPath: string): Promise<{ messages: ImportedMessage[]; title?: string; createdAt?: unknown; updatedAt?: unknown; cwd?: string }> {
+async function readAntigravityDb(
+  dbPath: string,
+): Promise<{
+  messages: ImportedMessage[];
+  title?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+  cwd?: string;
+}> {
   const tables = await sqliteTables(dbPath);
   let title: string | undefined;
   let cwd: string | undefined;
@@ -75,11 +89,21 @@ async function readAntigravityDb(dbPath: string): Promise<{ messages: ImportedMe
       if (role == null) continue;
       const text = normalizeText(rowText(r));
       if (text === "") continue;
-      messages.push({ role, text, at: toIso(r.timestamp ?? r.time ?? r.created_at ?? r.createdAt, undefined) });
+      messages.push({
+        role,
+        text,
+        at: toIso(r.timestamp ?? r.time ?? r.created_at ?? r.createdAt, undefined),
+      });
     }
   }
   messages.sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""));
-  const result: { messages: ImportedMessage[]; title?: string; createdAt?: unknown; updatedAt?: unknown; cwd?: string } = { messages };
+  const result: {
+    messages: ImportedMessage[];
+    title?: string;
+    createdAt?: unknown;
+    updatedAt?: unknown;
+    cwd?: string;
+  } = { messages };
   if (title !== undefined) result.title = title;
   if (cwd !== undefined) result.cwd = cwd;
   return result;
@@ -98,7 +122,11 @@ export const antigravityAdapter: ImportSourceAdapter = {
     const path = await import("node:path");
     let root = location;
     if (root === undefined) {
-      for (const dir of await conversationsDirs()) if (await pathExists(dir)) { root = dir; break; }
+      for (const dir of await conversationsDirs())
+        if (await pathExists(dir)) {
+          root = dir;
+          break;
+        }
     }
     if (root === undefined) return { source: SOURCE, projects: [], threads: [] };
 
@@ -122,15 +150,17 @@ export const antigravityAdapter: ImportSourceAdapter = {
         const { messages, title, createdAt, updatedAt, cwd } = await readAntigravityDb(db);
         const id = path.basename(db, ".db");
         if (messages.length === 0) continue; // transcript unavailable; skip
-        threads.push(buildThread({
-          source: SOURCE,
-          externalId: id,
-          externalProjectId: cwd,
-          title: normalizeText(title) || id,
-          createdAt: createdAt ?? messages[0]?.at,
-          updatedAt: updatedAt ?? messages[messages.length - 1]?.at,
-          messages,
-        }));
+        threads.push(
+          buildThread({
+            source: SOURCE,
+            externalId: id,
+            externalProjectId: cwd,
+            title: normalizeText(title) || id,
+            createdAt: createdAt ?? messages[0]?.at,
+            updatedAt: updatedAt ?? messages[messages.length - 1]?.at,
+            messages,
+          }),
+        );
       } catch {
         // skip unreadable db
       }

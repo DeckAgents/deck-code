@@ -31,6 +31,7 @@ export type SettingsPath =
   | "/settings/providers"
   | "/settings/threads"
   | "/settings/tools"
+  | "/settings/safety"
   | "/settings/browser"
   | "/settings/devices"
   | "/settings/scheduled-tasks"
@@ -113,7 +114,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers & Models"),
   "/settings/threads": msg("Threads"),
-  "/settings/tools": msg("Tools & Automation"),
+  "/settings/tools": msg("Tools & Search"),
+  "/settings/safety": msg("Safety"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
@@ -139,6 +141,7 @@ export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/providers": msg("Models", { $context: "settings navigation item" }),
   "/settings/projects": msg("Projects & Git", { $context: "settings navigation item" }),
   "/settings/tools": msg("Tools", { $context: "settings navigation item" }),
+  "/settings/safety": msg("Safety", { $context: "settings navigation item" }),
   "/settings/environments": msg("Environments", { $context: "settings navigation item" }),
   "/settings/system": msg("System", { $context: "settings navigation item" }),
   "/settings/source-control": msg("Source control & issues", {
@@ -164,6 +167,8 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/chat",
       "/settings/providers",
       "/settings/projects",
+      "/settings/tools",
+      "/settings/safety",
       "/settings/system",
     ],
   },
@@ -1466,6 +1471,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/providers": null,
   "/settings/threads": null,
   "/settings/tools": null,
+  "/settings/safety": null,
   "/settings/browser": null,
   "/settings/devices": null,
   "/settings/source-control": "environment-defaults",
@@ -1491,7 +1497,6 @@ const RENAMED_SETTINGS_PATHS: Readonly<Record<string, SettingsPath>> = {
   "/settings/threads": "/settings/providers",
   "/settings/source-control": "/settings/projects",
   "/settings/worktrees": "/settings/projects",
-  "/settings/tools": "/settings/system",
   "/settings/browser": "/settings/system",
   "/settings/scheduled-tasks": "/settings/system",
   "/settings/snap-shot": "/settings/system",

@@ -208,6 +208,10 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       label: "environment-data:orchestration:force-stop-thread",
       tag: ORCHESTRATION_V2_WS_METHODS.forceStopThread,
     }),
+    cancelPostTurnTest: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:orchestration:cancel-post-turn-test",
+      tag: ORCHESTRATION_V2_WS_METHODS.cancelPostTurnTest,
+    }),
     turnItem: (target: {
       readonly environmentId: EnvironmentId;
       readonly input: OrchestrationV2GetTurnItemInput;

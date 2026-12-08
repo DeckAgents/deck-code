@@ -81,6 +81,9 @@ export class GitWorkflowService extends Context.Service<
       input: GitRunStackedActionInput,
       options?: GitManager.GitRunStackedActionOptions,
     ) => Effect.Effect<GitRunStackedActionResult, GitManagerServiceError>;
+    readonly draftChanges: GitManager.GitManager["Service"]["draftChanges"];
+    readonly draftReleaseNotes: GitManager.GitManager["Service"]["draftReleaseNotes"];
+    readonly predictConflicts: GitManager.GitManager["Service"]["predictConflicts"];
     readonly resolvePullRequest: (
       input: GitPullRequestRefInput,
     ) => Effect.Effect<GitResolvePullRequestResult, GitManagerServiceError>;
@@ -438,6 +441,15 @@ export const make = Effect.gen(function* () {
     resolvePullRequest: routeGitManager(
       "GitWorkflowService.resolvePullRequest",
       gitManager.resolvePullRequest,
+    ),
+    draftChanges: routeGitManager("GitWorkflowService.draftChanges", gitManager.draftChanges),
+    draftReleaseNotes: routeGitManager(
+      "GitWorkflowService.draftReleaseNotes",
+      gitManager.draftReleaseNotes,
+    ),
+    predictConflicts: routeGitManager(
+      "GitWorkflowService.predictConflicts",
+      gitManager.predictConflicts,
     ),
     preparePullRequestThread: Effect.fn("GitWorkflowService.preparePullRequestThread")(
       function (input) {

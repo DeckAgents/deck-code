@@ -30,7 +30,10 @@ const BLOCKLIST_RULES: ReadonlyArray<BlocklistRule> = [
   { label: "url-credentials", pattern: /:\/\/[^/\s]*:[^@\s]*@/ },
   { label: "aws-access-key", pattern: /\bAKIA[0-9A-Z]{16}\b/i },
   { label: "jwt", pattern: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./ },
-  { label: "credential-assignment", pattern: /\b(?:password|passwd|secret|token|api[-_ ]?key)\b\s*[:=]\s*\S+/ },
+  {
+    label: "credential-assignment",
+    pattern: /\b(?:password|passwd|secret|token|api[-_ ]?key)\b\s*[:=]\s*\S+/,
+  },
   { label: "encoded-blob", pattern: new RegExp(`[A-Za-z0-9+/=]{${MAX_ENCODED_RUN},}`) },
   { label: "hex-blob", pattern: new RegExp(`[A-Fa-f0-9]{${MAX_ENCODED_RUN},}`) },
 ];

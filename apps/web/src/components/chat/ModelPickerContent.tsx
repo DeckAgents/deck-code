@@ -42,12 +42,7 @@ import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnaps
 import { getProviderStatusMessage } from "./ProviderStatusBanner";
 import { modelPickerModelKey, parseModelPickerModelKey } from "./modelPickerKeys";
 import { rankModelPickerSearch } from "@deckcode/client-runtime/model-search";
-import {
-  Combobox,
-  ComboboxEmpty,
-  ComboboxItem,
-  ComboboxListVirtualized,
-} from "../ui/combobox";
+import { Combobox, ComboboxEmpty, ComboboxItem, ComboboxListVirtualized } from "../ui/combobox";
 import { ModelEsque } from "./providerIconUtils";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { registerModelPickerContent } from "../../modelPickerVisibility";
@@ -506,7 +501,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     ? flatModels.filter((model) => matchesLockedProvider(model))
     : flatModels;
   const availableProviderIds = new Set(baseScopedModels.map((model) => model.instanceId));
-  const providerTabs = instanceEntries.filter((entry) => availableProviderIds.has(entry.instanceId));
+  const providerTabs = instanceEntries.filter((entry) =>
+    availableProviderIds.has(entry.instanceId),
+  );
   const effectiveSelectedProviderId =
     selectedProviderId !== "all" && availableProviderIds.has(selectedProviderId)
       ? selectedProviderId

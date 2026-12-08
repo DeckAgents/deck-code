@@ -136,12 +136,47 @@ export const GitRunStackedActionInput = Schema.Struct({
   cwd: TrimmedNonEmptyStringSchema,
   action: GitStackedAction,
   commitMessage: Schema.optional(TrimmedNonEmptyStringSchema.check(Schema.isMaxLength(10_000))),
+  prTitle: Schema.optional(TrimmedNonEmptyStringSchema.check(Schema.isMaxLength(500))),
+  prBody: Schema.optional(Schema.String.check(Schema.isMaxLength(50_000))),
   featureBranch: Schema.optional(Schema.Boolean),
   filePaths: Schema.optional(Schema.Array(GitFilePath).check(Schema.isMinLength(1))),
   threadId: Schema.optional(ThreadId),
   projectId: Schema.optional(ProjectId),
 });
 export type GitRunStackedActionInput = typeof GitRunStackedActionInput.Type;
+
+export const GitDraftChangesInput = Schema.Struct({
+  cwd: TrimmedNonEmptyStringSchema,
+  filePaths: Schema.optional(Schema.Array(GitFilePath).check(Schema.isMinLength(1))),
+  threadId: Schema.optional(ThreadId),
+  projectId: Schema.optional(ProjectId),
+  includePr: Schema.optional(Schema.Boolean),
+});
+export type GitDraftChangesInput = typeof GitDraftChangesInput.Type;
+
+export const GitDraftChangesResult = Schema.Struct({
+  commitMessage: Schema.String,
+  prTitle: Schema.optional(Schema.String),
+  prBody: Schema.optional(Schema.String),
+});
+export type GitDraftChangesResult = typeof GitDraftChangesResult.Type;
+
+export const GitDraftReleaseNotesInput = Schema.Struct({
+  cwd: TrimmedNonEmptyStringSchema,
+});
+export type GitDraftReleaseNotesInput = typeof GitDraftReleaseNotesInput.Type;
+
+export const GitDraftReleaseNotesResult = Schema.Struct({
+  lastTag: Schema.NullOr(Schema.String),
+  commits: Schema.Array(
+    Schema.Struct({
+      hash: Schema.String,
+      subject: Schema.String,
+    }),
+  ),
+  draftMarkdown: Schema.String,
+});
+export type GitDraftReleaseNotesResult = typeof GitDraftReleaseNotesResult.Type;
 
 export const VcsListRefsInput = Schema.Struct({
   cwd: TrimmedNonEmptyStringSchema,

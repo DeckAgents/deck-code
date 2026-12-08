@@ -15,15 +15,23 @@ export function parseClaudeCodeJsonl(text: string): ImportedMessage[] {
       continue;
     }
     const type = rec.type;
-    if (type === "summary" || type === "system" || type === "file-history-snapshot" || type === "queue-operation") continue;
+    if (
+      type === "summary" ||
+      type === "system" ||
+      type === "file-history-snapshot" ||
+      type === "queue-operation"
+    )
+      continue;
     const message = (rec.message as Record<string, unknown> | undefined) ?? rec;
     const role = message.role ?? type;
     const at = toIso(rec.timestamp ?? rec.createdAt ?? message.createdAt, undefined);
 
     const normalizedRole: ImportedMessage["role"] | null =
-      role === "user" || type === "user" ? "user" :
-      role === "assistant" || type === "assistant" ? "assistant" :
-      null;
+      role === "user" || type === "user"
+        ? "user"
+        : role === "assistant" || type === "assistant"
+          ? "assistant"
+          : null;
     if (normalizedRole == null) continue;
 
     const content = message.content;

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { MAX_FACTS_PER_CONVERSATION, extractFactCandidates, normalizeFactText } from "./FactExtractor.ts";
+import {
+  MAX_FACTS_PER_CONVERSATION,
+  extractFactCandidates,
+  normalizeFactText,
+} from "./FactExtractor.ts";
 
 describe("fact extraction", () => {
   it("classifies first-person preferences as personal", () => {
@@ -19,7 +23,9 @@ describe("fact extraction", () => {
   });
 
   it("classifies team and project statements as work", () => {
-    const facts = extractFactCandidates("We use pnpm in this repo. Our client wants weekly reports.");
+    const facts = extractFactCandidates(
+      "We use pnpm in this repo. Our client wants weekly reports.",
+    );
     expect(facts.length).toBe(2);
     for (const fact of facts) {
       expect(fact.scope).toBe("work");

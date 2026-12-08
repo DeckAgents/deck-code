@@ -45,7 +45,7 @@ import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
-import { IsoDateTime, NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, NonNegativeInt, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
@@ -179,6 +179,10 @@ import {
   VcsPullResult,
   VcsRemoveWorktreeInput,
   GitResolvePullRequestResult,
+  GitDraftChangesInput,
+  GitDraftChangesResult,
+  GitDraftReleaseNotesInput,
+  GitDraftReleaseNotesResult,
   GitRunStackedActionInput,
   VcsStatusInput,
   VcsBranchStatus,
@@ -472,16 +476,64 @@ import {
   ChatDocumentListInput,
   ChatDocumentListResult,
   ChatDocumentRequestError,
+  MemoryAcceptSuggestionInput,
+  MemoryAcceptSuggestionResult,
   MemoryDeleteFactResult,
+  MemoryExportResult,
   MemoryForgetEverythingResult,
+  MemoryGuidedProfileState,
   MemoryListFactsResult,
+  MemoryListSuggestionsResult,
+  MemoryPinFactInput,
+  MemoryPinFactResult,
+  MemoryProfile,
+  MemoryRejectSuggestionInput,
+  MemoryRejectSuggestionResult,
   MemoryRequestError,
   MemorySetEnabledInput,
   MemorySettingsState,
   MemorySubscribeSavedInput,
+  MemoryUpdateFactInput,
+  MemoryUpdateFactResult,
+  MemoryUpdateSettingsInput,
   MemoryFactId,
 } from "./chatSide.ts";
 import { ApplicationMemoryFactSavedEvent } from "./applicationEvent.ts";
+import {
+  ProjectUnderstandingError,
+  ProjectUnderstandingQueryInput,
+  ProjectUnderstandingQueryResult,
+  ProjectUnderstandingState,
+} from "./projectUnderstanding.ts";
+import {
+  ResearchBuildPlanInput,
+  ResearchBuildPlanResult,
+  ResearchExecuteInput,
+  ResearchExecuteResult,
+  ResearchRequestError,
+  ResearchSaveReportInput,
+  ResearchSaveReportResult,
+  ResearchSearchConfig,
+  ResearchSetSearchConfigInput,
+  ResearchTestProviderInput,
+  ResearchTestProviderResult,
+} from "./research.ts";
+import {
+  SafetyRequestError,
+  SafetySetSafeBoxInput,
+  SafetyStateResult,
+  SkillScanPreviewInput,
+  SkillScanPreviewResult,
+} from "./safety.ts";
+import {
+  ReviewInboxActionResult,
+  ReviewInboxApproveInput,
+  ReviewInboxDiscardInput,
+  ReviewInboxError,
+  ReviewInboxListResult,
+  ReviewInboxMergeInput,
+  ReviewInboxRequestFixInput,
+} from "./reviewInbox.ts";
 import {
   WorkflowAnswerInput,
   WorkflowRequestError,
@@ -560,6 +612,7 @@ export const WS_METHODS = {
   projectsCreateNew: "projects.createNew",
   projectsCreateNotebook: "projects.createNotebook",
   projectsCreateFromThread: "projects.createFromThread",
+  projectsCheckHealth: "projects.checkHealth",
 
   shellOpenInEditor: "shell.openInEditor",
 
@@ -596,6 +649,7 @@ export const WS_METHODS = {
   chatGptImportProfile: "provider.chatgpt.import-profile",
   chatGptHandoffSubscribe: "provider.chatgpt.handoff.subscribe",
   providerAuthRespond: "provider.auth.respond",
+  providerDetectLocal: "provider.detectLocal",
   providerAuthCancel: "provider.auth.cancel",
   providerAuthRemoveMethod: "provider.auth.removeMethod",
   providerAuthLogout: "provider.auth.logout",
@@ -615,6 +669,9 @@ export const WS_METHODS = {
   vcsInit: "vcs.init",
 
   gitRunStackedAction: "git.runStackedAction",
+  gitDraftChanges: "git.draftChanges",
+  gitDraftReleaseNotes: "git.draftReleaseNotes",
+  gitPredictConflicts: "git.predictConflicts",
   gitResolvePullRequest: "git.resolvePullRequest",
   gitPreparePullRequestThread: "git.preparePullRequestThread",
 
@@ -779,6 +836,7 @@ export const WS_METHODS = {
   issuesSetState: "issues.setState",
   issuesReact: "issues.react",
   issuesLinkedThreads: "issues.linkedThreads",
+  issuesSendToAgent: "issues.sendToAgent",
   issueTrackersList: "issueTrackers.list",
   issueTrackersConnect: "issueTrackers.connect",
   issueTrackersBindProject: "issueTrackers.bindProject",
@@ -810,10 +868,40 @@ export const WS_METHODS = {
 
   memoryListFacts: "memory.listFacts",
   memoryDeleteFact: "memory.deleteFact",
+  memoryUpdateFact: "memory.updateFact",
+  memoryPinFact: "memory.pinFact",
   memoryForgetEverything: "memory.forgetEverything",
   memoryGetSettings: "memory.getSettings",
   memorySetEnabled: "memory.setEnabled",
+  memoryUpdateSettings: "memory.updateSettings",
+  memoryGetProfile: "memory.getProfile",
+  memoryUpdateProfile: "memory.updateProfile",
+  memoryExportAll: "memory.exportAll",
+  memoryListSuggestions: "memory.listSuggestions",
+  memoryAcceptSuggestion: "memory.acceptSuggestion",
+  memoryRejectSuggestion: "memory.rejectSuggestion",
+  memoryGetGuidedProfile: "memory.getGuidedProfile",
+  memorySaveGuidedProfile: "memory.saveGuidedProfile",
   memorySubscribeSaved: "memory.subscribeSaved",
+  reviewInboxList: "reviewInbox.list",
+  reviewInboxApprove: "reviewInbox.approve",
+  reviewInboxRequestFix: "reviewInbox.requestFix",
+  reviewInboxDiscard: "reviewInbox.discard",
+  reviewInboxMerge: "reviewInbox.merge",
+  researchGetSearchConfig: "research.getSearchConfig",
+  researchSetSearchConfig: "research.setSearchConfig",
+  researchTestSearchProvider: "research.testSearchProvider",
+  researchBuildPlan: "research.buildPlan",
+  researchExecute: "research.execute",
+  researchSaveReport: "research.saveReport",
+  skillsScanPreview: "skills.scanPreview",
+  safetyGetState: "safety.getState",
+  safetyClearRecords: "safety.clearRecords",
+  safetySetSafeBox: "safety.setSafeBox",
+  projectUnderstandingGetStatus: "projectUnderstanding.getStatus",
+  projectUnderstandingRebuild: "projectUnderstanding.rebuild",
+  projectUnderstandingSetPaused: "projectUnderstanding.setPaused",
+  projectUnderstandingQuery: "projectUnderstanding.query",
 
   chatDocumentsList: "chatDocuments.list",
   chatDocumentsDelete: "chatDocuments.delete",
@@ -933,6 +1021,21 @@ const WsProviderConsumeResetCreditRpc = Rpc.make(WS_METHODS.providerConsumeReset
   payload: ProviderConsumeResetCreditInput,
   success: ProviderConsumeResetCreditResult,
   error: Schema.Union([ProviderSetupError, UsageLimitSourceError, EnvironmentAuthorizationError]),
+});
+
+const WsProviderDetectLocalRpc = Rpc.make(WS_METHODS.providerDetectLocal, {
+  payload: Schema.Void,
+  success: Schema.Struct({
+    detected: Schema.Array(
+      Schema.Struct({
+        kind: Schema.Literals(["ollama", "lmstudio"]),
+        label: Schema.String,
+        baseUrl: Schema.String,
+        models: Schema.Array(Schema.String),
+      }),
+    ),
+  }),
+  error: EnvironmentAuthorizationError,
 });
 
 const WsProviderAuthStartRpc = Rpc.make(WS_METHODS.providerAuthStart, {
@@ -1574,6 +1677,24 @@ const WsIssuesLinkedThreadsRpc = Rpc.make(WS_METHODS.issuesLinkedThreads, {
   error: IssueRpcError,
 });
 
+const WsIssuesSendToAgentRpc = Rpc.make(WS_METHODS.issuesSendToAgent, {
+  payload: Schema.Struct({
+    projectId: ProjectId,
+    tracker: Schema.String,
+    host: Schema.String,
+    scope: Schema.String,
+    key: Schema.String,
+    title: Schema.String,
+    url: Schema.String,
+    body: Schema.optional(Schema.String),
+  }),
+  success: Schema.Struct({
+    threadId: ThreadId,
+    branch: Schema.String,
+  }),
+  error: Schema.Union([IssueRpcError, EnvironmentAuthorizationError]),
+});
+
 const WsIssuesCommentsRpc = Rpc.make(WS_METHODS.issuesComments, {
   payload: IssueCommentsPageInput,
   success: IssueCommentsPage,
@@ -1978,6 +2099,24 @@ const WsProjectsEnsureDefaultChatRpc = Rpc.make(WS_METHODS.projectsEnsureDefault
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsCheckHealthRpc = Rpc.make(WS_METHODS.projectsCheckHealth, {
+  payload: Schema.Struct({
+    cwd: TrimmedNonEmptyString,
+  }),
+  success: Schema.Struct({
+    checkedAt: Schema.String,
+    items: Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        label: Schema.String,
+        ok: Schema.Boolean,
+        detail: Schema.String,
+      }),
+    ),
+  }),
+  error: EnvironmentAuthorizationError,
+});
+
 const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
   payload: ProjectCreateNewInput,
   success: ProjectCreateNewResult,
@@ -2214,6 +2353,31 @@ const WsGitRunStackedActionRpc = Rpc.make(WS_METHODS.gitRunStackedAction, {
   success: GitActionProgressEvent,
   error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
   stream: true,
+});
+
+const WsGitDraftChangesRpc = Rpc.make(WS_METHODS.gitDraftChanges, {
+  payload: GitDraftChangesInput,
+  success: GitDraftChangesResult,
+  error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
+});
+
+const WsGitDraftReleaseNotesRpc = Rpc.make(WS_METHODS.gitDraftReleaseNotes, {
+  payload: GitDraftReleaseNotesInput,
+  success: GitDraftReleaseNotesResult,
+  error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
+});
+
+const WsGitPredictConflictsRpc = Rpc.make(WS_METHODS.gitPredictConflicts, {
+  payload: Schema.Struct({
+    cwd: TrimmedNonEmptyString,
+    baseBranch: TrimmedNonEmptyString,
+    headBranch: TrimmedNonEmptyString,
+  }),
+  success: Schema.Struct({
+    hasConflicts: Schema.Boolean,
+    files: Schema.Array(Schema.String),
+  }),
+  error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
 });
 
 const WsGitResolvePullRequestRpc = Rpc.make(WS_METHODS.gitResolvePullRequest, {
@@ -2617,6 +2781,15 @@ const WsOrchestrationV2SubscribeCommandOutputRpc = Rpc.make(
   },
 );
 
+const WsOrchestrationV2CancelPostTurnTestRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.cancelPostTurnTest,
+  {
+    payload: OrchestrationV2RpcSchemas.cancelPostTurnTest.input,
+    success: OrchestrationV2RpcSchemas.cancelPostTurnTest.output,
+    error: EnvironmentAuthorizationError,
+  },
+);
+
 const WsOrchestrationV2SubscribePromptSuggestionRpc = Rpc.make(
   ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion,
   {
@@ -2842,6 +3015,186 @@ const WsMemorySetEnabledRpc = Rpc.make(WS_METHODS.memorySetEnabled, {
   error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
 });
 
+const WsMemoryUpdateSettingsRpc = Rpc.make(WS_METHODS.memoryUpdateSettings, {
+  payload: MemoryUpdateSettingsInput,
+  success: MemorySettingsState,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryUpdateFactRpc = Rpc.make(WS_METHODS.memoryUpdateFact, {
+  payload: MemoryUpdateFactInput,
+  success: MemoryUpdateFactResult,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryPinFactRpc = Rpc.make(WS_METHODS.memoryPinFact, {
+  payload: MemoryPinFactInput,
+  success: MemoryPinFactResult,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryGetProfileRpc = Rpc.make(WS_METHODS.memoryGetProfile, {
+  payload: Schema.Struct({}),
+  success: MemoryProfile,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryUpdateProfileRpc = Rpc.make(WS_METHODS.memoryUpdateProfile, {
+  payload: MemoryProfile,
+  success: MemoryProfile,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryExportAllRpc = Rpc.make(WS_METHODS.memoryExportAll, {
+  payload: Schema.Struct({}),
+  success: MemoryExportResult,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryListSuggestionsRpc = Rpc.make(WS_METHODS.memoryListSuggestions, {
+  payload: Schema.Struct({}),
+  success: MemoryListSuggestionsResult,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryAcceptSuggestionRpc = Rpc.make(WS_METHODS.memoryAcceptSuggestion, {
+  payload: MemoryAcceptSuggestionInput,
+  success: MemoryAcceptSuggestionResult,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryRejectSuggestionRpc = Rpc.make(WS_METHODS.memoryRejectSuggestion, {
+  payload: MemoryRejectSuggestionInput,
+  success: MemoryRejectSuggestionResult,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemoryGetGuidedProfileRpc = Rpc.make(WS_METHODS.memoryGetGuidedProfile, {
+  payload: Schema.Struct({}),
+  success: MemoryGuidedProfileState,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsMemorySaveGuidedProfileRpc = Rpc.make(WS_METHODS.memorySaveGuidedProfile, {
+  payload: MemoryGuidedProfileState,
+  success: MemoryGuidedProfileState,
+  error: Schema.Union([MemoryRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsReviewInboxListRpc = Rpc.make(WS_METHODS.reviewInboxList, {
+  payload: Schema.Struct({}),
+  success: ReviewInboxListResult,
+  error: Schema.Union([ReviewInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsReviewInboxApproveRpc = Rpc.make(WS_METHODS.reviewInboxApprove, {
+  payload: ReviewInboxApproveInput,
+  success: ReviewInboxActionResult,
+  error: Schema.Union([ReviewInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsReviewInboxRequestFixRpc = Rpc.make(WS_METHODS.reviewInboxRequestFix, {
+  payload: ReviewInboxRequestFixInput,
+  success: ReviewInboxActionResult,
+  error: Schema.Union([ReviewInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsReviewInboxDiscardRpc = Rpc.make(WS_METHODS.reviewInboxDiscard, {
+  payload: ReviewInboxDiscardInput,
+  success: ReviewInboxActionResult,
+  error: Schema.Union([ReviewInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsReviewInboxMergeRpc = Rpc.make(WS_METHODS.reviewInboxMerge, {
+  payload: ReviewInboxMergeInput,
+  success: ReviewInboxActionResult,
+  error: Schema.Union([ReviewInboxError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchGetSearchConfigRpc = Rpc.make(WS_METHODS.researchGetSearchConfig, {
+  payload: Schema.Struct({}),
+  success: ResearchSearchConfig,
+  error: Schema.Union([ResearchRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchSetSearchConfigRpc = Rpc.make(WS_METHODS.researchSetSearchConfig, {
+  payload: ResearchSetSearchConfigInput,
+  success: ResearchSearchConfig,
+  error: Schema.Union([ResearchRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchTestSearchProviderRpc = Rpc.make(WS_METHODS.researchTestSearchProvider, {
+  payload: ResearchTestProviderInput,
+  success: ResearchTestProviderResult,
+  error: Schema.Union([ResearchRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchBuildPlanRpc = Rpc.make(WS_METHODS.researchBuildPlan, {
+  payload: ResearchBuildPlanInput,
+  success: ResearchBuildPlanResult,
+  error: Schema.Union([ResearchRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchExecuteRpc = Rpc.make(WS_METHODS.researchExecute, {
+  payload: ResearchExecuteInput,
+  success: ResearchExecuteResult,
+  error: Schema.Union([ResearchRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsResearchSaveReportRpc = Rpc.make(WS_METHODS.researchSaveReport, {
+  payload: ResearchSaveReportInput,
+  success: ResearchSaveReportResult,
+  error: Schema.Union([ResearchRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsSkillsScanPreviewRpc = Rpc.make(WS_METHODS.skillsScanPreview, {
+  payload: SkillScanPreviewInput,
+  success: SkillScanPreviewResult,
+  error: Schema.Union([SafetyRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsSafetyGetStateRpc = Rpc.make(WS_METHODS.safetyGetState, {
+  payload: Schema.Struct({}),
+  success: SafetyStateResult,
+  error: Schema.Union([SafetyRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsSafetyClearRecordsRpc = Rpc.make(WS_METHODS.safetyClearRecords, {
+  payload: Schema.Struct({}),
+  success: SafetyStateResult,
+  error: Schema.Union([SafetyRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsSafetySetSafeBoxRpc = Rpc.make(WS_METHODS.safetySetSafeBox, {
+  payload: SafetySetSafeBoxInput,
+  success: SafetyStateResult,
+  error: Schema.Union([SafetyRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectUnderstandingGetStatusRpc = Rpc.make(WS_METHODS.projectUnderstandingGetStatus, {
+  payload: Schema.Struct({ projectId: ProjectId }),
+  success: ProjectUnderstandingState,
+  error: Schema.Union([ProjectUnderstandingError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectUnderstandingRebuildRpc = Rpc.make(WS_METHODS.projectUnderstandingRebuild, {
+  payload: Schema.Struct({ projectId: ProjectId }),
+  success: ProjectUnderstandingState,
+  error: Schema.Union([ProjectUnderstandingError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectUnderstandingSetPausedRpc = Rpc.make(WS_METHODS.projectUnderstandingSetPaused, {
+  payload: Schema.Struct({ projectId: ProjectId, paused: Schema.Boolean }),
+  success: ProjectUnderstandingState,
+  error: Schema.Union([ProjectUnderstandingError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectUnderstandingQueryRpc = Rpc.make(WS_METHODS.projectUnderstandingQuery, {
+  payload: ProjectUnderstandingQueryInput,
+  success: ProjectUnderstandingQueryResult,
+  error: Schema.Union([ProjectUnderstandingError, EnvironmentAuthorizationError]),
+});
+
 /** The `project.memory-fact-saved` events, for the in-chat "Remembered" line. */
 const WsMemorySubscribeSavedRpc = Rpc.make(WS_METHODS.memorySubscribeSaved, {
   payload: MemorySubscribeSavedInput,
@@ -2874,6 +3227,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssuesTemplatesRpc,
   WsIssuesCandidatesRpc,
   WsIssuesLinkedThreadsRpc,
+  WsIssuesSendToAgentRpc,
   WsIssuesCreateRpc,
   WsIssuesCommentRpc,
   WsIssuesUpdateRpc,
@@ -2906,10 +3260,40 @@ export const WsRpcGroup = RpcGroup.make(
   WsSkillsMarketplaceListRpc,
   WsMemoryListFactsRpc,
   WsMemoryDeleteFactRpc,
+  WsMemoryUpdateFactRpc,
+  WsMemoryPinFactRpc,
   WsMemoryForgetEverythingRpc,
   WsMemoryGetSettingsRpc,
   WsMemorySetEnabledRpc,
+  WsMemoryUpdateSettingsRpc,
+  WsMemoryGetProfileRpc,
+  WsMemoryUpdateProfileRpc,
+  WsMemoryExportAllRpc,
+  WsMemoryListSuggestionsRpc,
+  WsMemoryAcceptSuggestionRpc,
+  WsMemoryRejectSuggestionRpc,
+  WsMemoryGetGuidedProfileRpc,
+  WsMemorySaveGuidedProfileRpc,
   WsMemorySubscribeSavedRpc,
+  WsReviewInboxListRpc,
+  WsReviewInboxApproveRpc,
+  WsReviewInboxRequestFixRpc,
+  WsReviewInboxDiscardRpc,
+  WsReviewInboxMergeRpc,
+  WsResearchGetSearchConfigRpc,
+  WsResearchSetSearchConfigRpc,
+  WsResearchTestSearchProviderRpc,
+  WsResearchBuildPlanRpc,
+  WsResearchExecuteRpc,
+  WsResearchSaveReportRpc,
+  WsSkillsScanPreviewRpc,
+  WsSafetyGetStateRpc,
+  WsSafetyClearRecordsRpc,
+  WsSafetySetSafeBoxRpc,
+  WsProjectUnderstandingGetStatusRpc,
+  WsProjectUnderstandingRebuildRpc,
+  WsProjectUnderstandingSetPausedRpc,
+  WsProjectUnderstandingQueryRpc,
   WsChatDocumentsListRpc,
   WsChatDocumentsDeleteRpc,
   WsGuestShareCreateRpc,
@@ -2919,6 +3303,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
   WsProviderAuthStartRpc,
+  WsProviderDetectLocalRpc,
   WsProviderAuthCompleteRpc,
   WsChatGptReconnectProfileRpc,
   WsChatGptImportProfileRpc,
@@ -3059,6 +3444,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsEnsureScratchRpc,
   WsProjectsEnsureDefaultChatRpc,
   WsProjectsCreateNewRpc,
+  WsProjectsCheckHealthRpc,
   WsProjectsCreateNotebookRpc,
   WsProjectsCreateFromThreadRpc,
   WsProjectsWriteFileRpc,
@@ -3096,6 +3482,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsVcsPullRpc,
   WsVcsRefreshStatusRpc,
   WsGitRunStackedActionRpc,
+  WsGitDraftChangesRpc,
+  WsGitDraftReleaseNotesRpc,
+  WsGitPredictConflictsRpc,
   WsGitResolvePullRequestRpc,
   WsGitPreparePullRequestThreadRpc,
   WsVcsListRefsRpc,
@@ -3163,5 +3552,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribeShellRpc,
   WsOrchestrationV2SubscribeThreadRpc,
   WsOrchestrationV2SubscribeCommandOutputRpc,
+  WsOrchestrationV2CancelPostTurnTestRpc,
   WsOrchestrationV2SubscribePromptSuggestionRpc,
 ).middleware(RpcScopeAuthorization);

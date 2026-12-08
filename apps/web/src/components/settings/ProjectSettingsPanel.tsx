@@ -6,7 +6,11 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { mapAtomCommandResult, settlePromise } from "@deckcode/client-runtime/state/runtime";
 import { scopeProjectRef, scopeThreadRef } from "@deckcode/client-runtime/environment";
 import { planProjectRemoval } from "@deckcode/client-runtime/state/projects";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@deckcode/contracts";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  type SidebarProjectGroupingMode,
+} from "@deckcode/contracts";
 import {
   checkProjectAccess,
   reportProjectFailure,
@@ -14,8 +18,15 @@ import {
   type ProjectGroupUpdate,
 } from "../../hooks/useProjectGroupUpdate";
 import { Navigate, useLocation, useNavigate } from "@tanstack/react-router";
-import { InfoIcon, Trash2Icon } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import {
+  AlertCircleIcon,
+  CheckCircle2Icon,
+  InfoIcon,
+  RefreshCwIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { serverEnvironment } from "../../state/server";
 import { T, useGT, useMessages } from "gt-react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -57,6 +68,13 @@ import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import { readUnloadedThreadCount } from "../../state/olderSettledShelf";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  projectUnderstandingRebuild,
+  projectUnderstandingSetPaused,
+  projectUnderstandingStatus,
+} from "./projectUnderstandingState";
+import { useEnvironmentQuery } from "../../state/query";
+import { useAtomCommand } from "../../state/use-atom-command";
 
 function isGroupingSelection(value: unknown): value is SidebarProjectGroupingMode | "inherit" {
   return (
@@ -153,6 +171,162 @@ function sameProjectSelection(a: ProjectSelection | null, b: ProjectSelection): 
     a.checkoutKey === b.checkoutKey &&
     a.memberKeys.length === b.memberKeys.length &&
     a.memberKeys.every((key, index) => key === b.memberKeys[index])
+  );
+}
+
+function ProjectUnderstandingSettingsRow({
+  environmentId,
+  projectId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const statusQuery = useEnvironmentQuery(
+    projectUnderstandingStatus({ environmentId, input: { projectId } }),
+    messages,
+  );
+  const rebuildCmd = useAtomCommand(projectUnderstandingRebuild, "Read project again");
+  const pauseCmd = useAtomCommand(projectUnderstandingSetPaused, "Pause project understanding");
+  const [busy, setBusy] = useState(false);
+
+  const state = statusQuery.data;
+  const statusLabel = !state
+    ? gt("Checking understanding…")
+    : state.paused
+      ? gt("Paused")
+      : state.status === "reading"
+        ? gt("Reading… {percent}%", { percent: state.progressPercent })
+        : state.status === "ready"
+          ? gt("Understanding ready")
+          : gt("Not indexed yet");
+
+  return (
+    <SettingsSection title={gt("Project understanding")}>
+      <SettingsRow
+        title={statusLabel}
+        description={gt(
+          "Local symbol and import index used for related @ file suggestions. Stays on this machine.",
+        )}
+        control={
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy || !state}
+              onClick={() => {
+                if (!state) return;
+                setBusy(true);
+                void pauseCmd({
+                  environmentId,
+                  input: { projectId, paused: !state.paused },
+                })
+                  .then(() => statusQuery.refresh())
+                  .finally(() => setBusy(false));
+              }}
+            >
+              {state?.paused ? gt("Resume") : gt("Pause")}
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void rebuildCmd({ environmentId, input: { projectId } })
+                  .then(() => statusQuery.refresh())
+                  .finally(() => setBusy(false));
+              }}
+            >
+              {gt("Read again")}
+            </Button>
+          </div>
+        }
+      />
+    </SettingsSection>
+  );
+}
+
+function RepoHealthCheckSection({
+  environmentId,
+  workspaceRoot,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly workspaceRoot: string;
+}) {
+  const gt = useGT();
+  const checkHealth = useAtomCommand(serverEnvironment.checkProjectHealth);
+  const [report, setReport] = useState<{
+    readonly checkedAt: string;
+    readonly items: ReadonlyArray<{
+      readonly id: string;
+      readonly label: string;
+      readonly ok: boolean;
+      readonly detail: string;
+    }>;
+  } | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const runCheck = () => {
+    setChecking(true);
+    void checkHealth({ environmentId, input: { cwd: workspaceRoot } }).then((result) => {
+      setChecking(false);
+      if (result._tag === "Success") {
+        setReport(result.value);
+      }
+    });
+  };
+
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- fetches local repo health checklist when project changes
+  useEffect(() => {
+    let cancelled = false;
+    void checkHealth({ environmentId, input: { cwd: workspaceRoot } }).then((result) => {
+      if (!cancelled && result._tag === "Success") {
+        setReport(result.value);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [checkHealth, environmentId, workspaceRoot]);
+
+  return (
+    <SettingsSection title={gt("Repository health")}>
+      <div className="flex items-center justify-between border-b border-border/50 px-4 py-2">
+        <span className="text-xs text-muted-foreground">
+          {report ? gt("Local checks only") : gt("Checking repository health…")}
+        </span>
+        <Button type="button" size="xs" variant="outline" disabled={checking} onClick={runCheck}>
+          <RefreshCwIcon className="size-3" />
+          <span>{checking ? <T>Checking…</T> : <T>Check again</T>}</span>
+        </Button>
+      </div>
+      {report ? (
+        <div className="divide-y divide-border/50">
+          {report.items.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                {item.ok ? (
+                  <CheckCircle2Icon className="size-4 shrink-0 text-success" />
+                ) : (
+                  <AlertCircleIcon className="size-4 shrink-0 text-warning" />
+                )}
+                <span className="truncate font-medium text-foreground">{item.label}</span>
+              </div>
+              <span className="shrink-0 truncate text-xs text-muted-foreground">{item.detail}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="px-4 py-3 text-xs text-muted-foreground">
+          <T>Checking repository health…</T>
+        </div>
+      )}
+    </SettingsSection>
   );
 }
 
@@ -592,6 +766,18 @@ function ProjectDetail({
           ) : null}
         </SettingsSection>
         <ProjectDefaultsSettings category="project" />
+        {group.memberProjects[0] ? (
+          <ProjectUnderstandingSettingsRow
+            environmentId={group.memberProjects[0].environmentId}
+            projectId={group.memberProjects[0].id}
+          />
+        ) : null}
+        {group.memberProjects[0] && !group.memberProjects[0].isScratch ? (
+          <RepoHealthCheckSection
+            environmentId={group.memberProjects[0].environmentId}
+            workspaceRoot={group.memberProjects[0].workspaceRoot}
+          />
+        ) : null}
         <ProjectActionsSettings />
         <ProjectRepositoriesSettings members={group.memberProjects} />
         <ProjectWorktreeLayoutSettings members={group.memberProjects} />

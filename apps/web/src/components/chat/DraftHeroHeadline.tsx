@@ -347,7 +347,10 @@ export function DraftHeroHeadline({
 
   const noProjectShortcut = shortcutLabelForCommand(keybindings, "chat.newWithoutProject");
   const orStartWithoutProject =
-    scratchWorkspaceRoot !== null && !isScratchDraft && (hasResolvedProject || canChooseProject) ? (
+    chatMode &&
+    scratchWorkspaceRoot !== null &&
+    !isScratchDraft &&
+    (hasResolvedProject || canChooseProject) ? (
       <Tooltip>
         <TooltipTrigger
           render={
@@ -386,9 +389,7 @@ export function DraftHeroHeadline({
 
   const handleCreateNotebook = async (title: string) => {
     const environmentId =
-      activeProjectRef?.environmentId ??
-      projectGroups[0]?.environmentId ??
-      primaryEnvironmentId;
+      activeProjectRef?.environmentId ?? projectGroups[0]?.environmentId ?? primaryEnvironmentId;
     if (environmentId === undefined || environmentId === null) return;
     setNewNotebookPending(true);
     const projectId = await createNotebook(environmentId, title);
@@ -408,7 +409,7 @@ export function DraftHeroHeadline({
         <p className="mt-2 flex h-6 w-full items-center justify-center text-sm text-muted-foreground">
           {projectSelector}
         </p>
-      ) : scratchWorkspaceRoot !== null ? (
+      ) : chatMode && scratchWorkspaceRoot !== null ? (
         <p className="mt-2 flex h-6 w-full items-center justify-center text-sm">
           {isScratchDraft ? projectSelector : orStartWithoutProject}
         </p>

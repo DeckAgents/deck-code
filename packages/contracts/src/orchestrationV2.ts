@@ -4134,6 +4134,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   subscribeShell: "orchestration.subscribeShell",
   subscribeThread: "orchestration.subscribeThread",
   subscribeCommandOutput: "orchestration.subscribeCommandOutput",
+  cancelPostTurnTest: "orchestration.cancelPostTurnTest",
   subscribePromptSuggestion: "orchestration.subscribePromptSuggestion",
 } as const;
 
@@ -4861,6 +4862,10 @@ export const OrchestrationV2RpcSchemas = {
   subscribeCommandOutput: {
     input: OrchestrationV2SubscribeCommandOutputInput,
     output: OrchestrationV2CommandOutputFrame,
+  },
+  cancelPostTurnTest: {
+    input: OrchestrationV2SubscribeCommandOutputInput,
+    output: Schema.Struct({ cancelled: Schema.Boolean }),
   },
   subscribePromptSuggestion: {
     input: OrchestrationV2SubscribePromptSuggestionInput,

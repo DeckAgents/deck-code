@@ -5,7 +5,10 @@ import {
   Connectivity,
   Wakeups,
 } from "@deckcode/client-runtime/connection";
-import { managedRelayAccountChanges, managedRelaySessionAtom } from "@deckcode/client-runtime/relay";
+import {
+  managedRelayAccountChanges,
+  managedRelaySessionAtom,
+} from "@deckcode/client-runtime/relay";
 import * as Clock from "effect/Clock";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
@@ -159,7 +162,9 @@ const layerCapabilities = Layer.effectContext(
             return yield* new ConnectionBlockedError({
               reason: "authentication",
               detail: m(
-                msg("Sign in to {product} to connect this environment.", { product: "Deck Connect" }),
+                msg("Sign in to {product} to connect this environment.", {
+                  product: "Deck Connect",
+                }),
               ),
             });
           }

@@ -226,12 +226,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
   if (share === null) {
     if (!canShare) return null;
     return (
-      <Button
-        size="xs"
-        variant="ghost"
-        disabled={creating}
-        onClick={() => void shareAndCopy()}
-      >
+      <Button size="xs" variant="ghost" disabled={creating} onClick={() => void shareAndCopy()}>
         <Share2Icon aria-hidden className="size-3.5" />
         <span>
           <T>Share</T>

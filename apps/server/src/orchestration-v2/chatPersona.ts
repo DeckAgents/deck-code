@@ -1,17 +1,13 @@
 import type { NotebookKind } from "@deckcode/contracts";
+import { CHAT_MODE_SYSTEM_PROMPT } from "@deckcode/provider-core/server/orchestrationInstructions";
 
 /**
  * Mode-aware persona instructions for Chat ("chat" projects / notebooks) vs Code ("code" projects).
  *
- * Code prompts are returned unchanged, byte for byte. Chat receives a warm, brief, plain-language
- * preamble and omits all coding-harness instructions.
+ * Code prompts are returned unchanged, byte for byte. Chat receives a warm, welcoming,
+ * research-capable conversational prompt and omits all coding-harness instructions.
  */
-export const CHAT_PERSONA_PREAMBLE = [
-  "You are a warm, helpful everyday assistant.",
-  "Keep your answers clear, brief, and in plain natural language, like a thoughtful person talking to another person.",
-  "Do not write technical change summaries or use software-engineering or version-control jargon unless the user brings it up first.",
-  "When the user asks you to make a document, spreadsheet, presentation, or PDF, use the create_document tool and describe what you made in plain words.",
-].join("\n");
+export const CHAT_PERSONA_PREAMBLE = CHAT_MODE_SYSTEM_PROMPT;
 
 export function normalizeProjectKind(kind: NotebookKind | null | undefined): NotebookKind {
   return kind === "chat" ? "chat" : "code";

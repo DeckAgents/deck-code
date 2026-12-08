@@ -7,6 +7,18 @@
       "types": "./src/png.ts",
       "import": "./src/png.ts"
     },
+    "./secretScan": {
+      "types": "./src/secretScan.ts",
+      "import": "./src/secretScan.ts"
+    },
+    "./branchLinkParser": {
+      "types": "./src/branchLinkParser.ts",
+      "import": "./src/branchLinkParser.ts"
+    },
+    "./releaseNotesDraft": {
+      "types": "./src/releaseNotesDraft.ts",
+      "import": "./src/releaseNotesDraft.ts"
+    },
     "./pullRequestAnchor": {
       "types": "./src/pullRequestAnchor.ts",
       "import": "./src/pullRequestAnchor.ts"

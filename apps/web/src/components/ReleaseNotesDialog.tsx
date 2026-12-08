@@ -1,14 +1,20 @@
-import { T, useGT } from "gt-react";
+import { msg, T, useGT, Var } from "gt-react";
 import { XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import coverImageUrl from "../assets/release-notes-cover.jpg";
 import coverLightImageUrl from "../assets/release-notes-cover-light.jpg";
 import { APP_VERSION } from "../branding";
+import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import { useTheme } from "../hooks/useTheme";
 import { cn } from "~/lib/utils";
+import { gitEnvironment } from "~/state/git";
+import { useProjects } from "~/state/entities";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "./ui/button";
 import { Dialog, DialogClose, DialogPopup } from "./ui/dialog";
+import { Textarea } from "./ui/textarea";
+import { toastManager } from "./ui/toast";
 import {
   type ReleaseNotesEntry,
   fetchReleaseNotesForVersion,
@@ -49,6 +55,31 @@ export function ReleaseNotesDialog({ open, onOpenChange, entry }: ReleaseNotesDi
   const gt = useGT();
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === "light";
+  const projects = useProjects();
+  const firstProject = projects.find((p) => !p.isScratch) ?? projects[0] ?? null;
+  const draftReleaseNotes = useAtomCommand(gitEnvironment.draftReleaseNotes);
+  const [draftText, setDraftText] = useState("");
+  const [lastTag, setLastTag] = useState<string | null>(null);
+  const [draftSkipped, setDraftSkipped] = useState(false);
+
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- fetches git commit release draft when dialog opens
+  useEffect(() => {
+    if (!open || !firstProject) return;
+    let cancelled = false;
+    void draftReleaseNotes({
+      environmentId: firstProject.environmentId,
+      input: { cwd: firstProject.workspaceRoot },
+    }).then((result) => {
+      if (cancelled) return;
+      if (result._tag === "Success") {
+        setLastTag(result.value.lastTag);
+        setDraftText(result.value.draftMarkdown);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [draftReleaseNotes, firstProject, open]);
 
   const handleOpenChangelog = () => {
     const bridge = window.desktopBridge;
@@ -136,6 +167,58 @@ export function ReleaseNotesDialog({ open, onOpenChange, entry }: ReleaseNotesDi
                   ) : null}
                 </div>
               ))}
+              {!draftSkipped && draftText.trim().length > 0 ? (
+                <div className="mt-1 space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-foreground">
+                      {lastTag ? (
+                        <T>
+                          Draft from commits since <Var>{lastTag}</Var>
+                        </T>
+                      ) : (
+                        <T>Draft from recent commits</T>
+                      )}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => setDraftSkipped(true)}
+                      >
+                        <T>Skip</T>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={draftText.trim().length === 0}
+                        onClick={() => {
+                          void writeTextToClipboard(draftText, {
+                            target: "release notes draft",
+                            unavailableMessage: msg("Clipboard API is unavailable."),
+                            failureMessage: msg("Failed to copy release notes draft."),
+                          }).then(() => {
+                            toastManager.add({
+                              type: "success",
+                              title: gt("Release notes draft copied"),
+                            });
+                          });
+                        }}
+                      >
+                        <T>Use draft</T>
+                      </Button>
+                    </div>
+                  </div>
+                  <Textarea
+                    value={draftText}
+                    onChange={(event) => setDraftText(event.target.value)}
+                    placeholder={gt("Draft release notes from commits")}
+                    rows={5}
+                    size="sm"
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-1">

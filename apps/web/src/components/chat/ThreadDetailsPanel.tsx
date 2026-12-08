@@ -3,6 +3,7 @@ import type {
   EnvironmentId,
   ProjectId,
   ProjectScript,
+  ResearchSource,
   ResolvedKeybindingsConfig,
   ThreadId,
 } from "@deckcode/contracts";
@@ -48,6 +49,7 @@ import {
   THREAD_DETAILS_PANEL_LABEL_CLASS,
 } from "./threadDetailsPanelStyles";
 import { Menu, MenuPopup } from "../ui/menu";
+import { ResearchSourcesPanel } from "../research/ResearchSourcesPanel";
 
 interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
@@ -87,6 +89,10 @@ interface ThreadDetailsPanelProps extends Pick<
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest: () => void;
   onOpenChanges?: () => void;
+  researchSources?: ReadonlyArray<ResearchSource>;
+  researchSuspiciousWarning?: string;
+  onSaveResearchReport?: () => void;
+  savingResearchReport?: boolean;
   onRunProjectScript: (script: ProjectScript) => void;
   onAddProjectScript: (input: NewProjectScriptInput) => Promise<ProjectScriptActionResult>;
   onUpdateProjectScript: (
@@ -336,6 +342,21 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
 
               {visible.context && props.usage.contextWindow ? (
                 <ThreadDetailsContext usage={props.usage.contextWindow} />
+              ) : null}
+
+              {props.researchSources && props.researchSources.length > 0 ? (
+                <div className="px-2 pb-2">
+                  <ResearchSourcesPanel
+                    sources={props.researchSources}
+                    {...(props.researchSuspiciousWarning
+                      ? { suspiciousWarning: props.researchSuspiciousWarning }
+                      : {})}
+                    {...(props.onSaveResearchReport
+                      ? { onSaveReport: props.onSaveResearchReport }
+                      : {})}
+                    savingReport={props.savingResearchReport === true}
+                  />
+                </div>
               ) : null}
 
               {/* Shown only when no section above has content, so an emptied card can be refilled. */}

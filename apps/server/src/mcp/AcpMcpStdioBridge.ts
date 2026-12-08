@@ -379,7 +379,9 @@ export async function runAcpMcpCliFastPath(
   const endpoint = process.env.DECK_ACP_MCP_ENDPOINT;
   const authorization = process.env.DECK_ACP_MCP_AUTHORIZATION;
   if (endpoint === undefined || authorization === undefined) {
-    process.stderr.write(`${command} requires DECK_ACP_MCP_ENDPOINT and DECK_ACP_MCP_AUTHORIZATION.\n`);
+    process.stderr.write(
+      `${command} requires DECK_ACP_MCP_ENDPOINT and DECK_ACP_MCP_AUTHORIZATION.\n`,
+    );
     process.exitCode = 2;
     return;
   }

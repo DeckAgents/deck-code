@@ -115,6 +115,10 @@
       "types": "./src/server/providerAuthFlow.ts",
       "import": "./src/server/providerAuthFlow.ts"
     },
+    "./server/promptContextOrder": {
+      "types": "./src/server/promptContextOrder.ts",
+      "import": "./src/server/promptContextOrder.ts"
+    },
     "./server/ProviderContinuationRequests": {
       "types": "./src/server/ProviderContinuationRequests.ts",
       "import": "./src/server/ProviderContinuationRequests.ts"

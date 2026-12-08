@@ -24,10 +24,9 @@ import { cn } from "~/lib/utils";
 import { resolveComposerTraitsInput } from "./composerProviderState";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import {
-  UnreachableProviderNotice,
-  describeComposerEffort,
-} from "./ComposerModelEffort";
+import { ComposerContextCircle } from "./ComposerContextCircle";
+import type { ContextEstimate } from "./composerContextEstimate.logic";
+import { UnreachableProviderNotice, describeComposerEffort } from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
 
@@ -89,6 +88,9 @@ export function ComposerControlsBar(props: {
   onModelPickerOpenChange: (open: boolean) => void;
   modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
+  contextEstimate: ContextEstimate;
+  onClearAttachedFiles?: () => void;
+  onClearMentionedFiles?: () => void;
 }) {
   const {
     environmentId,
@@ -266,6 +268,15 @@ export function ComposerControlsBar(props: {
   ) : (
     <>
       {composerModelPicker}
+      <ComposerContextCircle
+        estimate={props.contextEstimate}
+        {...(props.onClearAttachedFiles
+          ? { onClearAttachedFiles: props.onClearAttachedFiles }
+          : {})}
+        {...(props.onClearMentionedFiles
+          ? { onClearMentionedFiles: props.onClearMentionedFiles }
+          : {})}
+      />
 
       <>
         {restingBlockDefs.map((def, index) => {

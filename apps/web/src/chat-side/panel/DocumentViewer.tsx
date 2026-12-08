@@ -1,4 +1,9 @@
-import type { AssetResource, EnvironmentId, GeneratedDocument, ScopedThreadRef } from "@deckcode/contracts";
+import type {
+  AssetResource,
+  EnvironmentId,
+  GeneratedDocument,
+  ScopedThreadRef,
+} from "@deckcode/contracts";
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { BrowserDocumentFrame } from "~/components/files/BrowserDocumentFrame";
 import { ChunkedMarkdown } from "~/components/files/ChunkedMarkdown";

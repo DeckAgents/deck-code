@@ -159,10 +159,12 @@ describe("chatToolPolicy", () => {
     expect(isChatMcpSession({ capabilities: codeCaps })).toBe(false);
   });
 
-  it("keeps Claude chat built-in tools free of shell and filesystem mutation tools", () => {
+  it("permits Claude chat built-in research tools while blocking filesystem mutation tools", () => {
     expect(CLAUDE_CHAT_BUILT_IN_TOOLS).toContain("WebSearch");
     expect(CLAUDE_CHAT_BUILT_IN_TOOLS).toContain("WebFetch");
-    expect(CLAUDE_CHAT_DISALLOWED_TOOLS).toContain("Bash");
+    expect(CLAUDE_CHAT_BUILT_IN_TOOLS).toContain("Read");
+    expect(CLAUDE_CHAT_BUILT_IN_TOOLS).toContain("Bash");
+    expect(CLAUDE_CHAT_DISALLOWED_TOOLS).not.toContain("Bash");
     expect(CLAUDE_CHAT_DISALLOWED_TOOLS).toContain("Edit");
     expect(CLAUDE_CHAT_DISALLOWED_TOOLS).toContain("Write");
     expect(CHAT_DIRECT_MCP_TOOLS.has("create_document")).toBe(true);

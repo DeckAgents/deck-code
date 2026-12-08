@@ -1605,30 +1605,28 @@ html:not(.dark) {
   --message-surface: #ffffff;
 }
 
-.dark [data-slot="sidebar"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-button"],
-.dark
-  [data-slot="sidebar"]
-  [data-slot="sidebar-content"]
-  [data-sidebar-row]:not([data-thread-item] *):not([data-sidebar-parent="shelf:settled"]):not(
-    [data-sidebar-row="shelf:settled"]
-  ),
-.dark
-  [data-slot="sidebar"]
-  [data-thread-item]
-  [data-sidebar-row][aria-current="page"]:not([data-sidebar-parent="shelf:settled"]) {
-  --sidebar-foreground: #ffffff;
-  --contrast-sidebar-foreground: #ffffff;
-  --foreground: #ffffff;
-  --contrast-foreground: #ffffff;
-  color: #ffffff;
+[data-slot="sidebar"] {
+  --sidebar-foreground: #000000;
+  --sidebar-muted-foreground: #000000;
+  --contrast-sidebar-foreground: #000000;
+  --contrast-sidebar-muted-foreground: #000000;
+  --foreground: #000000;
+  --contrast-foreground: #000000;
+  --muted-foreground: #000000;
+  --contrast-muted-foreground: #000000;
+  color: #000000;
 }
 
-.dark [data-slot="sidebar"] [data-thread-item] [data-sidebar-row]:not([aria-current="page"]),
-.dark [data-slot="sidebar"] [data-sidebar-parent="shelf:settled"],
-.dark [data-slot="sidebar"] [data-sidebar-row="shelf:settled"] {
-  --sidebar-foreground: var(--sidebar-muted-foreground);
-  --contrast-sidebar-foreground: var(--contrast-sidebar-muted-foreground);
-  color: var(--contrast-sidebar-muted-foreground);
+.dark [data-slot="sidebar"] {
+  --sidebar-foreground: #ffffff;
+  --sidebar-muted-foreground: #ffffff;
+  --contrast-sidebar-foreground: #ffffff;
+  --contrast-sidebar-muted-foreground: #ffffff;
+  --foreground: #ffffff;
+  --contrast-foreground: #ffffff;
+  --muted-foreground: #ffffff;
+  --contrast-muted-foreground: #ffffff;
+  color: #ffffff;
 }
 
 body {

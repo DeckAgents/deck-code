@@ -76,6 +76,7 @@ import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { pullRequestEnvironment, usePullRequestTurnRefresh } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { gitEnvironment } from "~/state/git";
 import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
@@ -785,6 +786,36 @@ export function PullRequestDetailPanel({
     { key: `pull-request:${environmentId}:${pullRequestKey}` },
   );
   const invalidate = useAtomCommand(pullRequestEnvironment.invalidate, { reportFailure: false });
+  const predictConflicts = useAtomCommand(gitEnvironment.predictConflicts, {
+    reportFailure: false,
+  });
+  const [predictedConflictFiles, setPredictedConflictFiles] = useState<ReadonlyArray<string>>([]);
+
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- predicts local git merge conflicts for open PRs
+  useEffect(() => {
+    if (!detail || detail.state !== "open" || !detail.workspaceRoot) {
+      return;
+    }
+    let cancelled = false;
+    void predictConflicts({
+      environmentId,
+      input: {
+        cwd: detail.workspaceRoot,
+        baseBranch: detail.baseBranch,
+        headBranch: detail.headBranch,
+      },
+    }).then((result) => {
+      if (cancelled) return;
+      if (result._tag === "Success" && result.value.hasConflicts) {
+        setPredictedConflictFiles(result.value.files);
+      } else {
+        setPredictedConflictFiles([]);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [detail, environmentId, predictConflicts]);
   const [isInvalidating, setIsInvalidating] = useState(false);
   const refreshing = isInvalidating || detailQuery.isPending;
   /** Resolves whether the host cache was invalidated before the refetch. */
@@ -1936,6 +1967,26 @@ export function PullRequestDetailPanel({
           </div>
         </div>
 
+        {detail?.state === "open" && predictedConflictFiles.length > 0 ? (
+          <div className="col-span-2 px-4 pb-2">
+            <Alert variant="warning">
+              <TriangleAlertIcon />
+              <AlertDescription>
+                <div className="space-y-1">
+                  <p className="font-medium">
+                    {gt(
+                      "This branch will conflict in {count, plural, one {{count} file} other {{count} files}}",
+                      { count: predictedConflictFiles.length },
+                    )}
+                  </p>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {predictedConflictFiles.join(", ")}
+                  </p>
+                </div>
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : null}
         {unseenHeadSha !== undefined && shownHeadSha !== undefined ? (
           <div className="col-span-2 px-4 pb-2">
             <Alert variant="warning">

@@ -98,12 +98,7 @@ function ArtifactFileIcon({
   const { fill, fold, kind } = getFileIconPalette(format);
 
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 32 32"
-      fill="none"
-      className={className}
-    >
+    <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" className={className}>
       {/* Document body with folded top-right corner */}
       <path
         d="M7 3.5C5.619 3.5 4.5 4.619 4.5 6v20c0 1.381 1.119 2.5 2.5 2.5h18c1.381 0 2.5-1.119 2.5-2.5V11L20 3.5H7Z"
@@ -121,7 +116,15 @@ function ArtifactFileIcon({
         </g>
       ) : kind === "pdf" ? (
         <g fill="#FFFFFF" opacity="0.95">
-          <rect x="8.5" y="15.5" width="15" height="7" rx="1.75" fill="#FFFFFF" fillOpacity="0.22" />
+          <rect
+            x="8.5"
+            y="15.5"
+            width="15"
+            height="7"
+            rx="1.75"
+            fill="#FFFFFF"
+            fillOpacity="0.22"
+          />
           <text
             x="16"
             y="20.7"
@@ -136,7 +139,13 @@ function ArtifactFileIcon({
           </text>
         </g>
       ) : kind === "slides" ? (
-        <g stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" opacity="0.94">
+        <g
+          stroke="#FFFFFF"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity="0.94"
+        >
           <rect x="9" y="14" width="14" height="9" rx="1.5" fill="#FFFFFF" fillOpacity="0.18" />
           <path d="M12.5 18.5h7" />
           <path d="M12.5 21h4.5" />
@@ -149,13 +158,25 @@ function ArtifactFileIcon({
           <path d="M14.5 14v9.5" />
         </g>
       ) : kind === "md" ? (
-        <g stroke="#FFFFFF" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" opacity="0.94">
+        <g
+          stroke="#FFFFFF"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity="0.94"
+        >
           <path d="M9.5 22.5v-7l3.5 4 3.5-4v7" />
           <path d="M21 15.5v6.5" />
           <path d="M19 20l2 2 2-2" />
         </g>
       ) : kind === "html" ? (
-        <g stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" opacity="0.94">
+        <g
+          stroke="#FFFFFF"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity="0.94"
+        >
           <path d="M12 16l-3 3 3 3" />
           <path d="M20 16l3 3-3 3" />
           <path d="M17.2 15.2l-2.4 7.6" />
@@ -325,9 +346,7 @@ function ArtifactsPageBody({
   const [pendingDelete, setPendingDelete] = useState<GeneratedDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [expandedProjects, setExpandedProjects] = useState<ReadonlySet<ProjectId>>(
-    () => new Set(),
-  );
+  const [expandedProjects, setExpandedProjects] = useState<ReadonlySet<ProjectId>>(() => new Set());
 
   // Refresh the artifact list when entering the page or returning focus to the window so newly
   // generated documents from Chat or Code runs appear immediately.
@@ -390,57 +409,6 @@ function ArtifactsPageBody({
         <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive text-xs">
           {errorBanner}
         </div>
-      ) : null}
-
-      {!isSearching ? (
-        <HeroCard
-          artActions={[
-            {
-              label: gt("Filter to documents"),
-              icon: <ArtifactFileIcon format="docx" className="size-8" />,
-              onClick: () => onSelectCategory("documents"),
-            },
-            {
-              label: gt("Filter to slides"),
-              icon: <ArtifactFileIcon format="pptx" className="size-8" />,
-              onClick: () => onSelectCategory("slides"),
-            },
-            {
-              label: gt("Filter to PDFs"),
-              icon: <ArtifactFileIcon format="pdf" className="size-8" />,
-              onClick: () => onSelectCategory("pdfs"),
-            },
-          ]}
-          eyebrow={<T>Artifact Library</T>}
-          title={<T>All Your AI-Created Documents</T>}
-          body={
-            <T>
-              Word docs, PDFs, slide decks, spreadsheets, and pages created by agents across Chat
-              and Code modes are saved here automatically — along with Markdown notes from Chat.
-            </T>
-          }
-          actions={
-            <>
-              <Button size="sm" onClick={handleCreateWithAgent}>
-                <BotIcon className="size-3.5" />
-                <span>
-                  <T>Create with Agent</T>
-                </span>
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={query.isPending}
-                onClick={() => query.refresh()}
-              >
-                <RefreshCwIcon className={cn("size-3.5", query.isPending && "animate-spin")} />
-                <span>
-                  <T>Refresh</T>
-                </span>
-              </Button>
-            </>
-          }
-        />
       ) : null}
 
       {query.isPending && documents.length === 0 ? (
@@ -510,10 +478,16 @@ function ArtifactsPageBody({
                       revealLabel={fileActions.revealLabel}
                       onDownload={(target) => void fileActions.download(target)}
                       onOpenNative={(target) =>
-                        fileActions.openNative(target, resolveWorkspaceRoot(target.projectId, target))
+                        fileActions.openNative(
+                          target,
+                          resolveWorkspaceRoot(target.projectId, target),
+                        )
                       }
                       onOpenFolder={(target) =>
-                        fileActions.openFolder(target, resolveWorkspaceRoot(target.projectId, target))
+                        fileActions.openFolder(
+                          target,
+                          resolveWorkspaceRoot(target.projectId, target),
+                        )
                       }
                       onRequestDelete={setPendingDelete}
                     />
@@ -544,6 +518,57 @@ function ArtifactsPageBody({
           })}
         </div>
       )}
+
+      {!isSearching ? (
+        <HeroCard
+          artActions={[
+            {
+              label: gt("Filter to documents"),
+              icon: <ArtifactFileIcon format="docx" className="size-8" />,
+              onClick: () => onSelectCategory("documents"),
+            },
+            {
+              label: gt("Filter to slides"),
+              icon: <ArtifactFileIcon format="pptx" className="size-8" />,
+              onClick: () => onSelectCategory("slides"),
+            },
+            {
+              label: gt("Filter to PDFs"),
+              icon: <ArtifactFileIcon format="pdf" className="size-8" />,
+              onClick: () => onSelectCategory("pdfs"),
+            },
+          ]}
+          eyebrow={<T>Artifact Library</T>}
+          title={<T>All Your AI-Created Documents</T>}
+          body={
+            <T>
+              Word docs, PDFs, slide decks, spreadsheets, and pages created by agents across Chat
+              and Code modes are saved here automatically — along with Markdown notes from Chat.
+            </T>
+          }
+          actions={
+            <>
+              <Button size="sm" onClick={handleCreateWithAgent}>
+                <BotIcon className="size-3.5" />
+                <span>
+                  <T>Create with Agent</T>
+                </span>
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={query.isPending}
+                onClick={() => query.refresh()}
+              >
+                <RefreshCwIcon className={cn("size-3.5", query.isPending && "animate-spin")} />
+                <span>
+                  <T>Refresh</T>
+                </span>
+              </Button>
+            </>
+          }
+        />
+      ) : null}
 
       <Dialog
         open={pendingDelete !== null}

@@ -72,6 +72,49 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.25": {
+      version: "0.2.25",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg(
+          "Needs You review inbox, /research command, Memory v2, safety scanning, and sidebar & timeline polish.",
+        ),
+      ),
+      items: [
+        {
+          title: m(msg("Needs You review inbox")),
+          description: m(
+            msg(
+              "A dedicated Needs You view with risk scoring surfaces threads waiting on your approval, review, or input across projects.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Deep Research and /research command")),
+          description: m(
+            msg(
+              "Run deep web research from the composer + menu or by typing /research in both Code and Chat modes, with inline command chips and source citations.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Memory v2, safety scanning, and workspace checks")),
+          description: m(
+            msg(
+              "Smarter memory precision and extraction, secret scanning banners, skill permission checks, project understanding, and conflict prediction.",
+            ),
+          ),
+        },
+        {
+          title: m(msg("Sidebar, Artifacts, and timeline polish")),
+          description: m(
+            msg(
+              "High-contrast black and white sidebar text, Coming soon state for Schedules, paragraph-by-paragraph streaming, and a left-bordered italic style for expanded thinking.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.24": {
       version: "0.2.24",
       dateLabel: m(msg("December 2026")),

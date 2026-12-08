@@ -264,6 +264,13 @@ export function useComposerMenuItems({
           label: "/model",
           description: gt("Switch response model for this thread"),
         },
+        {
+          id: "slash:research",
+          type: "slash-command",
+          command: "research",
+          label: "/research",
+          description: gt("Research deeply before answering"),
+        },
         ...(sideChatAvailable
           ? ([
               {

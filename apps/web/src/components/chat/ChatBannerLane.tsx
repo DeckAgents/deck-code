@@ -11,6 +11,7 @@ import {
   ProviderStatusBanner,
 } from "./ProviderStatusBanner";
 import { dismissThreadErrorBannerForSession, ThreadErrorBanner } from "./ThreadErrorBanner";
+import type { FallbackModelOption } from "./threadRecovery.logic";
 
 /**
  * The banners pinned above the timeline. The dismiss handlers are built here from plain
@@ -23,9 +24,16 @@ export function ChatBannerLane(props: {
   onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
   threadId: ThreadId;
   threadError: string | null;
-  threadErrorClass: OrchestrationV2ProviderFailureClass | null;
-  threadErrorCode: string | null;
+  threadErrorClass: OrchestrationV2ProviderFailureClass | null | undefined;
+  threadErrorCode: string | null | undefined;
   threadErrorBannerKey: string | null;
+  currentModelName?: string | null | undefined;
+  fallbackModel?: FallbackModelOption | null | undefined;
+  hasCheckpoint?: boolean | undefined;
+  onContinueWithFallback?: ((fallback: FallbackModelOption) => void) | undefined;
+  onOpenProviderSettings?: (() => void) | undefined;
+  onRetryRun?: (() => void) | undefined;
+  onResumeRun?: (() => void) | undefined;
   setThreadError: (threadId: ThreadId | null, error: string | null) => void;
   setThreadErrorBannerDismissTick: Dispatch<SetStateAction<number>>;
 }) {
@@ -53,6 +61,13 @@ export function ChatBannerLane(props: {
         error={threadError}
         errorClass={threadErrorClass}
         errorCode={threadErrorCode}
+        currentModelName={props.currentModelName}
+        fallbackModel={props.fallbackModel}
+        hasCheckpoint={props.hasCheckpoint}
+        onContinueWithFallback={props.onContinueWithFallback}
+        onOpenProviderSettings={props.onOpenProviderSettings}
+        onRetryRun={props.onRetryRun}
+        onResumeRun={props.onResumeRun}
         onDismiss={() => {
           setThreadError(threadId, null);
           dismissThreadErrorBannerForSession(threadErrorBannerKey);

@@ -390,7 +390,9 @@ const makeEventStore = Effect.gen(function* () {
       occurredAt: event.occurredAt,
       commandId: event.commandId,
       payloadJson:
-        event.type === "project.deleted" || !("projectIcon" in event.payload) || !event.payload.projectIcon
+        event.type === "project.deleted" ||
+        !("projectIcon" in event.payload) ||
+        !event.payload.projectIcon
           ? event.payload
           : { ...event.payload, projectIcon: encodeProjectIcon(event.payload.projectIcon) },
       metadataJson: event.metadata,

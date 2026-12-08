@@ -5,7 +5,11 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@deckcode/contracts";
-import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@deckcode/shared/paletteSearch";
+import {
+  foldSearchQuery,
+  rankSearchItems,
+  scoreThreadSearch,
+} from "@deckcode/shared/paletteSearch";
 
 import type { EnvironmentThreadShell } from "./state/models.ts";
 import { threadSearchSubject, type ThreadSearchShell } from "./state/threadSearch.ts";

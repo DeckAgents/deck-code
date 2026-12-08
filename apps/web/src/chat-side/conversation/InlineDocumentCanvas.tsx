@@ -89,11 +89,7 @@ export function InlineDocumentCanvas(props: {
           onClick={openFolder}
         />
         <CanvasAction
-          label={
-            expanded
-              ? m(msg("Collapse preview"))
-              : m(msg("Expand preview"))
-          }
+          label={expanded ? m(msg("Collapse preview")) : m(msg("Expand preview"))}
           icon={
             expanded ? (
               <ChevronUpIcon aria-hidden className="size-3.5" />

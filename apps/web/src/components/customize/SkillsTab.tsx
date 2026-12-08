@@ -32,6 +32,7 @@ import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Badge } from "../ui/badge";
+import { SkillPermissionDialog } from "./SkillPermissionDialog";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -275,10 +276,9 @@ function MarketplaceSkillRow({
           <div className="flex items-center gap-1.5">
             <span className="truncate font-medium text-foreground text-sm">{skill.name}</span>
             {skill.installed ? (
-              <span
-                aria-label={gt("Installed")}
-                className="inline-block size-2 shrink-0 rounded-full bg-success"
-              />
+              <Badge size="sm" variant={skill.sourceUrl ? "secondary" : "outline"}>
+                {skill.sourceUrl ? <T>Verified</T> : <T>Unverified</T>}
+              </Badge>
             ) : null}
           </div>
           <p className="truncate text-muted-foreground text-xs">
@@ -361,6 +361,10 @@ export function SkillsTab({
   const [busyMarketplaceIds, setBusyMarketplaceIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [pendingInstall, setPendingInstall] = useState<{
+    readonly skill: MarketplaceSkillItem;
+    readonly scope: "global" | "project";
+  } | null>(null);
   const [expandedCategories, setExpandedCategories] = useState<
     ReadonlySet<SkillMarketplaceCategory>
   >(() => new Set());
@@ -591,10 +595,14 @@ export function SkillsTab({
     if (!res.ok) setErrorMessage(res.message);
   };
 
-  const handleMarketplaceInstall = async (
-    skill: MarketplaceSkillItem,
-    scope: "global" | "project",
-  ) => {
+  const handleMarketplaceInstall = (skill: MarketplaceSkillItem, scope: "global" | "project") => {
+    setErrorMessage(null);
+    setPendingInstall({ skill, scope });
+  };
+
+  const handleConfirmMarketplaceInstall = async () => {
+    if (!pendingInstall) return;
+    const { skill, scope } = pendingInstall;
     setErrorMessage(null);
     setBusyMarketplaceIds((prev) => new Set(prev).add(skill.id));
     const res = unwrapCommandResult(
@@ -613,6 +621,7 @@ export function SkillsTab({
       next.delete(skill.id);
       return next;
     });
+    setPendingInstall(null);
     if (!res.ok) {
       setErrorMessage(res.message);
     }
@@ -1069,6 +1078,22 @@ export function SkillsTab({
           </DialogFooter>
         </DialogPopup>
       </Dialog>
+      <SkillPermissionDialog
+        environmentId={environmentId}
+        skill={
+          pendingInstall
+            ? {
+                name: pendingInstall.skill.name,
+                description: pendingInstall.skill.description,
+                author: pendingInstall.skill.author,
+                sourceUrl: pendingInstall.skill.sourceUrl,
+              }
+            : null
+        }
+        installing={pendingInstall ? busyMarketplaceIds.has(pendingInstall.skill.id) : false}
+        onConfirmInstall={() => void handleConfirmMarketplaceInstall()}
+        onClose={() => setPendingInstall(null)}
+      />
     </div>
   );
 }

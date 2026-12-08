@@ -957,7 +957,10 @@ const make = Effect.gen(function* () {
 
       // Do not rewrite reused worktrees; that could undo the original branch rename.
       // Notebook threads have no checkout, so skip dispatching an empty workspace update.
-      if (reused === undefined && !(isNotebookProject(project) && branch === null && worktreePath === null)) {
+      if (
+        reused === undefined &&
+        !(isNotebookProject(project) && branch === null && worktreePath === null)
+      ) {
         yield* threads
           .dispatch({
             type: "thread.metadata.update",

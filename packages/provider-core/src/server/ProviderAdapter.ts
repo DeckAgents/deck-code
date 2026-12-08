@@ -1,4 +1,4 @@
-import type { OrchestrationV2HistoricalMessage } from "@deckcode/contracts";
+import type { NotebookKind, OrchestrationV2HistoricalMessage } from "@deckcode/contracts";
 import {
   type AgentFeedbackMode,
   ChatAttachment,
@@ -589,6 +589,7 @@ export interface ProviderAdapterV2EnsureThreadInput {
 export interface ProviderAdapterV2TurnInput {
   readonly agentFeedback?: AgentFeedbackMode;
   readonly appThread: OrchestrationV2AppThread;
+  readonly projectKind?: NotebookKind;
   readonly threadId: ThreadId;
   readonly runId: RunId;
   readonly runOrdinal: number;

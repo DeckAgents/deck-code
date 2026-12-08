@@ -7,7 +7,11 @@ import {
 } from "@deckcode/client-runtime/state/shell";
 import { threadSearchSubject } from "@deckcode/client-runtime/state/thread-search";
 import type { EnvironmentId } from "@deckcode/contracts";
-import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@deckcode/shared/paletteSearch";
+import {
+  foldSearchQuery,
+  rankSearchItems,
+  scoreThreadSearch,
+} from "@deckcode/shared/paletteSearch";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 

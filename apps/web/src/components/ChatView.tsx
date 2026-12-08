@@ -1,7 +1,6 @@
 import { m } from "../i18n/messages";
-import { MemorySavedNoteLine, useMemorySavedNote } from "../chat-side/memory-ui/MemorySavedNote";
 import { thrownErrorMessage } from "@deckcode/client-runtime/errors";
-import { useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
@@ -12,6 +11,8 @@ import { sourceControlClients } from "@deckcode/client-runtime/source-control-cl
 import { resolveNewThreadModelSelection } from "@deckcode/shared/usageLimits";
 import { queuedRunEditBlockedReason } from "@deckcode/client-runtime/queued-run-edit";
 import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
+import { useEnvironmentQuery } from "../state/query";
+import { reviewInboxList } from "./review/reviewInboxState";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -155,7 +156,7 @@ import {
 } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   assistantCitationFromLocation,
   useSideChatCitationReveal,
@@ -366,6 +367,12 @@ import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
+import { secretScanBannerItem } from "./chat/SecretScanBanner";
+import {
+  findFallbackModelOption,
+  resolveModelDisplayName,
+  type FallbackModelOption,
+} from "./chat/threadRecovery.logic";
 import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
@@ -3156,7 +3163,16 @@ export default function ChatView(props: ChatViewProps) {
     scrollToEnd,
     setThreadError,
   });
-  const { onSend, captureDetachedSend } = useComposerSend({
+  const {
+    onSend,
+    captureDetachedSend,
+    secretScanBanner,
+    toggleSecretScanReview,
+    redactAndContinueSecretScan,
+    requestSendAnywaySecretScan,
+    confirmSendAnywaySecretScan,
+    cancelSecretScan,
+  } = useComposerSend({
     environmentId,
     routeThreadKey,
     currentRouteThreadKeyRef,
@@ -3380,27 +3396,63 @@ export default function ChatView(props: ChatViewProps) {
     ]
       .filter((part) => part !== null)
       .join(" · ") || null;
-  const memorySavedNote = useMemorySavedNote({
-    environmentId: isServerThread && activeThread ? activeThread.environmentId : null,
-    threadId: isServerThread && activeThread ? activeThread.id : null,
-  });
+  const reviewInboxQuery = useEnvironmentQuery(
+    isServerThread && activeThread
+      ? reviewInboxList({ environmentId: activeThread.environmentId, input: {} })
+      : null,
+    messages,
+  );
+  const readyForReviewItem =
+    !isWorking && isServerThread && activeThread
+      ? (reviewInboxQuery.data?.items.find(
+          (item) => item.threadId === activeThread.id && item.status === "waiting",
+        ) ?? null)
+      : null;
 
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
   const timelineFooter =
+    readyForReviewItem === null &&
     pendingHandoff === null &&
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
-    !hasQueuedTurns &&
-    memorySavedNote.note === null ? null : (
+    !hasQueuedTurns ? null : (
       <>
-        {memorySavedNote.note ? (
-          <MemorySavedNoteLine
-            note={memorySavedNote.note}
-            onDismiss={memorySavedNote.dismiss}
-            onUndo={memorySavedNote.undo}
-          />
+        {readyForReviewItem ? (
+          <div className="chat-content-lane py-1.5">
+            <div
+              data-ready-for-review-card="true"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-card px-3 py-2 text-xs"
+            >
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="font-medium text-foreground">
+                  <T>Ready for review</T>
+                </p>
+                <p className="truncate text-muted-foreground">
+                  {readyForReviewItem.summary || readyForReviewItem.title} ·{" "}
+                  {readyForReviewItem.testsStatus === "passed"
+                    ? gt("Tests passed")
+                    : readyForReviewItem.testsStatus === "failed"
+                      ? gt("Tests failed")
+                      : gt("Tests not run")}
+                  {readyForReviewItem.riskLabels.length > 0
+                    ? ` · ${readyForReviewItem.riskLabels.length} ${gt("risk")}`
+                    : ""}
+                  {readyForReviewItem.costUsd !== null
+                    ? ` · $${readyForReviewItem.costUsd.toFixed(2)}`
+                    : ""}
+                </p>
+              </div>
+              <Link
+                to="/review"
+                search={{ id: readyForReviewItem.reviewId }}
+                className="shrink-0 font-medium text-primary hover:underline"
+              >
+                <T>Open in Needs you</T>
+              </Link>
+            </div>
+          </div>
         ) : null}
         {pendingHandoff === null ? null : (
           <div className="chat-content-lane">
@@ -3681,6 +3733,80 @@ export default function ChatView(props: ChatViewProps) {
               threadErrorCode={
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
               }
+              currentModelName={resolveModelDisplayName({
+                providers: providerStatuses,
+                selection: composerSelectedModelSelection ?? activeThread.modelSelection ?? null,
+              })}
+              fallbackModel={findFallbackModelOption({
+                providers: providerStatuses,
+                currentSelection:
+                  composerSelectedModelSelection ?? activeThread.modelSelection ?? null,
+              })}
+              hasCheckpoint={(serverProjection?.checkpoints.length ?? 0) > 0}
+              onContinueWithFallback={(fallback: FallbackModelOption) => {
+                onProviderModelSelectStable(fallback.instanceId, fallback.model);
+                setThreadError(activeThread.id, null);
+                void startThreadTurn({
+                  environmentId: activeThread.environmentId,
+                  input: {
+                    threadId: activeThread.id,
+                    ...(resumableRunId ? { manualContinuationOfRunId: resumableRunId } : {}),
+                    modelSelection: {
+                      instanceId: fallback.instanceId,
+                      model: fallback.model,
+                    },
+                    message: {
+                      messageId: newMessageId(),
+                      role: "user",
+                      text: resumableRunId ? "" : gt("Continue where you left off."),
+                      attachments: [],
+                    },
+                    runtimeMode,
+                    interactionMode: DEFAULT_INTERACTION_MODE,
+                    dispatchMode: "start",
+                  },
+                });
+              }}
+              onOpenProviderSettings={() => {
+                void navigate({ to: "/settings/providers" });
+              }}
+              onRetryRun={() => {
+                setThreadError(activeThread.id, null);
+                if (canResume) {
+                  void onResume();
+                } else {
+                  const latestUserMessage = [...(serverProjection?.messages ?? [])]
+                    .reverse()
+                    .find((msg) => msg.role === "user");
+                  if (latestUserMessage) {
+                    void startThreadTurn({
+                      environmentId: activeThread.environmentId,
+                      input: {
+                        threadId: activeThread.id,
+                        ...(composerSelectedModelSelection
+                          ? { modelSelection: composerSelectedModelSelection }
+                          : {}),
+                        message: {
+                          messageId: newMessageId(),
+                          role: "user",
+                          text: latestUserMessage.text,
+                          attachments: [],
+                        },
+                        runtimeMode,
+                        interactionMode: DEFAULT_INTERACTION_MODE,
+                        dispatchMode: "start",
+                      },
+                    });
+                  }
+                }
+              }}
+              onResumeRun={
+                canResume
+                  ? () => {
+                      void onResume();
+                    }
+                  : undefined
+              }
               threadErrorBannerKey={threadErrorBannerKey}
               setThreadError={setThreadError}
               setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
@@ -3903,6 +4029,14 @@ export default function ChatView(props: ChatViewProps) {
                               <ChatComposer
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
+                                contextWindow={
+                                  activeContextWindow
+                                    ? {
+                                        usedTokens: activeContextWindow.usedTokens,
+                                        maxTokens: activeContextWindow.maxTokens ?? null,
+                                      }
+                                    : null
+                                }
                                 multipleModelSelections={multipleModelSelections}
                                 supportsMultipleModels={
                                   chromePolicy.showMultiModelWorktreeFanout &&
@@ -4045,9 +4179,26 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 bannerItems={
-                                  isDraftHeroState || composerBannerItems.length === 0
+                                  isDraftHeroState
                                     ? EMPTY_COMPOSER_BANNER_ITEMS
-                                    : composerBannerItems
+                                    : secretScanBanner
+                                      ? [
+                                          secretScanBannerItem(
+                                            {
+                                              state: secretScanBanner,
+                                              onToggleReview: toggleSecretScanReview,
+                                              onRedactAndContinue: redactAndContinueSecretScan,
+                                              onRequestSendAnyway: requestSendAnywaySecretScan,
+                                              onConfirmSendAnyway: confirmSendAnywaySecretScan,
+                                              onCancel: cancelSecretScan,
+                                            },
+                                            messages,
+                                          ),
+                                          ...composerBannerItems,
+                                        ]
+                                      : composerBannerItems.length === 0
+                                        ? EMPTY_COMPOSER_BANNER_ITEMS
+                                        : composerBannerItems
                                 }
                                 resumeCompactionTokens={resumeCompactionTokens}
                                 keepFullHistory={keepFullHistory}
@@ -4156,11 +4307,31 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </ComposerSurface.Host>
                       </ComposerSurface.Shell>
-                      {isDraftHeroState && composerBannerItems.length > 0 ? (
+                      {isDraftHeroState && (secretScanBanner || composerBannerItems.length > 0) ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
                         <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
-                          <ComposerBannerStack items={composerBannerItems} detached />
+                          <ComposerBannerStack
+                            items={
+                              secretScanBanner
+                                ? [
+                                    secretScanBannerItem(
+                                      {
+                                        state: secretScanBanner,
+                                        onToggleReview: toggleSecretScanReview,
+                                        onRedactAndContinue: redactAndContinueSecretScan,
+                                        onRequestSendAnyway: requestSendAnywaySecretScan,
+                                        onConfirmSendAnyway: confirmSendAnywaySecretScan,
+                                        onCancel: cancelSecretScan,
+                                      },
+                                      messages,
+                                    ),
+                                    ...composerBannerItems,
+                                  ]
+                                : composerBannerItems
+                            }
+                            detached
+                          />
                         </div>
                       ) : null}
                     </div>

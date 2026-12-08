@@ -21,7 +21,10 @@ import {
   DECK_PROJECT_FILE_NAME,
 } from "@deckcode/contracts";
 import { resolveProjectSettings } from "@deckcode/shared/projectSettings";
-import { flattenTemporaryWorktreeBranchName, isTemporaryWorktreeBranch } from "@deckcode/shared/git";
+import {
+  flattenTemporaryWorktreeBranchName,
+  isTemporaryWorktreeBranch,
+} from "@deckcode/shared/git";
 import * as HostProcess from "@deckcode/shared/HostProcess";
 import { windowsSystem32Path } from "@deckcode/shared/windowsSystem";
 import * as KeyedLock from "@deckcode/shared/KeyedLock";

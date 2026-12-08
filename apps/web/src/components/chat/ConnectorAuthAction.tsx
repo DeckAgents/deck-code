@@ -14,9 +14,7 @@ export interface ConnectorAuthPayload {
   readonly redirectUrl: string | null;
 }
 
-export function parseConnectorAuthPayload(
-  rawOutput: unknown,
-): ConnectorAuthPayload | null {
+export function parseConnectorAuthPayload(rawOutput: unknown): ConnectorAuthPayload | null {
   let parsed: unknown = rawOutput;
   if (typeof rawOutput === "string") {
     try {
@@ -149,9 +147,7 @@ export function ConnectorAuthAction({
           )}
         </Button>
       )}
-      {errorMessage ? (
-        <div className="w-full text-2xs text-destructive">{errorMessage}</div>
-      ) : null}
+      {errorMessage ? <div className="w-full text-2xs text-destructive">{errorMessage}</div> : null}
     </div>
   );
 }

@@ -129,7 +129,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
         version === null
           ? m(msg("A new version of Deck Code is ready to install."))
           : m(msg("Deck Code {version} is ready to install."), { version }),
-      detail: m(msg("Deck Code will restart to install it. Any running tasks will be interrupted.")),
+      detail: m(
+        msg("Deck Code will restart to install it. Any running tasks will be interrupted."),
+      ),
       buttons: [m(msg("Restart", { $context: "button, restarts the app" })), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,

@@ -42,6 +42,7 @@ import * as Stream from "effect/Stream";
 import * as ProviderHost from "@deckcode/provider-core/server/ProviderHost";
 import * as McpProviderSession from "@deckcode/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@deckcode/provider-core/server/McpProviderSessions";
+import { CHAT_MODE_SYSTEM_PROMPT } from "@deckcode/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@deckcode/provider-core/server/runtimeInstructions";
 import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalog.ts";
 import {
@@ -2210,13 +2211,16 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
                 input: [
                   {
                     type: "text",
-                    text: buildRuntimeInstructions({
-                      agentFeedback: hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
-                      harness: "Muse Code",
-                      model: session.model ?? undefined,
-                      reasoningEffort: effort,
-                      runtimePolicy: turnInput.runtimePolicy,
-                    }),
+                    text:
+                      turnInput.projectKind === "chat"
+                        ? CHAT_MODE_SYSTEM_PROMPT
+                        : buildRuntimeInstructions({
+                            agentFeedback: hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
+                            harness: "Muse Code",
+                            model: session.model ?? undefined,
+                            reasoningEffort: effort,
+                            runtimePolicy: turnInput.runtimePolicy,
+                          }),
                   },
                   ...parts,
                 ],

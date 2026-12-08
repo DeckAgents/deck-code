@@ -1,8 +1,19 @@
 import type { ImportedMessage } from "@deckcode/contracts";
 
-import { buildThread, normalizeText, nowIso, readJsonFile, toIso, pathExists } from "../normalize.ts";
+import {
+  buildThread,
+  normalizeText,
+  nowIso,
+  readJsonFile,
+  toIso,
+  pathExists,
+} from "../normalize.ts";
 import { readSqliteRows, sqliteTables } from "../sqliteRead.ts";
-import type { AdapterDetection, ImportSourceAdapter, SourceSnapshot } from "./ImportSourceAdapter.ts";
+import type {
+  AdapterDetection,
+  ImportSourceAdapter,
+  SourceSnapshot,
+} from "./ImportSourceAdapter.ts";
 
 const SOURCE = "opencode" as const;
 
@@ -24,7 +35,9 @@ function parseJson(value: unknown): Record<string, unknown> {
   }
 }
 
-function partText(part: Record<string, unknown>): { role: ImportedMessage["role"]; text: string } | null {
+function partText(
+  part: Record<string, unknown>,
+): { role: ImportedMessage["role"]; text: string } | null {
   const type = part.type;
   if (type === "text" || type === "reasoning") {
     const text = normalizeText(part.text);
@@ -82,7 +95,15 @@ async function readSqliteSource(dbPath: string): Promise<SourceSnapshot> {
         });
         if (texts.length > 0) {
           // ensure the user/assistant wrapper carries role
-          imported.push({ role, text: texts.filter((t) => t.role !== "tool").map((t) => t.text).join("\n").trim(), at });
+          imported.push({
+            role,
+            text: texts
+              .filter((t) => t.role !== "tool")
+              .map((t) => t.text)
+              .join("\n")
+              .trim(),
+            at,
+          });
           for (const t of texts.filter((t) => t.role === "tool")) imported.push(t);
         } else {
           // fallback: text inside message data
@@ -97,15 +118,17 @@ async function readSqliteSource(dbPath: string): Promise<SourceSnapshot> {
     if (imported.length === 0) continue;
     const s = session as Record<string, unknown>;
     const cwd = typeof s.directory === "string" ? s.directory : undefined;
-    threads.push(buildThread({
-      source: SOURCE,
-      externalId: sessionId,
-      externalProjectId: typeof s.project_id === "string" ? s.project_id : cwd,
-      title: normalizeText(s.title) || sessionId,
-      createdAt: s.time_created,
-      updatedAt: s.time_updated,
-      messages: imported,
-    }));
+    threads.push(
+      buildThread({
+        source: SOURCE,
+        externalId: sessionId,
+        externalProjectId: typeof s.project_id === "string" ? s.project_id : cwd,
+        title: normalizeText(s.title) || sessionId,
+        createdAt: s.time_created,
+        updatedAt: s.time_updated,
+        messages: imported,
+      }),
+    );
   }
 
   const projMap = new Map<string, number>();
@@ -148,7 +171,8 @@ async function readJsonStore(storageRoot: string): Promise<SourceSnapshot> {
     const projects = await fs.readdir(sessionDir);
     for (const proj of projects) {
       const inner = await fs.readdir(path.join(sessionDir, proj)).catch(() => []);
-      for (const f of inner) if (f.endsWith(".json")) sessionFiles.push(path.join(sessionDir, proj, f));
+      for (const f of inner)
+        if (f.endsWith(".json")) sessionFiles.push(path.join(sessionDir, proj, f));
     }
   } catch {
     sessionFiles = [];
@@ -159,14 +183,18 @@ async function readJsonStore(storageRoot: string): Promise<SourceSnapshot> {
     const sessionId = String(session.id ?? path.basename(file, ".json"));
     let msgFiles: string[] = [];
     try {
-      msgFiles = (await fs.readdir(path.join(messageDir, sessionId))).filter((f) => f.endsWith(".json"));
+      msgFiles = (await fs.readdir(path.join(messageDir, sessionId))).filter((f) =>
+        f.endsWith(".json"),
+      );
     } catch {
       msgFiles = [];
     }
     const imported: ImportedMessage[] = [];
     const ordered: { id: string; at: number; rec: Record<string, unknown> }[] = [];
     for (const mf of msgFiles) {
-      const rec = (await readJsonFile(path.join(messageDir, sessionId, mf))) as Record<string, unknown> | undefined;
+      const rec = (await readJsonFile(path.join(messageDir, sessionId, mf))) as
+        | Record<string, unknown>
+        | undefined;
       if (rec == null) continue;
       ordered.push({ id: mf, at: Number(rec.time_created ?? rec.timeCreated ?? 0), rec });
     }
@@ -177,32 +205,44 @@ async function readJsonStore(storageRoot: string): Promise<SourceSnapshot> {
       const msgId = String(rec.id ?? "");
       let partFiles: string[] = [];
       try {
-        partFiles = (await fs.readdir(path.join(partDir, msgId))).filter((f) => f.endsWith(".json"));
+        partFiles = (await fs.readdir(path.join(partDir, msgId))).filter((f) =>
+          f.endsWith(".json"),
+        );
       } catch {
         partFiles = [];
       }
       const texts: string[] = [];
       for (const pf of partFiles) {
-        const part = (await readJsonFile(path.join(partDir, msgId, pf))) as Record<string, unknown> | undefined;
+        const part = (await readJsonFile(path.join(partDir, msgId, pf))) as
+          | Record<string, unknown>
+          | undefined;
         if (part == null) continue;
         const parsed = partText(part);
         if (parsed && parsed.role !== "tool") texts.push(parsed.text);
       }
-      const text = normalizeText(texts.join("\n") || (typeof rec.text === "string" ? rec.text : ""));
+      const text = normalizeText(
+        texts.join("\n") || (typeof rec.text === "string" ? rec.text : ""),
+      );
       if (text === "") continue;
       imported.push({ role, text, at: toIso(rec.time_created ?? rec.timeCreated, undefined) });
     }
     if (imported.length === 0) continue;
     const cwd = typeof session.directory === "string" ? session.directory : undefined;
-    threads.push(buildThread({
-      source: SOURCE,
-      externalId: sessionId,
-      externalProjectId: typeof session.projectID === "string" ? session.projectID : cwd,
-      title: normalizeText(session.title) || sessionId,
-      createdAt: (session.time as { created?: unknown; updated?: unknown } | undefined)?.created ?? session.time_created,
-      updatedAt: (session.time as { created?: unknown; updated?: unknown } | undefined)?.updated ?? session.time_updated,
-      messages: imported,
-    }));
+    threads.push(
+      buildThread({
+        source: SOURCE,
+        externalId: sessionId,
+        externalProjectId: typeof session.projectID === "string" ? session.projectID : cwd,
+        title: normalizeText(session.title) || sessionId,
+        createdAt:
+          (session.time as { created?: unknown; updated?: unknown } | undefined)?.created ??
+          session.time_created,
+        updatedAt:
+          (session.time as { created?: unknown; updated?: unknown } | undefined)?.updated ??
+          session.time_updated,
+        messages: imported,
+      }),
+    );
   }
   return { source: SOURCE, projects: [], threads };
 }
@@ -215,7 +255,8 @@ export const openCodeAdapter: ImportSourceAdapter = {
     const dbPath = path.join(dataDir, "opencode.db");
     if (await pathExists(dbPath)) return { available: true, location: dbPath };
     const storage = path.join(dataDir, "storage");
-    if (await pathExists(path.join(storage, "session"))) return { available: true, location: storage };
+    if (await pathExists(path.join(storage, "session")))
+      return { available: true, location: storage };
     return { available: false };
   },
   async open(location: string | undefined): Promise<SourceSnapshot> {
@@ -227,11 +268,17 @@ export const openCodeAdapter: ImportSourceAdapter = {
       target = (await pathExists(storage)) ? storage : target;
     }
     // user-picked folder
-    const stat = await import("node:fs/promises").then((fs) => fs.stat(target).catch(() => undefined));
+    const stat = await import("node:fs/promises").then((fs) =>
+      fs.stat(target).catch(() => undefined),
+    );
     if (stat?.isDirectory()) {
       const db = path.join(target, "opencode.db");
       if (await pathExists(db)) return readSqliteSource(db);
-      return readJsonStore(path.join(target, "storage").length > 0 && await pathExists(path.join(target, "storage")) ? path.join(target, "storage") : target);
+      return readJsonStore(
+        path.join(target, "storage").length > 0 && (await pathExists(path.join(target, "storage")))
+          ? path.join(target, "storage")
+          : target,
+      );
     }
     if (target.endsWith(".db") || target.endsWith(".sqlite")) return readSqliteSource(target);
     return readJsonStore(target);

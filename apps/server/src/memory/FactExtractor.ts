@@ -7,6 +7,7 @@ import type { ExtractedMemoryFact, MemoryFactKind, MemoryScope } from "@deckcode
  * originating project or notebook → `work`.
  */
 import { MAX_MEMORY_FACT_CHARS } from "./Blocklist.ts";
+import { isCompoundStatement, isTransientTaskRequest } from "./MemoryPrecision.ts";
 
 /** At most 5 atomic facts per settled conversation (binding spec §4.4). */
 export const MAX_FACTS_PER_CONVERSATION = 5;
@@ -52,8 +53,17 @@ const FACT_PATTERNS: ReadonlyArray<FactPattern> = [
     scope: "work",
     kind: "convention",
   },
-  { pattern: /\bour (?:team|client|repo|repository|convention|standard|policy|style guide|process)\b/, scope: "work", kind: "convention" },
-  { pattern: /\bin this (?:project|repo|repository|notebook)\b/, scope: "work", kind: "convention" },
+  {
+    pattern:
+      /\bour (?:team|client|repo|repository|convention|standard|policy|style guide|process)\b/,
+    scope: "work",
+    kind: "convention",
+  },
+  {
+    pattern: /\bin this (?:project|repo|repository|notebook)\b/,
+    scope: "work",
+    kind: "convention",
+  },
   // Decisions made in this container.
   {
     pattern: /\bwe (?:decided|chose|agreed|switched|moved|dropped|deprecated|renamed)\b/,
@@ -96,7 +106,14 @@ export const extractFactCandidates = (userText: string): ReadonlyArray<Extracted
     if (facts.length >= MAX_FACTS_PER_CONVERSATION) break;
     const sentence = compact(rawSentence);
     if (sentence.length < MIN_FACT_CHARS || sentence.length > MAX_MEMORY_FACT_CHARS) continue;
-    if (isQuestion(sentence) || looksLikeCode(sentence)) continue;
+    if (
+      isQuestion(sentence) ||
+      looksLikeCode(sentence) ||
+      isTransientTaskRequest(sentence) ||
+      isCompoundStatement(sentence)
+    ) {
+      continue;
+    }
     const folded = sentence.toLowerCase();
     // Personal pronouns win for "I/my" statements unless the sentence is about the shared project.
     const plural = /\b(?:we|our|us)\b/.test(folded);

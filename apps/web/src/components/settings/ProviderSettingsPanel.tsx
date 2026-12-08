@@ -26,7 +26,7 @@ import {
   ProviderDriverKind,
   type ProjectId,
   type ProviderInstanceConfig,
-  type ProviderInstanceId,
+  ProviderInstanceId,
   type ServerProvider,
   resolveEnvironmentMachineKind,
   resolveProjectProviderInstanceEnabled,
@@ -41,7 +41,7 @@ import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Result from "effect/Result";
 import { PlusIcon } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
 
@@ -608,6 +608,92 @@ export function EnvironmentProviderSettings({
   const acceptAcpRegistryUrlAuth = useAtomCommand(serverEnvironment.acceptAcpRegistryUrlAuth, {
     reportFailure: false,
   });
+  const detectLocalProviders = useAtomCommand(serverEnvironment.detectLocalProviders, {
+    reportFailure: false,
+  });
+  const [detectedLocalProviders, setDetectedLocalProviders] = useState<
+    ReadonlyArray<{
+      readonly kind: "ollama" | "lmstudio";
+      readonly label: string;
+      readonly baseUrl: string;
+      readonly models: ReadonlyArray<string>;
+    }>
+  >([]);
+  const [dismissedLocalKinds, setDismissedLocalKinds] = useState<ReadonlySet<string>>(() => {
+    try {
+      const raw = window.localStorage.getItem("deck:dismissed-local-providers");
+      return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  const [addingLocalKind, setAddingLocalKind] = useState<string | null>(null);
+
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- probes localhost Ollama/LM Studio once when provider settings open
+  useEffect(() => {
+    let cancelled = false;
+    void detectLocalProviders({ environmentId, input: undefined }).then((result) => {
+      if (!cancelled && result._tag === "Success") {
+        setDetectedLocalProviders(result.value.detected);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [detectLocalProviders, environmentId]);
+
+  const configuredBaseUrls = new Set(
+    Object.values(settings.providerInstances ?? {})
+      .map((inst) => (inst.config as { baseUrl?: unknown } | undefined)?.baseUrl)
+      .filter((url): url is string => typeof url === "string"),
+  );
+  const suggestedLocalProvider =
+    detectedLocalProviders.find(
+      (item) => !dismissedLocalKinds.has(item.kind) && !configuredBaseUrls.has(item.baseUrl),
+    ) ?? null;
+
+  const dismissSuggestedLocalProvider = (kind: string) => {
+    const next = new Set(dismissedLocalKinds);
+    next.add(kind);
+    setDismissedLocalKinds(next);
+    try {
+      window.localStorage.setItem("deck:dismissed-local-providers", JSON.stringify([...next]));
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
+  const acceptSuggestedLocalProvider = async (item: NonNullable<typeof suggestedLocalProvider>) => {
+    if (!canAddProvider || addingLocalKind !== null) return;
+    setAddingLocalKind(item.kind);
+    const baseId = item.kind;
+    const existingIds = new Set(Object.keys(settings.providerInstances ?? {}));
+    let candidateId: string = baseId;
+    let suffix = 2;
+    while (existingIds.has(candidateId)) {
+      candidateId = `${baseId}-${suffix}`;
+      suffix += 1;
+    }
+    const brandedId = ProviderInstanceId.make(candidateId);
+    const result = await persistProviderInstance({
+      operation: "create",
+      instanceId: brandedId,
+      instance: {
+        driver: ProviderDriverKind.make("openaiCompatible"),
+        enabled: true,
+        displayName: item.label,
+        config: {
+          baseUrl: item.baseUrl,
+          ...(item.models[0] ? { defaultModel: item.models[0] } : {}),
+        },
+      },
+    });
+    setAddingLocalKind(null);
+    if (result._tag === "Success") {
+      setSelectedInstanceId(brandedId);
+      void refreshServerProviders({ environmentId, input: {} });
+    }
+  };
   const [isRefreshingProviders, setIsRefreshingProviders] = useState(false);
   const [isAddInstanceDialogOpen, setIsAddInstanceDialogOpen] = useState(false);
   const [selectedInstanceId, setSelectedInstanceId] = useState<ProviderInstanceId | null>(
@@ -1121,6 +1207,46 @@ export function EnvironmentProviderSettings({
             >
               <div className="divide-y divide-border/50">
                 {rows.map((row) => renderProviderInstance(row, "list"))}
+                {suggestedLocalProvider && canAddProvider ? (
+                  <div className="flex items-center justify-between gap-2 bg-muted/20 px-3 py-2.5 text-sm sm:px-4">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">
+                        {gt("Found {provider} on this machine", {
+                          provider: suggestedLocalProvider.label,
+                        })}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {suggestedLocalProvider.models.length > 0
+                          ? gt(
+                              "{count, plural, one {{count} local model} other {{count} local models}}",
+                              {
+                                count: suggestedLocalProvider.models.length,
+                              },
+                            )
+                          : suggestedLocalProvider.baseUrl}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="default"
+                        disabled={addingLocalKind === suggestedLocalProvider.kind}
+                        onClick={() => void acceptSuggestedLocalProvider(suggestedLocalProvider)}
+                      >
+                        <T>Use</T>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => dismissSuggestedLocalProvider(suggestedLocalProvider.kind)}
+                      >
+                        <T>Dismiss</T>
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
                 {canAddProvider ? (
                   <button
                     type="button"

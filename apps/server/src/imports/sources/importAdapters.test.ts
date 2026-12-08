@@ -22,10 +22,30 @@ describe("chatGptAdapter", () => {
         current_node: "n2",
         mapping: {
           root: { message: null, parent: null },
-          n1: { message: { author: { role: "user" }, content: { parts: ["hi"] }, create_time: 1700000000 }, parent: "root" },
-          alt: { message: { author: { role: "assistant" }, content: { parts: ["other"] } }, parent: "n1" },
-          n2: { message: { author: { role: "assistant" }, content: { parts: ["there"] } }, parent: "n1" },
-          hidden: { message: { author: { role: "assistant" }, content: { parts: ["x"] }, metadata: { is_visually_hidden_from_conversation: true } }, parent: "n2" },
+          n1: {
+            message: {
+              author: { role: "user" },
+              content: { parts: ["hi"] },
+              create_time: 1700000000,
+            },
+            parent: "root",
+          },
+          alt: {
+            message: { author: { role: "assistant" }, content: { parts: ["other"] } },
+            parent: "n1",
+          },
+          n2: {
+            message: { author: { role: "assistant" }, content: { parts: ["there"] } },
+            parent: "n1",
+          },
+          hidden: {
+            message: {
+              author: { role: "assistant" },
+              content: { parts: ["x"] },
+              metadata: { is_visually_hidden_from_conversation: true },
+            },
+            parent: "n2",
+          },
         },
       },
     ];
@@ -66,9 +86,26 @@ describe("parseClaudeCodeJsonl", () => {
   it("extracts user/assistant text, skips summary/tool-only lines", () => {
     const jsonl = [
       JSON.stringify({ type: "summary", summary: "x" }),
-      JSON.stringify({ type: "user", message: { role: "user", content: "hi" }, timestamp: "2024-01-01T00:00:00Z" }),
-      JSON.stringify({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "yo" }, { type: "tool_use", name: "bash" }] }, timestamp: "2024-01-01T00:00:01Z" }),
-      JSON.stringify({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", name: "bash" }] } }),
+      JSON.stringify({
+        type: "user",
+        message: { role: "user", content: "hi" },
+        timestamp: "2024-01-01T00:00:00Z",
+      }),
+      JSON.stringify({
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [
+            { type: "text", text: "yo" },
+            { type: "tool_use", name: "bash" },
+          ],
+        },
+        timestamp: "2024-01-01T00:00:01Z",
+      }),
+      JSON.stringify({
+        type: "assistant",
+        message: { role: "assistant", content: [{ type: "tool_use", name: "bash" }] },
+      }),
     ].join("\n");
     const msgs = parseClaudeCodeJsonl(jsonl);
     expect(msgs).toEqual([
@@ -80,8 +117,16 @@ describe("parseClaudeCodeJsonl", () => {
 
 describe("buildThread", () => {
   it("drops empty messages and reports truncation", () => {
-    const messages = Array.from({ length: 6000 }, (_, i) => ({ role: "user" as const, text: `m${i}` }));
-    const t = buildThread({ source: "chatgpt", externalId: "x", title: "t", messages: [...messages, { role: "user", text: "   " }] });
+    const messages = Array.from({ length: 6000 }, (_, i) => ({
+      role: "user" as const,
+      text: `m${i}`,
+    }));
+    const t = buildThread({
+      source: "chatgpt",
+      externalId: "x",
+      title: "t",
+      messages: [...messages, { role: "user", text: "   " }],
+    });
     expect(t.messages.length).toBeLessThanOrEqual(5000);
     expect(t.omittedMessageCount).toBeGreaterThan(0);
     expect(t.contentHash).toMatch(/^[0-9a-f]{64}$/);

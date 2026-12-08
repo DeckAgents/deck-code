@@ -7,8 +7,17 @@ import type {
 } from "@deckcode/contracts";
 import { formatAttachmentSize } from "@deckcode/client-runtime/state/attachments";
 import { T, useGT, useMessages } from "gt-react";
-import { CircleAlertIcon, ImageIcon, PlayIcon, PlusIcon, XIcon } from "lucide-react";
+import {
+  CircleAlertIcon,
+  GlobeIcon,
+  ImageIcon,
+  PaperclipIcon,
+  PlayIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 
 import {
   type ComposerFileAttachment,
@@ -750,27 +759,60 @@ export function ComposerAttachInput({
   );
 }
 
-export function ComposerAttachButton({ onOpenPicker }: { readonly onOpenPicker: () => void }) {
+export function ComposerAttachButton({
+  onOpenPicker,
+  onToggleResearch,
+  researchMode = false,
+}: {
+  readonly onOpenPicker: () => void;
+  readonly onToggleResearch?: () => void;
+  readonly researchMode?: boolean;
+}) {
   const gt = useGT();
   return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          type="button"
-          variant="ghost-muted"
-          size="icon-sm-pill"
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={onOpenPicker}
-          aria-label={gt("Attach files")}
-        />
-      }
-      label={
-        <>
+    <Menu>
+      <SharedTooltipTrigger
+        render={
+          <MenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost-muted"
+                size="icon-sm-pill"
+                aria-label={gt("Add to message")}
+              />
+            }
+          />
+        }
+        label={
+          <>
+            <T>Add to message</T>
+          </>
+        }
+      >
+        <PlusIcon className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
+      </SharedTooltipTrigger>
+      <MenuPopup side="top" align="start" sideOffset={6} className="min-w-44">
+        <MenuItem onClick={onOpenPicker}>
+          <PaperclipIcon className="size-3.5" aria-hidden="true" />
           <T>Attach files</T>
-        </>
-      }
-    >
-      <PlusIcon className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
-    </SharedTooltipTrigger>
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            onToggleResearch?.();
+          }}
+        >
+          <GlobeIcon className="size-3.5" aria-hidden="true" />
+          <span className="flex-1">
+            <T>Research</T>
+          </span>
+          {researchMode ? (
+            <span className="text-3xs font-medium text-primary">
+              <T>On</T>
+            </span>
+          ) : null}
+        </MenuItem>
+      </MenuPopup>
+    </Menu>
   );
 }

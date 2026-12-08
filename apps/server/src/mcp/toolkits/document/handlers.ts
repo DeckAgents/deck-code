@@ -29,8 +29,7 @@ const handlers = {
       const store = yield* ChatDocumentStore;
       const kind = yield* store.projectKind(caller.projectId).pipe(Effect.mapError(unavailable));
       const isChatThread =
-        caller.workspaceMode === "chat" ||
-        Option.getOrElse(kind, () => "code" as const) === "chat";
+        caller.workspaceMode === "chat" || Option.getOrElse(kind, () => "code" as const) === "chat";
       const sourceMode = isChatThread ? ("chat" as const) : ("code" as const);
       if (!isChatThread && input.format === "md") {
         return yield* new OrchestratorMcpFailure({

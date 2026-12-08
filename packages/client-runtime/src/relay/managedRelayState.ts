@@ -241,13 +241,13 @@ export const createManagedRelayDeckChatLinkRequest = Effect.fn(
   return (yield* relay.createDeckChatLinkRequest({ clerkToken })).url;
 });
 
-export const unlinkManagedRelayDeckChat = Effect.fn("clientRuntime.managedRelaySession.unlinkDeckChat")(
-  function* (registry: AtomRegistry.AtomRegistry, input: { readonly accountId: string }) {
-    const clerkToken = yield* requireSessionClerkToken(registry, input.accountId, "unlink-deckchat");
-    const relay = yield* ManagedRelay.ManagedRelayClient;
-    yield* relay.unlinkDeckChat({ clerkToken });
-  },
-);
+export const unlinkManagedRelayDeckChat = Effect.fn(
+  "clientRuntime.managedRelaySession.unlinkDeckChat",
+)(function* (registry: AtomRegistry.AtomRegistry, input: { readonly accountId: string }) {
+  const clerkToken = yield* requireSessionClerkToken(registry, input.accountId, "unlink-deckchat");
+  const relay = yield* ManagedRelay.ManagedRelayClient;
+  yield* relay.unlinkDeckChat({ clerkToken });
+});
 
 function requireClerkToken(
   get: Atom.AtomContext,

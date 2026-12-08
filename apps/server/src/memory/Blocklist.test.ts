@@ -24,13 +24,15 @@ describe("memory blocklist", () => {
 
   it("refuses private key blocks and connection strings", () => {
     expect(isBlockedFactText("-----BEGIN RSA PRIVATE KEY-----")).toBe(true);
-    expect(isBlockedFactText("connect with postgres://admin:hunter2@db.example.com/app")).toBe(true);
+    expect(isBlockedFactText("connect with postgres://admin:hunter2@db.example.com/app")).toBe(
+      true,
+    );
   });
 
   it("refuses encoded blobs and credential assignments", () => {
-    expect(
-      isBlockedFactText("aGVsbG8gd29ybGQgdGhpcyBpcyBhIHZlcnkgbG9uZyBiYXNlNjQgc3RyaW5n"),
-    ).toBe(true);
+    expect(isBlockedFactText("aGVsbG8gd29ybGQgdGhpcyBpcyBhIHZlcnkgbG9uZyBiYXNlNjQgc3RyaW5n")).toBe(
+      true,
+    );
     expect(isBlockedFactText("password: hunter2")).toBe(true);
     expect(isBlockedFactText("AKIAIOSFODNN7EXAMPLE is the access key")).toBe(true);
   });

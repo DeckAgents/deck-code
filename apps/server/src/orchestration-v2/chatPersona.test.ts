@@ -58,7 +58,8 @@ describe("chatPersona", () => {
     expect(chatPrompt).toBe(CHAT_PERSONA_PREAMBLE);
     expect(chatPrompt.toLowerCase()).toContain("warm");
     expect(chatPrompt.toLowerCase()).toContain("plain");
-    expect(chatPrompt.toLowerCase()).toContain("brief");
+    expect(chatPrompt.toLowerCase()).toContain("python");
+    expect(chatPrompt.toLowerCase()).toContain("never make up facts");
 
     // Coding-harness instructions must be completely omitted.
     expect(chatPrompt).not.toContain("pull_request_linking");

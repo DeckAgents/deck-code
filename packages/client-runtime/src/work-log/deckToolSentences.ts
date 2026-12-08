@@ -14,7 +14,10 @@ export function deckToolSentence(labels: ReadonlyArray<string>): DeckToolSentenc
   return DECK_TOOL_SENTENCES.get(labels.join("\n"));
 }
 
-const DECK_TOOL_SENTENCES: ReadonlyMap<string, DeckToolSentence> = new Map<string, DeckToolSentence>([
+const DECK_TOOL_SENTENCES: ReadonlyMap<string, DeckToolSentence> = new Map<
+  string,
+  DeckToolSentence
+>([
   [
     "Link\nLinking\nLinked\na pull request",
     {

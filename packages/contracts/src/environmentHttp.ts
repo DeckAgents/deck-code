@@ -524,7 +524,8 @@ export const DECK_CONNECT_TROUBLESHOOTING_SECTIONS = [
   "the-host-runs-an-older-deck-code",
   "deck-connect-returned-an-error",
 ] as const;
-export type DeckConnectTroubleshootingSection = (typeof DECK_CONNECT_TROUBLESHOOTING_SECTIONS)[number];
+export type DeckConnectTroubleshootingSection =
+  (typeof DECK_CONNECT_TROUBLESHOOTING_SECTIONS)[number];
 
 /** Clients, the CLI, and server logs link here as "More info". */
 export function deckConnectTroubleshootingUrl(section: DeckConnectTroubleshootingSection): string {

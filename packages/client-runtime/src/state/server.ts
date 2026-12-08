@@ -2094,5 +2094,13 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId }) => environmentId,
       },
     }),
+    checkProjectHealth: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:check-health",
+      tag: WS_METHODS.projectsCheckHealth,
+    }),
+    detectLocalProviders: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:provider:detect-local",
+      tag: WS_METHODS.providerDetectLocal,
+    }),
   };
 }

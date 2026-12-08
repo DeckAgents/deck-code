@@ -1,8 +1,19 @@
 import type { ImportedMessage } from "@deckcode/contracts";
 
-import { buildThread, normalizeText, readJsonFile, readTextFile, toIso, pathExists } from "../normalize.ts";
+import {
+  buildThread,
+  normalizeText,
+  readJsonFile,
+  readTextFile,
+  toIso,
+  pathExists,
+} from "../normalize.ts";
 import { readSqliteRows, sqliteTables } from "../sqliteRead.ts";
-import type { AdapterDetection, ImportSourceAdapter, SourceSnapshot } from "./ImportSourceAdapter.ts";
+import type {
+  AdapterDetection,
+  ImportSourceAdapter,
+  SourceSnapshot,
+} from "./ImportSourceAdapter.ts";
 
 const SOURCE = "kilo-code" as const;
 
@@ -12,11 +23,23 @@ async function vscodeGlobalStorageRoots(): Promise<string[]> {
   const home = os.homedir();
   const appName = "kilocode.kilo-code";
   const roots = [
-    path.join(process.env.APPDATA ?? path.join(home, "AppData", "Roaming"), "Code", "User", "globalStorage", appName),
+    path.join(
+      process.env.APPDATA ?? path.join(home, "AppData", "Roaming"),
+      "Code",
+      "User",
+      "globalStorage",
+      appName,
+    ),
     path.join(home, ".config", "Code", "User", "globalStorage", appName),
     path.join(home, "Library", "Application Support", "Code", "User", "globalStorage", appName),
     // Cursor / other VS Code forks also host Kilo
-    path.join(process.env.APPDATA ?? path.join(home, "AppData", "Roaming"), "Cursor", "User", "globalStorage", appName),
+    path.join(
+      process.env.APPDATA ?? path.join(home, "AppData", "Roaming"),
+      "Cursor",
+      "User",
+      "globalStorage",
+      appName,
+    ),
   ];
   return roots;
 }
@@ -27,16 +50,17 @@ async function kiloRoot(): Promise<string | undefined> {
   return undefined;
 }
 
-
 function clineMessageToImported(m: Record<string, unknown>): ImportedMessage | null {
   const at = toIso(m.ts, undefined);
   const text = normalizeText(m.text);
   // Cline/Kilo say/ask taxonomy -> normalized roles.
   if (m.type === "say") {
     if (m.say === "user_feedback") return { role: "user", text, at };
-    if (m.say === "text" || m.say === "completion_result") return text === "" ? null : { role: "assistant", text, at };
+    if (m.say === "text" || m.say === "completion_result")
+      return text === "" ? null : { role: "assistant", text, at };
     if (m.say === "api_req_started") return null;
-    if (typeof m.say === "string" && m.say.includes("tool")) return { role: "tool", text: text || `[tool]`, at };
+    if (typeof m.say === "string" && m.say.includes("tool"))
+      return { role: "tool", text: text || `[tool]`, at };
     return text === "" ? null : { role: "assistant", text, at };
   }
   if (m.type === "ask") {
@@ -53,7 +77,9 @@ async function readLegacyTasks(root: string): Promise<SourceSnapshot> {
   const threads = [];
   let taskIds: string[] = [];
   try {
-    taskIds = (await fs.readdir(tasksDir, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
+    taskIds = (await fs.readdir(tasksDir, { withFileTypes: true }))
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
   } catch {
     taskIds = [];
   }
@@ -66,17 +92,21 @@ async function readLegacyTasks(root: string): Promise<SourceSnapshot> {
       return mapped ? [mapped] : [];
     });
     if (messages.length === 0) continue;
-    const meta = (await readJsonFile(path.join(dir, "task_metadata.json"))) as Record<string, unknown> | undefined;
+    const meta = (await readJsonFile(path.join(dir, "task_metadata.json"))) as
+      | Record<string, unknown>
+      | undefined;
     const cwd = typeof meta?.cwd === "string" ? meta.cwd : undefined;
-    threads.push(buildThread({
-      source: SOURCE,
-      externalId: taskId,
-      externalProjectId: cwd,
-      title: normalizeText(meta?.title) || firstUserTitle(messages) || taskId,
-      createdAt: meta?.createdAt ?? meta?.created_at ?? messages[0]?.at,
-      updatedAt: meta?.updatedAt ?? meta?.updated_at ?? messages[messages.length - 1]?.at,
-      messages,
-    }));
+    threads.push(
+      buildThread({
+        source: SOURCE,
+        externalId: taskId,
+        externalProjectId: cwd,
+        title: normalizeText(meta?.title) || firstUserTitle(messages) || taskId,
+        createdAt: meta?.createdAt ?? meta?.created_at ?? messages[0]?.at,
+        updatedAt: meta?.updatedAt ?? meta?.updated_at ?? messages[messages.length - 1]?.at,
+        messages,
+      }),
+    );
   }
   return { source: SOURCE, projects: [], threads };
 }
@@ -96,13 +126,14 @@ function safeJsonArray(text: string): unknown[] {
   }
 }
 
-
 async function readSqliteKilo(dbPath: string): Promise<SourceSnapshot> {
   const tables = await sqliteTables(dbPath);
   // Best-effort: find a session-ish table + message table.
   const sessionTable = tables.find((t) => /session/i.test(t));
-  const messageTable = tables.find((t) => /message/i.test(t)) ?? tables.find((t) => /task/i.test(t));
-  if (sessionTable == null || messageTable == null) return { source: SOURCE, projects: [], threads: [] };
+  const messageTable =
+    tables.find((t) => /message/i.test(t)) ?? tables.find((t) => /task/i.test(t));
+  if (sessionTable == null || messageTable == null)
+    return { source: SOURCE, projects: [], threads: [] };
 
   const sessions = await readSqliteRows(dbPath, `SELECT * FROM "${sessionTable}"`);
   const threads = [];
@@ -116,25 +147,40 @@ async function readSqliteKilo(dbPath: string): Promise<SourceSnapshot> {
       [id, id],
     );
     const messages = msgRows.flatMap((m): ImportedMessage[] => {
-      const data = typeof (m as Record<string, unknown>).data === "string"
-        ? safeParse((m as Record<string, unknown>).data as string)
-        : (m as Record<string, unknown>);
+      const data =
+        typeof (m as Record<string, unknown>).data === "string"
+          ? safeParse((m as Record<string, unknown>).data as string)
+          : (m as Record<string, unknown>);
       const role = data.role === "user" ? "user" : data.role === "assistant" ? "assistant" : null;
       if (role == null) return [];
-      const text = normalizeText(typeof data.text === "string" ? data.text : typeof data.content === "string" ? data.content : "");
+      const text = normalizeText(
+        typeof data.text === "string"
+          ? data.text
+          : typeof data.content === "string"
+            ? data.content
+            : "",
+      );
       if (text === "") return [];
-      return [{ role, text, at: toIso(data.time_created ?? data.created_at ?? data.timestamp, undefined) }];
+      return [
+        {
+          role,
+          text,
+          at: toIso(data.time_created ?? data.created_at ?? data.timestamp, undefined),
+        },
+      ];
     });
     if (messages.length === 0) continue;
-    threads.push(buildThread({
-      source: SOURCE,
-      externalId: id,
-      externalProjectId: typeof rec.directory === "string" ? rec.directory : undefined,
-      title: normalizeText(rec.title) || id,
-      createdAt: rec.time_created ?? rec.created_at,
-      updatedAt: rec.time_updated ?? rec.updated_at,
-      messages,
-    }));
+    threads.push(
+      buildThread({
+        source: SOURCE,
+        externalId: id,
+        externalProjectId: typeof rec.directory === "string" ? rec.directory : undefined,
+        title: normalizeText(rec.title) || id,
+        createdAt: rec.time_created ?? rec.created_at,
+        updatedAt: rec.time_updated ?? rec.updated_at,
+        messages,
+      }),
+    );
   }
   return { source: SOURCE, projects: [], threads };
 }

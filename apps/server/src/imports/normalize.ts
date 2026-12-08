@@ -6,7 +6,9 @@ import * as Option from "effect/Option";
 import type { ImportedMessage, ImportedThread, ImportSourceId } from "@deckcode/contracts";
 
 /** Stable SHA-256 over normalized content, for re-import convergence. */
-export function hashContent(parts: ReadonlyArray<string | number | boolean | null | undefined>): string {
+export function hashContent(
+  parts: ReadonlyArray<string | number | boolean | null | undefined>,
+): string {
   const hash = NodeCrypto.createHash("sha256");
   for (const part of parts) {
     hash.update(String(part ?? ""));
@@ -18,7 +20,10 @@ export function hashContent(parts: ReadonlyArray<string | number | boolean | nul
 export function normalizeText(value: unknown): string {
   if (typeof value !== "string") return "";
   // Collapse trailing whitespace per line and normalize CRLF; keep content intact otherwise.
-  return value.replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").trim();
+  return value
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .trim();
 }
 
 const FALLBACK_ISO = "1970-01-01T00:00:00.000Z";
@@ -118,7 +123,9 @@ const trimMessages = (
   messages: ReadonlyArray<ImportedMessage>,
 ): { messages: ImportedMessage[]; omitted: number } => {
   // Drop empties first.
-  const cleaned = messages.filter((m) => normalizeText(m.text) !== "" || (m.attachments?.length ?? 0) > 0);
+  const cleaned = messages.filter(
+    (m) => normalizeText(m.text) !== "" || (m.attachments?.length ?? 0) > 0,
+  );
   let bytes = 0;
   const kept: ImportedMessage[] = [];
   // Keep a leading first-user anchor + the most recent tail.
@@ -155,10 +162,7 @@ const trimMessages = (
 export function buildThread(input: ThreadBuildInput): ImportedThread {
   const { messages, omitted } = trimMessages(input.messages);
   const createdAt = toIso(input.createdAt, messages[0]?.at ?? nowIso());
-  const updatedAt = toIso(
-    input.updatedAt,
-    messages[messages.length - 1]?.at ?? createdAt,
-  );
+  const updatedAt = toIso(input.updatedAt, messages[messages.length - 1]?.at ?? createdAt);
   const title = normalizeText(input.title) || "Untitled";
   const contentHash = hashContent([
     input.source,
@@ -169,7 +173,9 @@ export function buildThread(input: ThreadBuildInput): ImportedThread {
   return {
     source: input.source,
     externalId: input.externalId,
-    ...(input.externalProjectId !== undefined ? { externalProjectId: input.externalProjectId } : {}),
+    ...(input.externalProjectId !== undefined
+      ? { externalProjectId: input.externalProjectId }
+      : {}),
     title,
     createdAt,
     updatedAt,
@@ -178,4 +184,3 @@ export function buildThread(input: ThreadBuildInput): ImportedThread {
     contentHash,
   };
 }
-

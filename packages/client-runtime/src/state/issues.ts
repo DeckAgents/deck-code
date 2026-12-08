@@ -343,6 +343,10 @@ export function createIssueEnvironmentAtoms<R, E>(
       concurrency: serialPerEnvironment,
       onSuccess: refreshDetail,
     }),
+    sendToAgent: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:issues:send-to-agent",
+      tag: WS_METHODS.issuesSendToAgent,
+    }),
   };
 }
 

@@ -1,8 +1,13 @@
 import {
   GitCommandError,
   ImportArchiveInvalidError,
+  IssueOperationError,
+  type IssueTrackerKind,
   OrchestrationDispatchCommandError,
 } from "@deckcode/contracts";
+import { buildIssueBranchName } from "@deckcode/shared/branchLinkParser";
+import { detectLocalProviders } from "./provider/LocalProviderDetect.ts";
+import { checkRepoHealth } from "./workspace/RepoHealthCheck.ts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@deckcode/shared/FeatureFlags";
@@ -112,6 +117,7 @@ import {
   EnvironmentAuthorizationError,
   ThreadId,
   ProjectId,
+  ProjectUnderstandingError,
   type TerminalMetadataStreamEvent,
   type ChatDocumentContainer,
   ChatDocumentRequestError,
@@ -139,6 +145,7 @@ import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
+import * as PostTurnCheckService from "./orchestration-v2/PostTurnCheckService.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
@@ -197,6 +204,11 @@ import { dedupeSnapshotBodies } from "@deckcode/shared/orchestrationV2DedupedBod
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ChatDocumentStore from "./documents/ChatDocumentStore.ts";
 import * as ChatMemoryStore from "./memory/ChatMemoryStore.ts";
+import { isReconfirmDue } from "./memory/MemoryPrecision.ts";
+import * as ResearchService from "./research/ResearchService.ts";
+import * as NeedsYouService from "./review/NeedsYouService.ts";
+import * as SafetyService from "./skills/SafetyService.ts";
+import * as ProjectUnderstandingService from "./workspace/ProjectUnderstandingService.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
@@ -1499,6 +1511,7 @@ const toChatDocumentRequestError = (operation: string) => (cause: unknown) =>
 const toMemoryFactView = (
   fact: ChatMemoryStore.MemoryFactRecord,
   containerTitles: ReadonlyMap<ProjectId, string>,
+  nowMs?: number,
 ): MemoryFactView => ({
   factId: fact.factId,
   text: fact.text,
@@ -1506,9 +1519,24 @@ const toMemoryFactView = (
   ownerProjectId: fact.ownerProjectId,
   containerTitle:
     fact.ownerProjectId === null ? null : (containerTitles.get(fact.ownerProjectId) ?? null),
+  category: fact.category,
+  source: fact.source,
+  confidence: fact.confidence,
+  pinned: fact.pinned,
+  sensitive: fact.sensitive,
   sourceLabel: fact.sourceLabel,
   learnedAt: fact.learnedAt,
+  lastUsedAt: fact.lastUsedAt,
   stale: fact.stale,
+  ...(nowMs !== undefined ? { reconfirmDue: isReconfirmDue(fact, nowMs) } : {}),
+});
+
+const toMemorySettingsState = (settings: ChatMemoryStore.ChatMemorySettings) => ({
+  enabled: settings.enabled,
+  learnAboutMe: settings.learnAboutMe,
+  learnProjectFacts: settings.learnProjectFacts,
+  askBeforeSaving: settings.askBeforeSaving,
+  categoryToggles: settings.categoryToggles,
 });
 
 export const layerWsRpc = (
@@ -1536,6 +1564,18 @@ export const layerWsRpc = (
       // The memory store is stateless SQL over the same connection; built per socket it shares the
       // engine's own layer semantics without re-wiring the server-wide composition.
       const chatMemory = yield* ChatMemoryStore.make.pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+      );
+      const needsYou = yield* NeedsYouService.make.pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+      );
+      const research = yield* ResearchService.make.pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+      );
+      const safety = yield* SafetyService.make.pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+      );
+      const projectUnderstanding = yield* ProjectUnderstandingService.make.pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
       );
       const chatDocuments = yield* ChatDocumentStore.make.pipe(
@@ -1571,6 +1611,9 @@ export const layerWsRpc = (
       };
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
+      const postTurnCheckService = yield* Effect.serviceOption(
+        PostTurnCheckService.PostTurnCheckService,
+      );
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
@@ -2124,6 +2167,31 @@ export const layerWsRpc = (
         return { facts: facts.map((fact) => toMemoryFactView(fact, containerTitles)) };
       });
 
+      const exportMemoryAll = Effect.fn("ws.memoryExportAll")(function* () {
+        const profile = yield* chatMemory.getProfile();
+        const facts = yield* chatMemory.listFacts();
+        const history = yield* chatMemory.listHistory();
+        const ownerProjectIds = [
+          ...new Set(
+            [...facts, ...history].flatMap((f) =>
+              f.ownerProjectId === null ? [] : [f.ownerProjectId],
+            ),
+          ),
+        ];
+        const containers =
+          ownerProjectIds.length === 0
+            ? []
+            : yield* projectStore.list({ projectIds: ownerProjectIds });
+        const containerTitles = new Map(containers.map((row) => [row.projectId, row.title]));
+        const now = yield* DateTime.now;
+        return {
+          exportedAt: DateTime.formatIso(now),
+          profile,
+          facts: facts.map((fact) => toMemoryFactView(fact, containerTitles)),
+          history: history.map((fact) => toMemoryFactView(fact, containerTitles)),
+        };
+      });
+
       const listChatDocuments = Effect.fn("ws.chatDocumentsList")(function* () {
         const rows = yield* chatDocuments.listAllLive();
         // Guardrail: Markdown files are only shown in Artifacts when created in Chat mode.
@@ -2151,6 +2219,115 @@ export const layerWsRpc = (
         };
       });
 
+      const handleIssuesSendToAgent = Effect.fn("ws.issuesSendToAgent")(function* (input: {
+        readonly projectId: ProjectId;
+        readonly tracker: string;
+        readonly host: string;
+        readonly scope: string;
+        readonly key: string;
+        readonly title: string;
+        readonly url: string;
+        readonly body?: string | undefined;
+      }): Effect.fn.Return<
+        { readonly threadId: ThreadId; readonly branch: string },
+        IssueOperationError
+      > {
+          const projects = yield* projectStore.list({ projectIds: [input.projectId] }).pipe(
+            Effect.mapError(
+              () =>
+                new IssueOperationError({
+                  operation: "sendToAgent",
+                  detail: "Failed to load project configuration.",
+                }),
+            ),
+          );
+          const project = projects[0];
+          if (!project) {
+            return yield* new IssueOperationError({
+              operation: "sendToAgent",
+              detail: "Project not found or not cloned locally.",
+              reason: "not-found",
+            });
+          }
+          const providers = yield* providerRegistry.getProviders;
+          const readyProvider = providers.find((p) => p.enabled && p.status === "ready");
+          const fallbackSelection =
+            readyProvider && readyProvider.models[0]
+              ? { instanceId: readyProvider.instanceId, model: readyProvider.models[0].slug }
+              : undefined;
+          const modelSelection = project.defaultModelSelection ?? fallbackSelection;
+          if (!modelSelection) {
+            return yield* new IssueOperationError({
+              operation: "sendToAgent",
+              detail: "No enabled model provider is configured for this project.",
+            });
+          }
+          const branch = buildIssueBranchName(input.key, input.title);
+          const commandId = yield* serverCommandId("issue-send-to-agent");
+          const localStatus = yield* gitWorkflow
+            .localStatus({ cwd: project.workspaceRoot })
+            .pipe(Effect.catchCause(() => Effect.succeed(null)));
+          if (!localStatus || !localStatus.isRepo) {
+            return yield* new IssueOperationError({
+              operation: "sendToAgent",
+              detail: "Repository is not cloned locally or access is missing.",
+            });
+          }
+          const baseRef = localStatus.refName ?? "main";
+          const launchResult = yield* ThreadMessageIntake.launchThread({
+            commandId,
+            projectId: input.projectId,
+            title: `${input.key}: ${input.title}`,
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            workspaceStrategy: {
+              type: "worktree",
+              baseRef,
+              branch,
+              startFromOrigin: true,
+            },
+            initialMessage: {
+              text: `Work on issue ${input.key}: ${input.title}\n\nURL: ${input.url}${input.body ? `\n\n${input.body}` : ""}\n\nWhen the implementation and tests are ready, open a pull request.`,
+              attachments: [],
+            },
+            createdBy: "user",
+            creationSource: "web",
+          }).pipe(
+            Effect.provide(intakeContext),
+            Effect.mapError(
+              (cause) =>
+                new IssueOperationError({
+                  operation: "sendToAgent",
+                  detail:
+                    cause instanceof Error && cause.message
+                      ? cause.message
+                      : "Repository is not cloned locally or branch creation failed.",
+                }),
+            ),
+          );
+          yield* threadIssues
+            .link({
+              threadId: launchResult.threadId,
+              ref: {
+                projectId: input.projectId,
+                tracker: input.tracker as IssueTrackerKind,
+                host: input.host,
+                scope: input.scope,
+                key: input.key,
+              },
+              url: input.url,
+              displayKey: input.key,
+              title: input.title,
+              source: "manual",
+            })
+            .pipe(Effect.ignore);
+          return {
+            threadId: launchResult.threadId,
+            branch,
+          };
+        });
+
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -2158,6 +2335,7 @@ export const layerWsRpc = (
         [WS_METHODS.issuesTemplates]: (input) => issues.templates(input),
         [WS_METHODS.issuesCandidates]: (input) => issues.candidates(input),
         [WS_METHODS.issuesLinkedThreads]: (input) => threadIssues.linkedThreads(input),
+        [WS_METHODS.issuesSendToAgent]: (input) => handleIssuesSendToAgent(input),
         [WS_METHODS.issuesCreate]: (input) => issues.create(input),
         [WS_METHODS.issuesComment]: (input) => issues.comment(input),
         [WS_METHODS.issuesUpdate]: (input) => issues.update(input),
@@ -2195,23 +2373,87 @@ export const layerWsRpc = (
             Effect.map((deleted) => ({ deleted })),
             Effect.mapError(toMemoryRequestError(WS_METHODS.memoryDeleteFact)),
           ),
+        [WS_METHODS.memoryUpdateFact]: (input) =>
+          chatMemory
+            .updateFact({
+              factId: input.factId,
+              text: input.text,
+              ...(input.category === undefined ? {} : { category: input.category }),
+            })
+            .pipe(
+              Effect.map((updated) => ({ updated })),
+              Effect.mapError(toMemoryRequestError(WS_METHODS.memoryUpdateFact)),
+            ),
+        [WS_METHODS.memoryPinFact]: (input) =>
+          chatMemory.pinFact({ factId: input.factId, pinned: input.pinned }).pipe(
+            Effect.map((updated) => ({ updated })),
+            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryPinFact)),
+          ),
         [WS_METHODS.memoryForgetEverything]: () =>
           chatMemory.forgetEverything().pipe(
             Effect.map((forgotten) => ({ forgotten })),
             Effect.mapError(toMemoryRequestError(WS_METHODS.memoryForgetEverything)),
           ),
         [WS_METHODS.memoryGetSettings]: () =>
-          chatMemory.getSettings().pipe(
-            Effect.map((settings) => ({ enabled: settings.enabled })),
-            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryGetSettings)),
-          ),
+          chatMemory
+            .getSettings()
+            .pipe(
+              Effect.map(toMemorySettingsState),
+              Effect.mapError(toMemoryRequestError(WS_METHODS.memoryGetSettings)),
+            ),
         [WS_METHODS.memorySetEnabled]: (input) =>
           chatMemory
             .setEnabled(input.enabled)
             .pipe(
-              Effect.as({ enabled: input.enabled }),
+              Effect.andThen(chatMemory.getSettings()),
+              Effect.map(toMemorySettingsState),
               Effect.mapError(toMemoryRequestError(WS_METHODS.memorySetEnabled)),
             ),
+        [WS_METHODS.memoryUpdateSettings]: (input) =>
+          chatMemory
+            .updateSettings(input)
+            .pipe(
+              Effect.map(toMemorySettingsState),
+              Effect.mapError(toMemoryRequestError(WS_METHODS.memoryUpdateSettings)),
+            ),
+        [WS_METHODS.memoryGetProfile]: () =>
+          chatMemory
+            .getProfile()
+            .pipe(Effect.mapError(toMemoryRequestError(WS_METHODS.memoryGetProfile))),
+        [WS_METHODS.memoryUpdateProfile]: (input) =>
+          chatMemory
+            .updateProfile(input)
+            .pipe(Effect.mapError(toMemoryRequestError(WS_METHODS.memoryUpdateProfile))),
+        [WS_METHODS.memoryExportAll]: () =>
+          exportMemoryAll().pipe(Effect.mapError(toMemoryRequestError(WS_METHODS.memoryExportAll))),
+        [WS_METHODS.memoryListSuggestions]: () =>
+          chatMemory.listSuggestions().pipe(
+            Effect.map((suggestions) => ({ suggestions })),
+            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryListSuggestions)),
+          ),
+        [WS_METHODS.memoryAcceptSuggestion]: (input) =>
+          chatMemory
+            .acceptSuggestion({
+              suggestionId: input.suggestionId,
+              ...(input.text === undefined ? {} : { text: input.text }),
+            })
+            .pipe(
+              Effect.map((accepted) => ({ accepted })),
+              Effect.mapError(toMemoryRequestError(WS_METHODS.memoryAcceptSuggestion)),
+            ),
+        [WS_METHODS.memoryRejectSuggestion]: (input) =>
+          chatMemory.rejectSuggestion(input.suggestionId).pipe(
+            Effect.map((rejected) => ({ rejected })),
+            Effect.mapError(toMemoryRequestError(WS_METHODS.memoryRejectSuggestion)),
+          ),
+        [WS_METHODS.memoryGetGuidedProfile]: () =>
+          chatMemory
+            .getGuidedProfile()
+            .pipe(Effect.mapError(toMemoryRequestError(WS_METHODS.memoryGetGuidedProfile))),
+        [WS_METHODS.memorySaveGuidedProfile]: (input) =>
+          chatMemory
+            .saveGuidedProfile(input)
+            .pipe(Effect.mapError(toMemoryRequestError(WS_METHODS.memorySaveGuidedProfile))),
         // Live-only by default: the "Remembered" note is a transient first-use line, not a replay
         // of history; a client that needs history passes an explicit `afterSequence`.
         [WS_METHODS.memorySubscribeSaved]: (input) =>
@@ -2233,6 +2475,61 @@ export const layerWsRpc = (
             Effect.map((deleted) => ({ deleted })),
             Effect.mapError(toChatDocumentRequestError(WS_METHODS.chatDocumentsDelete)),
           ),
+        [WS_METHODS.reviewInboxList]: () => needsYou.listItems(),
+        [WS_METHODS.reviewInboxApprove]: (input) => needsYou.approve(input.reviewId),
+        [WS_METHODS.reviewInboxRequestFix]: (input) =>
+          needsYou.requestFix({ reviewId: input.reviewId, comment: input.comment }).pipe(
+            Effect.map((res) => ({
+              ok: res.ok,
+              status: res.status,
+              message: res.threadId ? `Fix requested on thread ${res.threadId}` : "Item not found",
+            })),
+          ),
+        [WS_METHODS.reviewInboxDiscard]: (input) =>
+          needsYou.discard(input).pipe(
+            Effect.map((res) => ({
+              ok: res.ok,
+              status: res.status,
+            })),
+          ),
+        [WS_METHODS.reviewInboxMerge]: (input) => needsYou.merge(input.reviewId),
+        [WS_METHODS.researchGetSearchConfig]: () => research.getSearchConfig(),
+        [WS_METHODS.researchSetSearchConfig]: (input) => research.setSearchConfig(input),
+        [WS_METHODS.researchTestSearchProvider]: (input) => research.testSearchProvider(input),
+        [WS_METHODS.researchBuildPlan]: (input) => research.buildPlan(input.query),
+        [WS_METHODS.researchExecute]: (input) => research.executeResearch(input),
+        [WS_METHODS.researchSaveReport]: (input) => research.saveReport(input),
+        [WS_METHODS.skillsScanPreview]: (input) => safety.scanPreview(input),
+        [WS_METHODS.safetyGetState]: () => safety.getState(),
+        [WS_METHODS.safetyClearRecords]: () => safety.clearRecords(),
+        [WS_METHODS.safetySetSafeBox]: (input) => safety.setSafeBox(input.enabled),
+        [WS_METHODS.projectUnderstandingGetStatus]: (input) =>
+          projectUnderstanding.getStatus(input.projectId),
+        [WS_METHODS.projectUnderstandingRebuild]: Effect.fn("ws.projectUnderstandingRebuild")(
+          function* (input) {
+            const projects = yield* projectStore.list({ projectIds: [input.projectId] }).pipe(
+              Effect.mapError(
+                (err) =>
+                  new ProjectUnderstandingError({
+                    operation: "rebuild",
+                    detail: err.message,
+                  }),
+              ),
+            );
+            const project = projects[0];
+            if (!project) {
+              return yield* projectUnderstanding.getStatus(input.projectId);
+            }
+            return yield* projectUnderstanding.indexWorkspace({
+              projectId: input.projectId,
+              workspacePath: project.workspaceRoot,
+            });
+          },
+        ),
+        [WS_METHODS.projectUnderstandingSetPaused]: (input) =>
+          projectUnderstanding.setPaused(input),
+        [WS_METHODS.projectUnderstandingQuery]: (input) =>
+          projectUnderstanding.queryRelated(input).pipe(Effect.map((files) => ({ files }))),
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,
@@ -2585,6 +2882,10 @@ export const layerWsRpc = (
               Effect.as(commandOutputHub.subscribe(input)),
             ),
           ),
+        [ORCHESTRATION_V2_WS_METHODS.cancelPostTurnTest]: (input) =>
+          Option.isSome(postTurnCheckService)
+            ? postTurnCheckService.value.cancelTestRun(input)
+            : Effect.succeed({ cancelled: false }),
         [ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion]: (input) =>
           providerSessionManager.subscribePromptSuggestion(input.threadId),
         [WS_METHODS.workflowsSubscribe]: (input) =>
@@ -3545,6 +3846,15 @@ export const layerWsRpc = (
               onSuccess: (result) =>
                 refreshGitStatus(input.cwd).pipe(Effect.ignore({ log: true }), Effect.as(result)),
             }),
+          ),
+        [WS_METHODS.gitDraftChanges]: (input) => gitWorkflow.draftChanges(input),
+        [WS_METHODS.gitDraftReleaseNotes]: (input) => gitWorkflow.draftReleaseNotes(input),
+        [WS_METHODS.gitPredictConflicts]: (input) => gitWorkflow.predictConflicts(input),
+        [WS_METHODS.projectsCheckHealth]: (input) =>
+          Effect.sync(() => checkRepoHealth(input.cwd)),
+        [WS_METHODS.providerDetectLocal]: () =>
+          Effect.promise(() => detectLocalProviders()).pipe(
+            Effect.map((detected) => ({ detected })),
           ),
         [WS_METHODS.gitRunStackedAction]: (input) =>
           Stream.callback<GitActionProgressEvent, GitManagerServiceError>((queue) =>

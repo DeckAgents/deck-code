@@ -184,7 +184,10 @@ Deno.serve(async (req: Request) => {
   // 5. GET /connected_accounts (forced to verified user.id)
   if (req.method === "GET" && subPath === "/connected_accounts") {
     const params = new URLSearchParams({ user_ids: user.id, limit: "200" });
-    const result = await forwardToComposio(composioApiKey, `/connected_accounts?${params.toString()}`);
+    const result = await forwardToComposio(
+      composioApiKey,
+      `/connected_accounts?${params.toString()}`,
+    );
     return rawJsonResponse(result.text, result.status);
   }
 

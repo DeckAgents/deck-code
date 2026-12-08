@@ -50,6 +50,8 @@ import {
 import { Button, InlineButton } from "../ui/button";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { orchestrationEnvironment } from "../../state/orchestration";
 import { useThreadShell } from "../../state/entities";
 import {
   threadReadTargetId,
@@ -217,22 +219,24 @@ export function ReasoningTraceContent({ entries }: { entries: ReadonlyArray<Time
     isWorking && entry.runId === latestRunId && entry.toolLifecycleStatus === "inProgress";
   return (
     <WorkLogDetails followLive={entries.some(isStreaming)}>
-      {entries.map((entry) => (
-        <ChatMarkdown
-          key={entry.id}
-          className="text-foreground"
-          text={entry.detail ?? ""}
-          cwd={ctx.markdownCwd}
-          threadRef={ctx.threadRef ?? undefined}
-          skills={ctx.skills}
-          isStreaming={isStreaming(entry)}
-          streamingId={entry.id}
-          headingLevelOffset={MESSAGE_HEADING_LEVEL}
-          onUseArtifactTemplate={ctx.onUseArtifactTemplate}
-          onImageExpand={ctx.onImageExpand}
-          lineBreaks
-        />
-      ))}
+      <div className="flex flex-col gap-3 border-s border-border/80 ps-3 italic text-muted-foreground">
+        {entries.map((entry) => (
+          <ChatMarkdown
+            key={entry.id}
+            className="text-muted-foreground italic"
+            text={entry.detail ?? ""}
+            cwd={ctx.markdownCwd}
+            threadRef={ctx.threadRef ?? undefined}
+            skills={ctx.skills}
+            isStreaming={isStreaming(entry)}
+            streamingId={entry.id}
+            headingLevelOffset={MESSAGE_HEADING_LEVEL}
+            onUseArtifactTemplate={ctx.onUseArtifactTemplate}
+            onImageExpand={ctx.onImageExpand}
+            lineBreaks
+          />
+        ))}
+      </div>
     </WorkLogDetails>
   );
 }
@@ -315,6 +319,16 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     workEntry.projectedItem?.item.type === "notification"
       ? notificationChildThreadId(workEntry.projectedItem.item.source)
       : undefined;
+  const cancelPostTurnTest = useOrchestrationCommand(orchestrationEnvironment.cancelPostTurnTest);
+  const runningPostTurnTest =
+    workEntry.projectedItem?.item.type === "command_execution" &&
+    workEntry.projectedItem.item.status === "running" &&
+    workEntry.projectedItem.item.title === "Running tests…"
+      ? {
+          threadId: workEntry.projectedItem.sourceThreadId,
+          itemId: workEntry.projectedItem.sourceItemId,
+        }
+      : null;
   const groupView = use(WorkGroupViewCtx);
   const [expanded, setExpanded] = useState(
     () => groupView?.state.expandedEntries.has(workEntry.id) ?? false,
@@ -543,7 +557,13 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   // Chat mode keeps tool rows as clean single-line status entries without raw JSON/command payloads.
   const canExpandProjectedItem =
     (noticeMessage === null || noticeCutOff) &&
-    !(conversation.plainDocumentRows && workEntry.tone === "tool" && !isReasoning && !viewedImage && !workEntry.questionAnswer) &&
+    !(
+      conversation.plainDocumentRows &&
+      workEntry.tone === "tool" &&
+      !isReasoning &&
+      !viewedImage &&
+      !workEntry.questionAnswer
+    ) &&
     (plainOutput !== undefined
       ? Boolean(plainOutput || viewedImage || workEntry.questionAnswer || plainOutputFetches)
       : workEntry.projectedItem === undefined
@@ -697,6 +717,21 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             >
               <T>Open chat</T>
             </button>
+          ) : null}
+          {runningPostTurnTest ? (
+            <InlineButton
+              aria-label={gt("Cancel test run")}
+              onClick={(event) => {
+                event.stopPropagation();
+                void cancelPostTurnTest({
+                  environmentId: ctx.activeThreadEnvironmentId,
+                  input: runningPostTurnTest,
+                });
+              }}
+              onKeyDown={stopRowToggle}
+            >
+              <T>Cancel</T>
+            </InlineButton>
           ) : null}
           {notifiedSubagentThreadId ? (
             <InlineButton

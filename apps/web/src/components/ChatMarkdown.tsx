@@ -98,7 +98,7 @@ import {
   decodeMarkdownLinkEscapes,
   renderCodexInlineDirectivesAsMarkdown,
 } from "../markdown/markdownText";
-import { renderSkillInlineMarkdownChildren } from "./chat/SkillInlineText";
+import { hasInlineDirectiveChip, renderSkillInlineMarkdownChildren } from "./chat/SkillInlineText";
 import {
   resolveMarkdownMediaPreview,
   type ExpandedImagePreview,
@@ -211,8 +211,6 @@ import { collectComposerModelMentions } from "@deckcode/client-runtime/composer-
 import { splitMarkdownBlocks } from "./chat/markdownStreamBlocks";
 import { MarkdownMermaidCodeBlock } from "./chat/MarkdownMermaidCodeBlock";
 import { MarkdownMarkdownCodeBlock } from "./chat/MarkdownMarkdownCodeBlock";
-import { wrapStreamingCharacters } from "./chat/markdownStreamingChars";
-import { useStreamingTextReveal } from "./chat/useStreamingTextReveal";
 import { DeckUiBlock } from "./chat/DeckUiBlock";
 import { readDeckUiSpec } from "./chat/deckUiSpec";
 import { MarkdownTable } from "./chat/MarkdownTable";
@@ -1997,7 +1995,8 @@ function hastTextHasChip(node: HastElement, skills: ReadonlyArray<ServerProvider
   return node.children.some((child) =>
     child.type === "text"
       ? (skills.length > 0 && !matchInlineSkills(child.value, skills).next().done) ||
-        collectComposerModelMentions(child.value).length > 0
+        collectComposerModelMentions(child.value).length > 0 ||
+        hasInlineDirectiveChip(child.value)
       : child.type === "element" &&
         child.tagName !== "code" &&
         child.tagName !== "a" &&
@@ -2128,30 +2127,6 @@ const MarkdownSource = memo(function MarkdownSource({
   );
 });
 
-/**
- * The growing tail of a streamed reply: same renderer and context as `MarkdownSource`,
- * but every prose character carries the onboarding fade, and React mounts only the
- * characters appended since the previous tick.
- */
-const StreamingMarkdownSource = memo(function StreamingMarkdownSource({
-  text,
-  markdown,
-}: {
-  text: string;
-  markdown: WordsHastOptions;
-}) {
-  const render = markdownRenderer(markdown);
-  const entry = { tree: wrapStreamingCharacters(render.parse(text).tree) };
-  const formattedRenderer = (source: string, cache: boolean) => (
-    <MarkdownSource text={source} markdown={markdown} cache={cache} formatFences={false} />
-  );
-  return (
-    <ChatMarkdownFormattedMarkdownContext value={formattedRenderer}>
-      <ChatMarkdownTextContext value={text}>{render.element(entry)}</ChatMarkdownTextContext>
-    </ChatMarkdownFormattedMarkdownContext>
-  );
-});
-
 function ChatMarkdown({
   text,
   className,
@@ -2171,10 +2146,9 @@ function ChatMarkdown({
   useEffect(() => {
     if (isStreaming && streamingId !== undefined) shownStreamingIds.add(streamingId);
   }, [isStreaming, streamingId]);
-  // A reply shown before (thread switch, virtualized scroll) mounts complete; only live text types out,
-  // and inline markdown (labels) would wrap characters inside controls, so it shows as it arrives.
-  const reveal = useStreamingTextReveal(text, isStreaming === true && !inline && !remounted);
-  const displayedText = reveal.text;
+  // A reply shown before (thread switch, virtualized scroll) mounts complete; paragraphs stream
+  // in as they arrive without character-by-character throttling.
+  const displayedText = text;
   // Streaming re-renders only the last block; offsets for task edits, and extensions that read
   // the whole message, need the whole text.
   const streamingBlocks =
@@ -2215,14 +2189,7 @@ function ChatMarkdown({
       <ChatMarkdownRendererContext value={componentState}>
         {blocks.map((source, index) => {
           const last = index === blocks.length - 1;
-          return reveal.revealing && last ? (
-            <StreamingMarkdownSource
-              // oxlint-disable-next-line react/no-array-index-key -- streamed blocks only change at the end
-              key={index}
-              text={source}
-              markdown={markdown}
-            />
-          ) : (
+          return (
             <MarkdownSource
               // oxlint-disable-next-line react/no-array-index-key -- streamed blocks only change at the end
               key={index}

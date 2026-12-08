@@ -128,7 +128,13 @@ async function scanRecentlyModifiedArtifacts(options: {
         await walk(fullPath, depth + 1);
       } else if (entry.isFile()) {
         const rel = NodePath.relative(options.rootDir, fullPath);
-        if (shouldIndexArtifact({ filePath: fullPath, sourceMode: options.sourceMode, relativePath: rel }) === null) {
+        if (
+          shouldIndexArtifact({
+            filePath: fullPath,
+            sourceMode: options.sourceMode,
+            relativePath: rel,
+          }) === null
+        ) {
           continue;
         }
         try {
@@ -164,6 +170,7 @@ export const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const chatDocuments = yield* ChatDocumentStore;
   const homeDir = yield* HostProcess.HomeDirectory;
+  const platform = yield* HostProcess.Platform;
   const documentsRoot = NodePath.resolve(NodePath.join(homeDir, "Documents", "Deck Code"));
 
   const indexCandidatePaths = Effect.fn("ArtifactIndexer.indexCandidatePaths")(function* (input: {
@@ -183,12 +190,13 @@ export const make = Effect.gen(function* () {
       const absPath = NodePath.isAbsolute(trimmed)
         ? NodePath.resolve(trimmed)
         : NodePath.resolve(resolvedRoot, trimmed);
-      const dedupeKey = process.platform === "win32" ? absPath.toLowerCase() : absPath;
+      const dedupeKey = platform === "win32" ? absPath.toLowerCase() : absPath;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
 
       const inWorkspace = isWithinDirectory(resolvedRoot, absPath);
-      const inDocumentsRoot = input.sourceMode === "chat" && isWithinDirectory(documentsRoot, absPath);
+      const inDocumentsRoot =
+        input.sourceMode === "chat" && isWithinDirectory(documentsRoot, absPath);
       if (!inWorkspace && !inDocumentsRoot) continue;
 
       const relFromWorkspace = inWorkspace
@@ -238,7 +246,8 @@ export const make = Effect.gen(function* () {
     const project = projectOpt.value;
     const kindOpt = yield* chatDocuments.projectKind(thread.projectId);
     const isChatThread =
-      thread.workspaceMode === "chat" || Option.getOrElse(kindOpt, () => "code" as const) === "chat";
+      thread.workspaceMode === "chat" ||
+      Option.getOrElse(kindOpt, () => "code" as const) === "chat";
     const sourceMode: ChatSideMode = isChatThread ? "chat" : "code";
     const workspaceRoot = explicitCwd ?? thread.worktreePath ?? project.workspaceRoot;
     return {

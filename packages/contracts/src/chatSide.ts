@@ -239,6 +239,62 @@ export const MemoryFactKind = Schema.Literals([
 ]);
 export type MemoryFactKind = typeof MemoryFactKind.Type;
 
+export const MemoryCategory = Schema.Literals([
+  "about_me",
+  "taste",
+  "rule",
+  "project",
+  "person",
+  "goal",
+]);
+export type MemoryCategory = typeof MemoryCategory.Type;
+
+export const MemorySource = Schema.Literals(["stated", "learned", "imported"]);
+export type MemorySource = typeof MemorySource.Type;
+
+export const MemoryConfidence = Schema.Literals(["certain", "likely", "unverified"]);
+export type MemoryConfidence = typeof MemoryConfidence.Type;
+
+export const MemoryCategoryToggles = Schema.Struct({
+  about_me: Schema.Boolean,
+  taste: Schema.Boolean,
+  rule: Schema.Boolean,
+  project: Schema.Boolean,
+  person: Schema.Boolean,
+  goal: Schema.Boolean,
+});
+export type MemoryCategoryToggles = typeof MemoryCategoryToggles.Type;
+
+export const DEFAULT_MEMORY_CATEGORY_TOGGLES: MemoryCategoryToggles = {
+  about_me: true,
+  taste: true,
+  rule: true,
+  project: true,
+  person: true,
+  goal: true,
+};
+
+export const MemoryProfile = Schema.Struct({
+  name: Schema.String,
+  addressAs: Schema.String,
+  role: Schema.String,
+  designTaste: Schema.String,
+  tone: Schema.String,
+  stack: Schema.String,
+  goals: Schema.String,
+});
+export type MemoryProfile = typeof MemoryProfile.Type;
+
+export const EMPTY_MEMORY_PROFILE: MemoryProfile = {
+  name: "",
+  addressAs: "",
+  role: "",
+  designTaste: "",
+  tone: "",
+  stack: "",
+  goals: "",
+};
+
 export const MemoryFact = Schema.Struct({
   factId: MemoryFactId,
   scope: MemoryScope,
@@ -246,6 +302,11 @@ export const MemoryFact = Schema.Struct({
   ownerProjectId: Schema.NullOr(ProjectId),
   text: TrimmedNonEmptyString,
   kind: MemoryFactKind,
+  category: MemoryCategory,
+  source: MemorySource,
+  confidence: MemoryConfidence,
+  pinned: Schema.Boolean,
+  sensitive: Schema.Boolean,
   sourceLabel: TrimmedNonEmptyString,
   sourceThreadId: Schema.NullOr(ThreadId),
   importance: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3 })),
@@ -274,10 +335,18 @@ export const MemoryFactView = Schema.Struct({
   ownerProjectId: Schema.NullOr(ProjectId),
   /** The container's title; null when the owning project row is gone. */
   containerTitle: Schema.NullOr(Schema.String),
+  category: MemoryCategory,
+  source: MemorySource,
+  confidence: MemoryConfidence,
+  pinned: Schema.Boolean,
+  sensitive: Schema.Boolean,
   sourceLabel: Schema.String,
   learnedAt: IsoDateTime,
+  lastUsedAt: Schema.NullOr(IsoDateTime),
   /** Outside the decay window, so recall currently skips it. */
   stale: Schema.Boolean,
+  /** Volatile fact (role, tools, goals, active projects) past the reconfirmation window. */
+  reconfirmDue: Schema.optionalKey(Schema.Boolean),
 });
 export type MemoryFactView = typeof MemoryFactView.Type;
 
@@ -286,9 +355,13 @@ export const MemoryListFactsResult = Schema.Struct({
 });
 export type MemoryListFactsResult = typeof MemoryListFactsResult.Type;
 
-/** The master switch; facts live in their own RPC so the page can read them while memory is off. */
+/** The master switch and learning toggles; facts live in their own RPC so the page can read them while memory is off. */
 export const MemorySettingsState = Schema.Struct({
   enabled: Schema.Boolean,
+  learnAboutMe: Schema.Boolean,
+  learnProjectFacts: Schema.Boolean,
+  askBeforeSaving: Schema.Boolean,
+  categoryToggles: MemoryCategoryToggles,
 });
 export type MemorySettingsState = typeof MemorySettingsState.Type;
 
@@ -296,6 +369,106 @@ export const MemorySetEnabledInput = Schema.Struct({
   enabled: Schema.Boolean,
 });
 export type MemorySetEnabledInput = typeof MemorySetEnabledInput.Type;
+
+export const MemoryUpdateSettingsInput = Schema.Struct({
+  enabled: Schema.optionalKey(Schema.Boolean),
+  learnAboutMe: Schema.optionalKey(Schema.Boolean),
+  learnProjectFacts: Schema.optionalKey(Schema.Boolean),
+  askBeforeSaving: Schema.optionalKey(Schema.Boolean),
+  categoryToggles: Schema.optionalKey(MemoryCategoryToggles),
+});
+export type MemoryUpdateSettingsInput = typeof MemoryUpdateSettingsInput.Type;
+
+export const MemoryUpdateFactInput = Schema.Struct({
+  factId: MemoryFactId,
+  text: TrimmedNonEmptyString,
+  category: Schema.optionalKey(MemoryCategory),
+});
+export type MemoryUpdateFactInput = typeof MemoryUpdateFactInput.Type;
+
+export const MemoryUpdateFactResult = Schema.Struct({
+  updated: Schema.Boolean,
+});
+export type MemoryUpdateFactResult = typeof MemoryUpdateFactResult.Type;
+
+export const MemoryPinFactInput = Schema.Struct({
+  factId: MemoryFactId,
+  pinned: Schema.Boolean,
+});
+export type MemoryPinFactInput = typeof MemoryPinFactInput.Type;
+
+export const MemoryPinFactResult = Schema.Struct({
+  updated: Schema.Boolean,
+});
+export type MemoryPinFactResult = typeof MemoryPinFactResult.Type;
+
+export const MemorySuggestionStatus = Schema.Literals(["pending", "accepted", "rejected"]);
+export type MemorySuggestionStatus = typeof MemorySuggestionStatus.Type;
+
+export const MemorySuggestion = Schema.Struct({
+  suggestionId: Schema.String,
+  scope: MemoryScope,
+  ownerProjectId: Schema.NullOr(ProjectId),
+  text: Schema.String,
+  category: MemoryCategory,
+  kind: MemoryFactKind,
+  evidence: Schema.String,
+  signalCount: Schema.Int,
+  confidence: MemoryConfidence,
+  status: MemorySuggestionStatus,
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type MemorySuggestion = typeof MemorySuggestion.Type;
+
+export const MemoryListSuggestionsResult = Schema.Struct({
+  suggestions: Schema.Array(MemorySuggestion),
+});
+export type MemoryListSuggestionsResult = typeof MemoryListSuggestionsResult.Type;
+
+export const MemoryAcceptSuggestionInput = Schema.Struct({
+  suggestionId: TrimmedNonEmptyString,
+  text: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type MemoryAcceptSuggestionInput = typeof MemoryAcceptSuggestionInput.Type;
+
+export const MemoryAcceptSuggestionResult = Schema.Struct({
+  accepted: Schema.Boolean,
+});
+export type MemoryAcceptSuggestionResult = typeof MemoryAcceptSuggestionResult.Type;
+
+export const MemoryRejectSuggestionInput = Schema.Struct({
+  suggestionId: TrimmedNonEmptyString,
+});
+export type MemoryRejectSuggestionInput = typeof MemoryRejectSuggestionInput.Type;
+
+export const MemoryRejectSuggestionResult = Schema.Struct({
+  rejected: Schema.Boolean,
+});
+export type MemoryRejectSuggestionResult = typeof MemoryRejectSuggestionResult.Type;
+
+export const MemoryGuidedProfileState = Schema.Struct({
+  completed: Schema.Boolean,
+  skipped: Schema.Boolean,
+  currentStep: NonNegativeInt,
+  answers: Schema.Record(Schema.String, Schema.String),
+});
+export type MemoryGuidedProfileState = typeof MemoryGuidedProfileState.Type;
+
+export const EMPTY_GUIDED_PROFILE_STATE: MemoryGuidedProfileState = {
+  completed: false,
+  skipped: false,
+  currentStep: 0,
+  answers: {},
+};
+
+export const MemoryExportResult = Schema.Struct({
+  exportedAt: IsoDateTime,
+  profile: MemoryProfile,
+  facts: Schema.Array(MemoryFactView),
+  history: Schema.Array(MemoryFactView),
+});
+export type MemoryExportResult = typeof MemoryExportResult.Type;
 
 export const MemoryDeleteFactResult = Schema.Struct({ deleted: Schema.Boolean });
 export type MemoryDeleteFactResult = typeof MemoryDeleteFactResult.Type;

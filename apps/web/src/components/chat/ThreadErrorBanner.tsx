@@ -4,8 +4,8 @@ import {
   CHATGPT_WORKSPACE_ADMIN_REQUEST,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
 } from "@deckcode/shared/usageLimits";
-import { msg, T, useGT } from "gt-react";
-import { memo } from "react";
+import { msg, T, useGT, Var } from "gt-react";
+import { memo, useState } from "react";
 import { m } from "../../i18n/messages";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
@@ -15,6 +15,7 @@ import { CircleAlertIcon, XIcon } from "lucide-react";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { ExpandableText } from "../settings/ExpandableText";
+import { isProviderLimitOrAuthFailure, type FallbackModelOption } from "./threadRecovery.logic";
 
 export function copyAdminRequest() {
   void writeTextToClipboard(CHATGPT_WORKSPACE_ADMIN_REQUEST, {
@@ -84,17 +85,38 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   onDismiss,
   errorClass,
   errorCode,
+  currentModelName,
+  fallbackModel,
+  hasCheckpoint = false,
+  onContinueWithFallback,
+  onStayOnCurrentModel,
+  onOpenProviderSettings,
+  onRetryRun,
+  onResumeRun,
 }: {
   error: string | null;
-  errorClass?: OrchestrationV2ProviderFailureClass | null;
-  errorCode?: string | null;
-  onDismiss?: () => void;
+  errorClass?: OrchestrationV2ProviderFailureClass | null | undefined;
+  errorCode?: string | null | undefined;
+  currentModelName?: string | null | undefined;
+  fallbackModel?: FallbackModelOption | null | undefined;
+  hasCheckpoint?: boolean | undefined;
+  onContinueWithFallback?: ((fallback: FallbackModelOption) => void) | undefined;
+  onStayOnCurrentModel?: (() => void) | undefined;
+  onOpenProviderSettings?: (() => void) | undefined;
+  onRetryRun?: (() => void) | undefined;
+  onResumeRun?: (() => void) | undefined;
+  onDismiss?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [stayedOnCurrent, setStayedOnCurrent] = useState(false);
   if (!error) return null;
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
-  const variant = errorClass === "usage_limit" || chatGptLimit ? "warning" : "error";
+  const isLimitOrAuth = isProviderLimitOrAuthFailure({ error, errorClass, errorCode });
+  const variant =
+    errorClass === "usage_limit" || chatGptLimit || isLimitOrAuth ? "warning" : "error";
+  const modelLabel = currentModelName?.trim() || gt("Current model");
   return (
     <div className="pointer-events-auto mx-auto w-fit max-w-[min(48rem,calc(100%-2rem))] pt-3">
       <Alert variant={variant} surface="glass" controlAlignment="first-line" data-variant={variant}>
@@ -117,11 +139,45 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
                 </p>
               ) : null}
             </div>
+          ) : isLimitOrAuth ? (
+            <div className="space-y-1">
+              {stayedOnCurrent ? (
+                <p className="font-medium">
+                  <T>
+                    Staying on <Var>{modelLabel}</Var>. You can switch models anytime from the model
+                    picker.
+                  </T>
+                </p>
+              ) : fallbackModel ? (
+                <p className="font-medium">
+                  <T>
+                    <Var>{modelLabel}</Var> hit its limit. Continue on{" "}
+                    <Var>{fallbackModel.modelName}</Var>?
+                  </T>
+                </p>
+              ) : (
+                <p className="font-medium">
+                  <T>
+                    <Var>{modelLabel}</Var> hit its limit. No alternative model is configured.
+                  </T>
+                </p>
+              )}
+              {detailsOpen ? (
+                <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
+              ) : null}
+            </div>
           ) : (
-            <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
+            <div className="space-y-1">
+              <p className="font-medium">
+                <T>Run stopped unexpectedly</T>
+              </p>
+              {detailsOpen ? (
+                <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
+              ) : null}
+            </div>
           )}
         </AlertDescription>
-        {(chatGptLimit || onDismiss) && (
+        {(chatGptLimit || isLimitOrAuth || onRetryRun || onResumeRun || onDismiss) && (
           <AlertAction>
             {workspaceLimit ? (
               <Button variant="default" size="sm" onClick={copyAdminRequest}>
@@ -129,7 +185,49 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
               </Button>
             ) : chatGptLimit ? (
               <ChatGptUsageButton variant="default" size="sm" />
-            ) : null}
+            ) : isLimitOrAuth ? (
+              stayedOnCurrent ? null : fallbackModel && onContinueWithFallback ? (
+                <>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => onContinueWithFallback(fallbackModel)}
+                  >
+                    <T>Continue</T>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setStayedOnCurrent(true);
+                      onStayOnCurrentModel?.();
+                    }}
+                  >
+                    <T>Stay</T>
+                  </Button>
+                </>
+              ) : onOpenProviderSettings ? (
+                <Button variant="default" size="sm" onClick={onOpenProviderSettings}>
+                  <T>Provider settings</T>
+                </Button>
+              ) : null
+            ) : (
+              <>
+                {onRetryRun ? (
+                  <Button variant="default" size="sm" onClick={onRetryRun}>
+                    <T>Retry</T>
+                  </Button>
+                ) : null}
+                {hasCheckpoint && onResumeRun ? (
+                  <Button variant="outline" size="sm" onClick={onResumeRun}>
+                    <T>Resume</T>
+                  </Button>
+                ) : null}
+                <Button variant="ghost" size="sm" onClick={() => setDetailsOpen((open) => !open)}>
+                  {detailsOpen ? <T>Hide details</T> : <T>View details</T>}
+                </Button>
+              </>
+            )}
             {onDismiss ? (
               <Button
                 variant="ghost"

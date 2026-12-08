@@ -5,7 +5,11 @@ import {
   isRepositoryRootProject,
 } from "@deckcode/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@deckcode/client-runtime/state/shell";
-import { repositoryGroupingKeyOf, type EnvironmentId, type ServerConfig } from "@deckcode/contracts";
+import {
+  repositoryGroupingKeyOf,
+  type EnvironmentId,
+  type ServerConfig,
+} from "@deckcode/contracts";
 import { fileBasename } from "@deckcode/shared/path";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";

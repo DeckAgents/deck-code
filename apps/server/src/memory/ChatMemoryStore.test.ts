@@ -268,5 +268,63 @@ layer(ChatMemoryStore.layer.pipe(Layer.provide(Sqlite.layerMemory)), { buildPerT
         expect(rows.every((row) => row.deletedAt !== null)).toBe(true);
       }),
     );
+
+    it.effect("supersedes conflicting facts and moves the old fact to history", () =>
+      Effect.gen(function* () {
+        const storeValue = yield* ChatMemoryStore.ChatMemoryStore;
+        yield* storeValue.saveFacts({
+          projectId: NOTEBOOK_A,
+          threadId: THREAD_A,
+          sourceLabel: "chat: Intro",
+          facts: [{ text: "My name is Alex.", scope: "personal", kind: "profile", importance: 3 }],
+          now: NOW,
+        });
+        yield* storeValue.saveFacts({
+          projectId: NOTEBOOK_A,
+          threadId: THREAD_A,
+          sourceLabel: "chat: Correction",
+          facts: [{ text: "My name is Sam.", scope: "personal", kind: "profile", importance: 3 }],
+          now: NOW,
+        });
+        const active = yield* storeValue.listFacts({ now: NOW });
+        const history = yield* storeValue.listHistory(NOW);
+        expect(active.map((f) => f.text)).toEqual(["My name is Sam."]);
+        expect(history.map((f) => f.text)).toEqual(["My name is Alex."]);
+      }),
+    );
+
+    it.effect("promotes 3 taste signals to active learned fact and routes rules to Suggested", () =>
+      Effect.gen(function* () {
+        const storeValue = yield* ChatMemoryStore.ChatMemoryStore;
+        for (let i = 0; i < 3; i += 1) {
+          yield* storeValue.recordBehaviorSignal({
+            signalKey: "taste:no-shadows",
+            category: "taste",
+            scope: "personal",
+            ownerProjectId: null,
+            text: "Prefer flat cards without drop shadows",
+            evidence: "you removed shadows in 3 redesigns",
+            now: NOW,
+          });
+        }
+        yield* storeValue.recordBehaviorSignal({
+          signalKey: "rule:no-any",
+          category: "rule",
+          scope: "personal",
+          ownerProjectId: null,
+          text: "Never use TypeScript any",
+          evidence: "corrected in 1 review",
+          now: NOW,
+        });
+        const facts = yield* storeValue.listFacts({ now: NOW });
+        const suggestions = yield* storeValue.listSuggestions();
+        expect(
+          facts.some(
+            (f) => f.text === "Prefer flat cards without drop shadows" && f.source === "learned",
+          ),
+        ).toBe(true);
+        expect(suggestions.some((s) => s.text === "Never use TypeScript any")).toBe(true);
+      }),
+    );
   },
 );

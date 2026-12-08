@@ -577,7 +577,10 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
         ...backendChildEnvPatch(),
         ELECTRON_RUN_AS_NODE: "1",
         DECKCODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
-        DECKCODE_BUNDLED_SPEECH_DIR: environment.path.join(environment.resourcesPath, "speech-models"),
+        DECKCODE_BUNDLED_SPEECH_DIR: environment.path.join(
+          environment.resourcesPath,
+          "speech-models",
+        ),
         [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
       },
       extendEnv: true,

@@ -23,5 +23,17 @@ export function createGitEnvironmentAtoms<R, E>(
       onSettled: ({ environmentId, input }, registry) =>
         invalidateCachedVcsRefs(registry, { environmentId, cwd: input.cwd }),
     }),
+    draftChanges: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:git:draft-changes",
+      tag: WS_METHODS.gitDraftChanges,
+    }),
+    draftReleaseNotes: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:git:draft-release-notes",
+      tag: WS_METHODS.gitDraftReleaseNotes,
+    }),
+    predictConflicts: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:git:predict-conflicts",
+      tag: WS_METHODS.gitPredictConflicts,
+    }),
   };
 }

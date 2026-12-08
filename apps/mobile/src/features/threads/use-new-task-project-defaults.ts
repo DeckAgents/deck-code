@@ -53,7 +53,9 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   );
   const deckProjectFileData = deckProjectFileQuery.data as ProjectReadFileResult | null;
   const deckProjectFile =
-    deckProjectFileData === null || deckProjectFileData.exists === false || deckProjectFileData.truncated
+    deckProjectFileData === null ||
+    deckProjectFileData.exists === false ||
+    deckProjectFileData.truncated
       ? null
       : parseT3ProjectFile(deckProjectFileData.contents);
   const projectSettings = resolveProjectSettings(

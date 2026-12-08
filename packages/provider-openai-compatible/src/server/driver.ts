@@ -78,7 +78,9 @@ export const OpenAICompatibleDriver: ProviderDriver<
       yield* HostProcess.Environment,
     );
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
-    const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<OpenAICompatibleSettings>>({
+    const snapshot = yield* makeManagedServerProvider<
+      ProviderSnapshotSettings<OpenAICompatibleSettings>
+    >({
       resolveMaintenance: () => Effect.succeed({} as ProviderMaintenanceCapabilities),
       getSettings: snapshotSettings.getSettings,
       streamSettings: snapshotSettings.streamSettings,
@@ -130,7 +132,8 @@ export const OpenAICompatibleDriver: ProviderDriver<
         generateBranchName: () => unsupported("generateBranchName"),
         generateThreadTitle: () => unsupported("generateThreadTitle"),
         generateReviewGuide: () => unsupported("generateReviewGuide"),
-        generateTranscriptionPostProcessing: () => unsupported("generateTranscriptionPostProcessing"),
+        generateTranscriptionPostProcessing: () =>
+          unsupported("generateTranscriptionPostProcessing"),
       } as any;
     })();
 

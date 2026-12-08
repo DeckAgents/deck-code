@@ -64,9 +64,10 @@ export function tabClosed(state: ChatPanelState, documentId: string): ChatPanelS
   const active = next.activeDocumentId;
   return {
     ...next,
-    activeDocumentId: active !== null && !next.closedTabIds.includes(active)
-      ? active
-      : (lastOf(visibleTabIds(next)) ?? null),
+    activeDocumentId:
+      active !== null && !next.closedTabIds.includes(active)
+        ? active
+        : (lastOf(visibleTabIds(next)) ?? null),
   };
 }
 
@@ -99,7 +100,7 @@ export function chatStateWithDocuments(
   let next = state ?? {
     ...emptyChatPanelState,
     seenDocumentIds: documents.map((document) => document.documentId),
-    activeDocumentId: (documents.at(-1)?.documentId ?? null),
+    activeDocumentId: documents.at(-1)?.documentId ?? null,
   };
   for (const document of documents) {
     next = documentAppeared(next, document.documentId);

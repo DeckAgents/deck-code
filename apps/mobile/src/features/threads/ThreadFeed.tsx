@@ -119,7 +119,10 @@ import {
   renderCodexInlineDirectivesAsMarkdown,
   splitCodexArtifactTemplateMarkdown,
 } from "@deckcode/shared/codexMarkdownDirectives";
-import { CHAT_LIST_ANCHOR_OFFSET, resolveChatListAnchoredEndSpace } from "@deckcode/shared/chatList";
+import {
+  CHAT_LIST_ANCHOR_OFFSET,
+  resolveChatListAnchoredEndSpace,
+} from "@deckcode/shared/chatList";
 import { imageMimeType } from "@deckcode/shared/image";
 import { videoMimeType } from "@deckcode/shared/video";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";

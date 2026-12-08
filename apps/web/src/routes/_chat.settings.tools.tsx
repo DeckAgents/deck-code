@@ -1,7 +1,6 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { SearchProviderSettings } from "../components/settings/SearchProviderSettings";
 
 export const Route = createFileRoute("/_chat/settings/tools")({
-  beforeLoad: () => {
-    throw redirect({ to: "/settings/system" });
-  },
+  component: SearchProviderSettings,
 });

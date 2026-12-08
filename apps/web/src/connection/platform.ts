@@ -22,7 +22,10 @@ import {
 } from "@deckcode/client-runtime/connection";
 import { bootstrapRemoteBearerSession } from "@deckcode/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@deckcode/client-runtime/environment";
-import { managedRelayAccountChanges, managedRelaySessionAtom } from "@deckcode/client-runtime/relay";
+import {
+  managedRelayAccountChanges,
+  managedRelaySessionAtom,
+} from "@deckcode/client-runtime/relay";
 import { EnvironmentRpcRequestObserver } from "@deckcode/client-runtime/rpc";
 import {
   AuthStandardClientScopes,

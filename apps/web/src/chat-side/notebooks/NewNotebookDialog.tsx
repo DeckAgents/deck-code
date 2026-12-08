@@ -62,12 +62,7 @@ export function NewNotebookDialog({ pending, onCreate, onOpenChange }: NewNotebo
               <Button type="submit" size="sm" disabled={pending || trimmed.length === 0}>
                 {pending ? gt("Creating…") : gt("Create notebook")}
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => onOpenChange(false)}
-              >
+              <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
                 <T>Cancel</T>
               </Button>
             </div>

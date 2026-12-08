@@ -77,16 +77,22 @@ function assertPathAllowed(path: string): string {
 
 async function safeOpen(source: ImportSourceId, input: ImportSourceInput): Promise<SourceSnapshot> {
   const adapter = adapterFor(source);
-  const location =
-    input.kind === "path" ? assertPathAllowed(input.path) : undefined;
+  const location = input.kind === "path" ? assertPathAllowed(input.path) : undefined;
   try {
     return await adapter.open(location);
   } catch (cause) {
-    throw new ImportSourceUnavailableError({ source, reason: String(cause instanceof Error ? cause.message : cause) });
+    throw new ImportSourceUnavailableError({
+      source,
+      reason: String(cause instanceof Error ? cause.message : cause),
+    });
   }
 }
 
-function toCandidateThread(source: ImportSourceId, t: ImportedThread, alreadyImported: boolean): ImportCandidateThread {
+function toCandidateThread(
+  source: ImportSourceId,
+  t: ImportedThread,
+  alreadyImported: boolean,
+): ImportCandidateThread {
   return {
     externalId: t.externalId,
     ...(t.externalProjectId !== undefined ? { externalProjectId: t.externalProjectId } : {}),
@@ -97,7 +103,10 @@ function toCandidateThread(source: ImportSourceId, t: ImportedThread, alreadyImp
   };
 }
 
-function toCandidateProjects(source: ImportSourceId, snap: SourceSnapshot): ImportCandidateProject[] {
+function toCandidateProjects(
+  source: ImportSourceId,
+  snap: SourceSnapshot,
+): ImportCandidateProject[] {
   const kind = importSourceNotebookKind(source);
   return snap.projects.map((p: ImportedProject): ImportCandidateProject => ({
     externalId: p.externalId,
@@ -129,11 +138,20 @@ const make = Effect.gen(function* () {
             empty: !d.available,
           };
         } catch {
-          return { source: adapter.id, availability: "none" as const, projectCount: 0, threadCount: 0, empty: true };
+          return {
+            source: adapter.id,
+            availability: "none" as const,
+            projectCount: 0,
+            threadCount: 0,
+            empty: true,
+          };
         }
       }),
     );
-    return { detections, scannedAt: DateTime.formatIso(DateTime.nowUnsafe()) } satisfies ImportScanResult;
+    return {
+      detections,
+      scannedAt: DateTime.formatIso(DateTime.nowUnsafe()),
+    } satisfies ImportScanResult;
   });
 
   const preview = Effect.fn("ImportService.preview")(function* (input: ImportPreviewInput) {
@@ -156,18 +174,21 @@ const make = Effect.gen(function* () {
       catch: (cause) => toImportError(cause, input.input.kind === "path" ? input.input.path : ""),
     });
 
-    const modelSelection = input.modelSelection ?? (yield* snapshotImporter.defaultModelSelection());
+    const modelSelection =
+      input.modelSelection ?? (yield* snapshotImporter.defaultModelSelection());
 
     // filter selection
     const selection = input.selection;
-    const threads = selection === undefined
-      ? snap.threads
-      : snap.threads.filter((t) =>
-          selection.some((s) =>
-            s.externalId === t.externalId &&
-            (s.externalProjectId === undefined || s.externalProjectId === t.externalProjectId),
-          ),
-        );
+    const threads =
+      selection === undefined
+        ? snap.threads
+        : snap.threads.filter((t) =>
+            selection.some(
+              (s) =>
+                s.externalId === t.externalId &&
+                (s.externalProjectId === undefined || s.externalProjectId === t.externalProjectId),
+            ),
+          );
 
     // Resolve projects.
     const createdProjectIds: ProjectId[] = [];
@@ -192,20 +213,21 @@ const make = Effect.gen(function* () {
       const projectName = candidate?.name ?? IMPORT_SOURCE_LABELS[source];
       let projectId: ProjectId;
       if (kind === "chat") {
-        const created = yield* snapshotImporter.createChatNotebook(projectName).pipe(
-          Effect.catch(() => snapshotImporter.createScratchCodeProject(projectName)),
-        );
+        const created = yield* snapshotImporter
+          .createChatNotebook(projectName)
+          .pipe(Effect.catch(() => snapshotImporter.createScratchCodeProject(projectName)));
         projectId = created.projectId;
         createdProjectIds.push(projectId);
       } else {
         const root = candidate?.workspaceRoot;
-        const existing = root !== undefined ? yield* snapshotImporter.findProjectByWorkspaceRoot(root) : null;
+        const existing =
+          root !== undefined ? yield* snapshotImporter.findProjectByWorkspaceRoot(root) : null;
         if (existing != null) {
           projectId = existing.id;
         } else {
-          const created = yield* snapshotImporter.createScratchCodeProject(projectName).pipe(
-            Effect.catch(() => snapshotImporter.createChatNotebook(projectName)),
-          );
+          const created = yield* snapshotImporter
+            .createScratchCodeProject(projectName)
+            .pipe(Effect.catch(() => snapshotImporter.createChatNotebook(projectName)));
           projectId = created.projectId;
           createdProjectIds.push(projectId);
         }
@@ -228,18 +250,34 @@ const make = Effect.gen(function* () {
       const projectId = projectIdForThread.get(threadKey(thread)) ?? projectIdByExternal.get(key);
       if (projectId === undefined) {
         failedCount += 1;
-        outcomes.push({ externalId, status: "failed", reason: "no destination project", messageCount: thread.messages.length });
+        outcomes.push({
+          externalId,
+          status: "failed",
+          reason: "no destination project",
+          messageCount: thread.messages.length,
+        });
         continue;
       }
-      const result = yield* snapshotImporter.importSnapshotThread({
-        projectId,
-        thread,
-        modelSelection,
-        providerInstanceId,
-        workspaceMode: kind,
-        worktreePath: null,
-        branch: null,
-      }).pipe(Effect.catch((cause) => Effect.succeed({ threadId: importThreadId(source, externalId), status: "failed" as const, messageCount: 0, error: String(cause) })));
+      const result = yield* snapshotImporter
+        .importSnapshotThread({
+          projectId,
+          thread,
+          modelSelection,
+          providerInstanceId,
+          workspaceMode: kind,
+          worktreePath: null,
+          branch: null,
+        })
+        .pipe(
+          Effect.catch((cause) =>
+            Effect.succeed({
+              threadId: importThreadId(source, externalId),
+              status: "failed" as const,
+              messageCount: 0,
+              error: String(cause),
+            }),
+          ),
+        );
       const status = result.status;
       const outcome: ImportThreadOutcome = {
         externalId,

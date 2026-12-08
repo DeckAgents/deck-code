@@ -10,7 +10,17 @@ import { SKILL_CHIP_ICON_SVG } from "../composerInlineChip";
 import { ContextChipPopover } from "../contextChipParts";
 import { Button } from "../ui/button";
 import { PopoverClose } from "../ui/popover";
+import { ConnectorChipPopover, SlashCommandChipPopover } from "./ComposerDirectiveChips";
 import { ModelMentionChip } from "./ModelMentionChip";
+
+const SLASH_COMMAND_PREFIX_PATTERN = /^\/([a-zA-Z0-9:_-]+)(?=\s|$)/;
+const CONNECTOR_MENTION_PATTERN = /(?:^|(?<=\s))(Use ([^:\n]+):)(?=\s|$)/g;
+
+export function hasInlineDirectiveChip(text: string): boolean {
+  if (SLASH_COMMAND_PREFIX_PATTERN.test(text)) return true;
+  CONNECTOR_MENTION_PATTERN.lastIndex = 0;
+  return CONNECTOR_MENTION_PATTERN.test(text);
+}
 
 function SkillInlineText(props: {
   text: string;
@@ -45,6 +55,41 @@ function SkillInlineText(props: {
           instanceId={mention.instanceId}
           model={mention.model}
           source={mention.source}
+        />
+      ),
+    });
+  }
+  const slashMatch = SLASH_COMMAND_PREFIX_PATTERN.exec(props.text);
+  if (slashMatch) {
+    const command = slashMatch[1]!;
+    chips.push({
+      start: 0,
+      end: slashMatch[0].length,
+      node: (
+        <SlashCommandChipPopover
+          key={`0:slash:${command}`}
+          name={command}
+          description={null}
+          source={slashMatch[0]}
+        />
+      ),
+    });
+  }
+  for (const match of props.text.matchAll(CONNECTOR_MENTION_PATTERN)) {
+    const source = match[1]!;
+    const name = match[2]!.trim();
+    const start = match.index ?? 0;
+    if (!name) continue;
+    chips.push({
+      start,
+      end: start + source.length,
+      node: (
+        <ConnectorChipPopover
+          key={`${start}:connector:${name}`}
+          name={name}
+          logoUrl={null}
+          description={null}
+          source={source}
         />
       ),
     });

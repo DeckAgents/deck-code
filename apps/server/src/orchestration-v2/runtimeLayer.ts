@@ -47,6 +47,7 @@ import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
+import * as PostTurnCheckService from "./PostTurnCheckService.ts";
 import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryService.ts";
 import * as ProviderSwitchService from "./ProviderSwitchService.ts";
 import * as ProviderTurnControlService from "./ProviderTurnControlService.ts";
@@ -243,6 +244,16 @@ const layerCheckpointCaptureServiceProvided = CheckpointCaptureService.layer.pip
       IdAllocator.layer,
       ProjectionStore.layer,
       ThreadCommandExecutor.layer,
+    ),
+  ),
+);
+export const layerPostTurnCheckProvided = PostTurnCheckService.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      ProjectionStore.layer,
+      layerEventSink,
+      IdAllocator.layer,
+      layerCommandOutputHubProvided,
     ),
   ),
 );
@@ -462,6 +473,7 @@ export const layerProduction = Layer.mergeAll(
     Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectionStore.layer)),
   ),
   layer,
+  layerPostTurnCheckProvided,
   layerManagedProjectFoldersProvided,
   layerThreadLaunchProvided,
   layerScheduledTaskProvided,

@@ -1,7 +1,18 @@
 import type { ImportedMessage } from "@deckcode/contracts";
 
-import { buildThread, normalizeText, nowIso, readJsonFile, readTextFile, pathExists } from "../normalize.ts";
-import type { AdapterDetection, ImportSourceAdapter, SourceSnapshot } from "./ImportSourceAdapter.ts";
+import {
+  buildThread,
+  normalizeText,
+  nowIso,
+  readJsonFile,
+  readTextFile,
+  pathExists,
+} from "../normalize.ts";
+import type {
+  AdapterDetection,
+  ImportSourceAdapter,
+  SourceSnapshot,
+} from "./ImportSourceAdapter.ts";
 import { parseClaudeCodeJsonl } from "./claudeJsonl.ts";
 
 const SOURCE = "claude-cowork" as const;
@@ -52,14 +63,17 @@ async function findManifests(root: string): Promise<string[]> {
     for (const e of entries) {
       const full = path.join(dir, e.name);
       if (e.isDirectory()) await walk(full, depth + 1);
-      else if (e.isFile() && e.name.startsWith("local_") && e.name.endsWith(".json")) found.push(full);
+      else if (e.isFile() && e.name.startsWith("local_") && e.name.endsWith(".json"))
+        found.push(full);
     }
   }
   await walk(root, 0);
   return found;
 }
 
-async function findSpaces(root: string): Promise<Map<string, { name?: string; instructions?: string }>> {
+async function findSpaces(
+  root: string,
+): Promise<Map<string, { name?: string; instructions?: string }>> {
   const fs = await import("node:fs/promises");
   const path = await import("node:path");
   const map = new Map<string, { name?: string; instructions?: string }>();
@@ -76,13 +90,25 @@ async function findSpaces(root: string): Promise<Map<string, { name?: string; in
       if (e.isDirectory()) await walk(full, depth + 1);
       else if (e.name === "spaces.json") {
         const raw = await readJsonFile(full);
-        const list = Array.isArray(raw) ? raw : (raw as Record<string, unknown> | undefined)?.spaces;
+        const list = Array.isArray(raw)
+          ? raw
+          : (raw as Record<string, unknown> | undefined)?.spaces;
         if (Array.isArray(list)) {
           for (const s of list as Record<string, unknown>[]) {
             const id = String(s.id ?? s.spaceId ?? s.uuid ?? "");
             if (id === "") continue;
-            const name = typeof s.name === "string" ? s.name : typeof s.title === "string" ? s.title : undefined;
-            const instructions = typeof s.instructions === "string" ? s.instructions : typeof s.memory === "string" ? s.memory : undefined;
+            const name =
+              typeof s.name === "string"
+                ? s.name
+                : typeof s.title === "string"
+                  ? s.title
+                  : undefined;
+            const instructions =
+              typeof s.instructions === "string"
+                ? s.instructions
+                : typeof s.memory === "string"
+                  ? s.memory
+                  : undefined;
             const entry: { name?: string; instructions?: string } = {};
             if (name !== undefined) entry.name = name;
             if (instructions !== undefined) entry.instructions = instructions;
@@ -104,12 +130,23 @@ function firstString(obj: Record<string, unknown>, keys: string[]): string | und
   return undefined;
 }
 
-async function locateTranscript(manifest: Record<string, unknown>, manifestDir: string, projectsRoot: string): Promise<string | undefined> {
+async function locateTranscript(
+  manifest: Record<string, unknown>,
+  manifestDir: string,
+  projectsRoot: string,
+): Promise<string | undefined> {
   const path = await import("node:path");
   const fs = await import("node:fs/promises");
 
   // 1) explicit transcript fields in the manifest
-  const explicit = firstString(manifest, ["transcriptPath", "transcript", "jsonlPath", "historyPath", "sessionPath", "auditPath"]);
+  const explicit = firstString(manifest, [
+    "transcriptPath",
+    "transcript",
+    "jsonlPath",
+    "historyPath",
+    "sessionPath",
+    "auditPath",
+  ]);
   if (explicit) {
     const resolved = path.isAbsolute(explicit) ? explicit : path.resolve(manifestDir, explicit);
     if (await pathExists(resolved)) return resolved;
@@ -119,8 +156,20 @@ async function locateTranscript(manifest: Record<string, unknown>, manifestDir: 
   if (await pathExists(audit)) return audit;
 
   // 3) ~/.claude/projects/<cwd>/<uuid>.jsonl join
-  const uuid = firstString(manifest, ["sessionUuid", "uuid", "claudeSessionId", "sessionId", "id"])?.replace(/^local_/, "");
-  const cwd = firstString(manifest, ["cwd", "projectPath", "workspace", "folder", "workingDirectory"]);
+  const uuid = firstString(manifest, [
+    "sessionUuid",
+    "uuid",
+    "claudeSessionId",
+    "sessionId",
+    "id",
+  ])?.replace(/^local_/, "");
+  const cwd = firstString(manifest, [
+    "cwd",
+    "projectPath",
+    "workspace",
+    "folder",
+    "workingDirectory",
+  ]);
   if (uuid != null) {
     if (cwd != null) {
       const encoded = cwd.replace(/[\\/:.]/g, "-");
@@ -147,10 +196,15 @@ export const claudeCoworkAdapter: ImportSourceAdapter = {
     const roots = await findSessionRoots(await claudeAppRoots());
     if (roots.length === 0) return { available: false };
     const manifests = (await Promise.all(roots.map(findManifests))).flat();
-    return { available: true, location: roots[0], threadCountHint: manifests.length } as AdapterDetection & { threadCountHint?: number };
+    return {
+      available: true,
+      location: roots[0],
+      threadCountHint: manifests.length,
+    } as AdapterDetection & { threadCountHint?: number };
   },
   async open(location: string | undefined): Promise<SourceSnapshot> {
-    const roots = location !== undefined ? [location] : await findSessionRoots(await claudeAppRoots());
+    const roots =
+      location !== undefined ? [location] : await findSessionRoots(await claudeAppRoots());
     const projectsRoot = await claudeProjectsRoot();
     const threads = [];
 
@@ -169,22 +223,38 @@ export const claudeCoworkAdapter: ImportSourceAdapter = {
         }
         // fall back to any inline messages in the manifest
         if (messages.length === 0 && Array.isArray(manifest.messages)) {
-          messages = parseClaudeCodeJsonl((manifest.messages as unknown[]).map((m) => JSON.stringify(m)).join("\n"));
+          messages = parseClaudeCodeJsonl(
+            (manifest.messages as unknown[]).map((m) => JSON.stringify(m)).join("\n"),
+          );
         }
         if (messages.length === 0) continue; // transcript unavailable; skip
 
-        const sessionId = firstString(manifest, ["sessionUuid", "uuid", "id"])?.replace(/^local_/, "") ?? path.basename(manifestPath, ".json");
+        const sessionId =
+          firstString(manifest, ["sessionUuid", "uuid", "id"])?.replace(/^local_/, "") ??
+          path.basename(manifestPath, ".json");
         const spaceId = firstString(manifest, ["spaceId", "projectId", "spaceUuid"]);
-        const title = normalizeText(firstString(manifest, ["title", "name", "summary"])) || messages.find((m) => m.role === "user")?.text.split("\n")[0]?.slice(0, 80) || sessionId;
-        threads.push(buildThread({
-          source: SOURCE,
-          externalId: sessionId,
-          externalProjectId: spaceId ?? "cowork",
-          title,
-          createdAt: manifest.createdAt ?? manifest.created_at ?? messages[0]?.at,
-          updatedAt: manifest.updatedAt ?? manifest.updated_at ?? manifest.lastModified ?? messages[messages.length - 1]?.at,
-          messages,
-        }));
+        const title =
+          normalizeText(firstString(manifest, ["title", "name", "summary"])) ||
+          messages
+            .find((m) => m.role === "user")
+            ?.text.split("\n")[0]
+            ?.slice(0, 80) ||
+          sessionId;
+        threads.push(
+          buildThread({
+            source: SOURCE,
+            externalId: sessionId,
+            externalProjectId: spaceId ?? "cowork",
+            title,
+            createdAt: manifest.createdAt ?? manifest.created_at ?? messages[0]?.at,
+            updatedAt:
+              manifest.updatedAt ??
+              manifest.updated_at ??
+              manifest.lastModified ??
+              messages[messages.length - 1]?.at,
+            messages,
+          }),
+        );
       }
     }
 
@@ -201,7 +271,9 @@ export const claudeCoworkAdapter: ImportSourceAdapter = {
       source: SOURCE,
       externalId: key,
       name: spaces.get(key)?.name ?? (key === "cowork" ? "Cowork" : key),
-      ...(spaces.get(key)?.instructions !== undefined ? { instructions: spaces.get(key)!.instructions! } : {}),
+      ...(spaces.get(key)?.instructions !== undefined
+        ? { instructions: spaces.get(key)!.instructions! }
+        : {}),
       createdAt: now,
       updatedAt: now,
       threadCount: count,

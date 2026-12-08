@@ -102,15 +102,34 @@ function messageEvents(input: {
   };
   const turnItem: OrchestrationV2TurnItem =
     role === "user"
-      ? { ...common, createdBy: "user", creationSource: "server", type: "user_message", messageId, inputIntent: "turn_start", text: message.text, attachments: [] }
+      ? {
+          ...common,
+          createdBy: "user",
+          creationSource: "server",
+          type: "user_message",
+          messageId,
+          inputIntent: "turn_start",
+          text: message.text,
+          attachments: [],
+        }
       : { ...common, type: "assistant_message", messageId, text: message.text, streaming: false };
   return [
-    { id: EventId.make(`${IMPORT_EVENT_PREFIX}:message:${input.threadId}:${suffix}`), type: "message.updated", threadId: input.threadId, occurredAt: at, payload: conversation },
+    {
+      id: EventId.make(`${IMPORT_EVENT_PREFIX}:message:${input.threadId}:${suffix}`),
+      type: "message.updated",
+      threadId: input.threadId,
+      occurredAt: at,
+      payload: conversation,
+    },
     turnItemEvent(turnItem),
   ];
 }
 
-function historyTruncatedEvent(threadId: ThreadId, at: DateTime.Utc, omitted: number): OrchestrationV2DomainEvent {
+function historyTruncatedEvent(
+  threadId: ThreadId,
+  at: DateTime.Utc,
+  omitted: number,
+): OrchestrationV2DomainEvent {
   return {
     id: EventId.make(`${IMPORT_EVENT_PREFIX}:history-truncated:${threadId}`),
     type: "turn-item.updated",
@@ -158,14 +177,18 @@ const make = Effect.gen(function* () {
   const settingsService = yield* ServerSettings.ServerSettingsService;
 
   /** Create a chat notebook (kind="chat"). */
-  const createChatNotebook = Effect.fn("SnapshotImporter.createChatNotebook")(function* (title: string) {
+  const createChatNotebook = Effect.fn("SnapshotImporter.createChatNotebook")(function* (
+    title: string,
+  ) {
     return yield* managedFolders.createNotebook({ title });
   });
 
   /** Create a managed scratch code project. */
-  const createScratchCodeProject = Effect.fn("SnapshotImporter.createScratchCodeProject")(function* (name: string) {
-    return yield* managedFolders.createNamedProject({ name });
-  });
+  const createScratchCodeProject = Effect.fn("SnapshotImporter.createScratchCodeProject")(
+    function* (name: string) {
+      return yield* managedFolders.createNamedProject({ name });
+    },
+  );
 
   /** Default model selection for imported threads. */
   const defaultModelSelection = Effect.fn("SnapshotImporter.defaultModelSelection")(function* () {
@@ -173,25 +196,33 @@ const make = Effect.gen(function* () {
     if (settings.defaultModelSelection != null) return settings.defaultModelSelection;
     // first listed provider instance, default model
     const instances = yield* registry.list();
-    const instanceId = instances[0] ?? (("opencode" as unknown) as ProviderInstanceId);
+    const instanceId = instances[0] ?? ("opencode" as unknown as ProviderInstanceId);
     return { instanceId, model: DEFAULT_MODEL } satisfies ModelSelection;
   });
 
   /** Find an existing code project by workspace root, else null. */
-  const findProjectByWorkspaceRoot = Effect.fn("SnapshotImporter.findProjectByWorkspaceRoot")(function* (root: string) {
-    const found = yield* projects.getByWorkspaceRoot(root).pipe(Effect.orElseSucceed(Option.none));
-    return Option.isSome(found) ? found.value : null;
-  });
+  const findProjectByWorkspaceRoot = Effect.fn("SnapshotImporter.findProjectByWorkspaceRoot")(
+    function* (root: string) {
+      const found = yield* projects
+        .getByWorkspaceRoot(root)
+        .pipe(Effect.orElseSucceed(Option.none));
+      return Option.isSome(found) ? found.value : null;
+    },
+  );
 
   /** Write a run-less snapshot thread. Idempotent on deterministic thread id. */
-  const importSnapshotThread = Effect.fn("SnapshotImporter.importSnapshotThread")(function* (target: SnapshotImportTarget) {
+  const importSnapshotThread = Effect.fn("SnapshotImporter.importSnapshotThread")(function* (
+    target: SnapshotImportTarget,
+  ) {
     const { thread } = target;
     const threadId = importThreadId(thread.source, thread.externalId);
     const createdAt = dateTime(thread.createdAt);
     const updatedAt = dateTime(thread.updatedAt);
 
     // Idempotent: skip if unchanged and no runs.
-    const existing = yield* Effect.option(orchestrator.getThreadRecords(threadId, ["messages", "runs"]));
+    const existing = yield* Effect.option(
+      orchestrator.getThreadRecords(threadId, ["messages", "runs"]),
+    );
     if (existing._tag === "Some") {
       const stored = existing.value.messages;
       const runs = existing.value.runs;
@@ -241,8 +272,17 @@ const make = Effect.gen(function* () {
     };
 
     const events: OrchestrationV2DomainEvent[] = [
-      { id: EventId.make(`${IMPORT_EVENT_PREFIX}:thread:${threadId}:created`), type: "thread.created", threadId, providerInstanceId: target.providerInstanceId, occurredAt: createdAt, payload: appThread },
-      ...(thread.omittedMessageCount > 0 ? [historyTruncatedEvent(threadId, createdAt, thread.omittedMessageCount)] : []),
+      {
+        id: EventId.make(`${IMPORT_EVENT_PREFIX}:thread:${threadId}:created`),
+        type: "thread.created",
+        threadId,
+        providerInstanceId: target.providerInstanceId,
+        occurredAt: createdAt,
+        payload: appThread,
+      },
+      ...(thread.omittedMessageCount > 0
+        ? [historyTruncatedEvent(threadId, createdAt, thread.omittedMessageCount)]
+        : []),
       ...thread.messages.flatMap((message, index) =>
         messageEvents({
           threadId,
@@ -265,11 +305,18 @@ const make = Effect.gen(function* () {
     return { threadId, status: "imported" as const, messageCount: thread.messages.length };
   });
 
-  return { createChatNotebook, createScratchCodeProject, defaultModelSelection, findProjectByWorkspaceRoot, importSnapshotThread };
+  return {
+    createChatNotebook,
+    createScratchCodeProject,
+    defaultModelSelection,
+    findProjectByWorkspaceRoot,
+    importSnapshotThread,
+  };
 });
 
-export class SnapshotImporter extends Context.Service<SnapshotImporter, Effect.Success<typeof make>>()(
-  "deck/imports/SnapshotImporter",
-) {}
+export class SnapshotImporter extends Context.Service<
+  SnapshotImporter,
+  Effect.Success<typeof make>
+>()("deck/imports/SnapshotImporter") {}
 
 export const layer = Layer.effect(SnapshotImporter, make);

@@ -11,8 +11,8 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.0",
     "@deckcode/shared": "workspace:*",
+    "@fontsource-variable/inter": "^5.3.0",
     "astro": "^7.3.5",
     "sharp": "0.35.5"
   },

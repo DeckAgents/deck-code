@@ -248,7 +248,10 @@ const DECK_MCP_TOOLS: Readonly<Record<string, DeckMcpToolDefinition>> = {
     ["Hand off", "Handing off", "Handed off", "thread to a git worktree"],
     "worktree-handoff",
   ),
-  deck_worktree_status: tool(["Get", "Getting", "Got", "thread worktree status"], "worktree-status"),
+  deck_worktree_status: tool(
+    ["Get", "Getting", "Got", "thread worktree status"],
+    "worktree-status",
+  ),
   preview_status: tool(["Get", "Getting", "Got", "preview browser status"], "browser", "browser"),
   preview_open: tool(
     ["Open", "Opening", "Opened", "a page in the preview browser"],
@@ -377,7 +380,10 @@ const DECK_MCP_TOOLS: Readonly<Record<string, DeckMcpToolDefinition>> = {
     ["List", "Listing", "Listed", "pending questions"],
     "question-list",
   ),
-  deck_pending_request_read: tool(["Read", "Reading", "Read", "pending questions"], "question-read"),
+  deck_pending_request_read: tool(
+    ["Read", "Reading", "Read", "pending questions"],
+    "question-read",
+  ),
   deck_pending_request_respond: tool(
     ["Answer", "Answering", "Answered", "pending questions"],
     "question-respond",
@@ -386,7 +392,10 @@ const DECK_MCP_TOOLS: Readonly<Record<string, DeckMcpToolDefinition>> = {
     ["Read", "Reading", "Read", "thread configuration"],
     "thread-configuration",
   ),
-  deck_thread_configure: tool(["Use", "Using", "Used", "thread model settings"], "thread-configure"),
+  deck_thread_configure: tool(
+    ["Use", "Using", "Used", "thread model settings"],
+    "thread-configure",
+  ),
   deck_thread_transfer: tool(["Use", "Using", "Used", "thread transfers"], "thread-fork"),
   deck_thread_fork: tool(["Fork", "Forking", "Requested a fork of", "this thread"], "thread-fork"),
   deck_thread_merge_back: tool(
@@ -395,8 +404,14 @@ const DECK_MCP_TOOLS: Readonly<Record<string, DeckMcpToolDefinition>> = {
   ),
   deck_thread_search: tool(["Search", "Searching", "Searched", "thread content"], "thread-search"),
   deck_thread_transfers: tool(["Read", "Reading", "Read", "thread transfers"], "thread-transfers"),
-  deck_thread_organize: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
-  deck_thread_update: tool(["Update", "Updating", "Updated", "Deck thread metadata"], "thread-update"),
+  deck_thread_organize: tool(
+    ["Organize", "Organizing", "Organized", "a thread"],
+    "thread-organize",
+  ),
+  deck_thread_update: tool(
+    ["Update", "Updating", "Updated", "Deck thread metadata"],
+    "thread-update",
+  ),
   deck_worktree_list: tool(["List", "Listing", "Listed", "workspace branches"], "worktree-list"),
   deck_preview_list: tool(["List", "Listing", "Listed", "preview tabs"], "browser", "browser"),
   deck_preview_close: tool(["Close", "Closing", "Closed", "a preview tab"], "browser", "browser"),
@@ -422,10 +437,16 @@ const DECK_MCP_TOOLS: Readonly<Record<string, DeckMcpToolDefinition>> = {
   ),
   deck_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   deck_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
-  deck_thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
+  deck_thread_launch: tool(
+    ["Launch", "Launching", "Launched", "a project thread"],
+    "thread-create",
+  ),
   deck_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   deck_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
-  deck_project_create: tool(["Register", "Registering", "Registered", "a project"], "project-create"),
+  deck_project_create: tool(
+    ["Register", "Registering", "Registered", "a project"],
+    "project-create",
+  ),
   deck_project_update: tool(["Update", "Updating", "Updated", "a project"], "project-update"),
   deck_project_delete: tool(["Delete", "Deleting", "Deleted", "a project"], "project-delete"),
   deck_project_clone: tool(["Clone", "Cloning", "Cloned", "a repository"], "project-clone"),
@@ -514,9 +535,11 @@ const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefin
   deck_queue: (action) => `deck_queue_${action}`,
   deck_pending_request: (action) => `deck_pending_request_${action}`,
   deck_thread_transfer: (action) =>
-    ({ fork: "deck_thread_fork", merge_back: "deck_thread_merge_back", status: "deck_thread_transfers" })[
-      action
-    ],
+    ({
+      fork: "deck_thread_fork",
+      merge_back: "deck_thread_merge_back",
+      status: "deck_thread_transfers",
+    })[action],
 };
 
 /** Pass the call's input so an action tool resolves to the labels and summary of its action. */

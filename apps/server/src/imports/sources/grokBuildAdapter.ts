@@ -1,7 +1,20 @@
 import type { ImportedMessage } from "@deckcode/contracts";
 
-import { buildThread, normalizeText, nowIso, parseJsonl, readJsonFile, readTextFile, toIso, pathExists } from "../normalize.ts";
-import type { AdapterDetection, ImportSourceAdapter, SourceSnapshot } from "./ImportSourceAdapter.ts";
+import {
+  buildThread,
+  normalizeText,
+  nowIso,
+  parseJsonl,
+  readJsonFile,
+  readTextFile,
+  toIso,
+  pathExists,
+} from "../normalize.ts";
+import type {
+  AdapterDetection,
+  ImportSourceAdapter,
+  SourceSnapshot,
+} from "./ImportSourceAdapter.ts";
 
 const SOURCE = "grok-build" as const;
 
@@ -39,7 +52,7 @@ function recordText(rec: Record<string, unknown>): string {
   if (typeof rec.message === "string") return rec.message;
   if (Array.isArray(rec.content)) {
     return (rec.content as unknown[])
-      .map((p) => (typeof p === "string" ? p : (p as Record<string, unknown>)?.text ?? ""))
+      .map((p) => (typeof p === "string" ? p : ((p as Record<string, unknown>)?.text ?? "")))
       .filter(Boolean)
       .join("\n")
       .trim();
@@ -55,7 +68,12 @@ function recordText(rec: Record<string, unknown>): string {
 }
 
 function recordRole(rec: Record<string, unknown>): ImportedMessage["role"] | null {
-  const r = mapRole(rec.role ?? rec.type ?? rec.sender ?? (rec.update as Record<string, unknown> | undefined)?.sessionUpdate);
+  const r = mapRole(
+    rec.role ??
+      rec.type ??
+      rec.sender ??
+      (rec.update as Record<string, unknown> | undefined)?.sessionUpdate,
+  );
   return r;
 }
 
@@ -112,7 +130,9 @@ export const grokBuildAdapter: ImportSourceAdapter = {
     for (const dir of sessionDirs) {
       const chatPath = path.join(dir, "chat_history.jsonl");
       const updatesPath = path.join(dir, "updates.jsonl");
-      const summary = (await readJsonFile(path.join(dir, "summary.json"))) as Record<string, unknown> | undefined;
+      const summary = (await readJsonFile(path.join(dir, "summary.json"))) as
+        | Record<string, unknown>
+        | undefined;
       const rawText = (await readTextFile(chatPath)) ?? (await readTextFile(updatesPath)) ?? "";
       const records = parseJsonl(rawText) as Record<string, unknown>[];
       const messages: ImportedMessage[] = records.flatMap((rec): ImportedMessage[] => {
@@ -124,18 +144,23 @@ export const grokBuildAdapter: ImportSourceAdapter = {
         return [{ role, text, at }];
       });
       if (messages.length === 0) continue;
-      const sessionId = String(summary?.sessionId ?? summary?.session_id ?? summary?.id ?? path.basename(dir));
+      const sessionId = String(
+        summary?.sessionId ?? summary?.session_id ?? summary?.id ?? path.basename(dir),
+      );
       const cwd = typeof summary?.cwd === "string" ? summary.cwd : undefined;
-      const title = normalizeText(summary?.title ?? summary?.name ?? summary?.prompt ?? sessionId) || sessionId;
-      threads.push(buildThread({
-        source: SOURCE,
-        externalId: sessionId,
-        externalProjectId: cwd,
-        title,
-        createdAt: summary?.createdAt ?? summary?.created_at ?? messages[0]?.at,
-        updatedAt: summary?.updatedAt ?? summary?.updated_at ?? messages[messages.length - 1]?.at,
-        messages,
-      }));
+      const title =
+        normalizeText(summary?.title ?? summary?.name ?? summary?.prompt ?? sessionId) || sessionId;
+      threads.push(
+        buildThread({
+          source: SOURCE,
+          externalId: sessionId,
+          externalProjectId: cwd,
+          title,
+          createdAt: summary?.createdAt ?? summary?.created_at ?? messages[0]?.at,
+          updatedAt: summary?.updatedAt ?? summary?.updated_at ?? messages[messages.length - 1]?.at,
+          messages,
+        }),
+      );
     }
     // projects keyed by cwd
     const projMap = new Map<string, number>();

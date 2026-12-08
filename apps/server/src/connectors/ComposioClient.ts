@@ -210,17 +210,16 @@ export const ensureManagedAuthConfig = Effect.fn("ComposioClient.ensureManagedAu
     const active = (existing.items ?? []).find((item) => !item.is_disabled);
     if (active) return active.id;
 
-    const created = yield* requestJson<{ readonly id?: string; readonly auth_config?: { readonly id?: string } }>(
-      auth,
-      "/auth_configs",
-      {
-        method: "POST",
-        body: {
-          toolkit: { slug: toolkitSlug },
-          auth_config: { type: "use_composio_managed_auth" },
-        },
+    const created = yield* requestJson<{
+      readonly id?: string;
+      readonly auth_config?: { readonly id?: string };
+    }>(auth, "/auth_configs", {
+      method: "POST",
+      body: {
+        toolkit: { slug: toolkitSlug },
+        auth_config: { type: "use_composio_managed_auth" },
       },
-    );
+    });
     const id = created.id ?? created.auth_config?.id;
     if (!id) {
       return yield* new ComposioHttpError({

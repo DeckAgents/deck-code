@@ -67,7 +67,9 @@ export function useSortedProjectGroups(environmentLabelById: ReadonlyMap<Environ
   const { available, mode } = useChatSideMode();
   const showNotebooks = available && mode === "chat";
   const projects = showNotebooks
-    ? filterChatSideProjects(allProjects, true).filter((project) => !isDefaultChatContainer(project))
+    ? filterChatSideProjects(allProjects, true).filter(
+        (project) => !isDefaultChatContainer(project),
+      )
     : filterChatSideProjects(allProjects, false);
   const threads = useVisibleThreadShells();
   const projectOrder = useUiStateStore((store) => store.projectOrder);

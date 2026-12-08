@@ -19,7 +19,11 @@ import {
   threadSearchMatchKey,
   threadSearchSubject,
 } from "@deckcode/client-runtime/state/thread-search";
-import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@deckcode/shared/paletteSearch";
+import {
+  foldSearchQuery,
+  rankSearchItems,
+  scoreThreadSearch,
+} from "@deckcode/shared/paletteSearch";
 import {
   createInboxReturnTracker,
   isThreadWorking,

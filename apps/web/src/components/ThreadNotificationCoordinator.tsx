@@ -196,7 +196,10 @@ export function startThreadNotifications(
             toastManager.close(toastId);
             const project = registry
               .get(environmentProjects.projectsAtom)
-              .find((candidate) => candidate.environmentId === environmentId && candidate.id === thread.projectId);
+              .find(
+                (candidate) =>
+                  candidate.environmentId === environmentId && candidate.id === thread.projectId,
+              );
             chatSideModeStore.set(project?.kind === "chat" ? "chat" : "code");
             void router.navigate({
               to: "/$environmentId/$threadId",
@@ -230,7 +233,10 @@ export function startThreadNotifications(
         void window.desktopBridge?.revealWindow().catch(() => undefined);
         const project = registry
           .get(environmentProjects.projectsAtom)
-          .find((candidate) => candidate.environmentId === environmentId && candidate.id === thread.projectId);
+          .find(
+            (candidate) =>
+              candidate.environmentId === environmentId && candidate.id === thread.projectId,
+          );
         chatSideModeStore.set(project?.kind === "chat" ? "chat" : "code");
         void router.navigate({
           to: "/$environmentId/$threadId",

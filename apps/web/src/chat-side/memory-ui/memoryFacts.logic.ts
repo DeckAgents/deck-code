@@ -1,4 +1,4 @@
-import type { MemoryFactView } from "@deckcode/contracts";
+import type { MemoryCategory, MemoryFactView } from "@deckcode/contracts";
 import { msg } from "gt-react";
 
 import { m } from "../../i18n/messages";
@@ -90,6 +90,32 @@ export function groupWorkMemoryFacts(
 /** `learned in <source> · <date>`, the spec's per-line provenance label. */
 export function memoryFactProvenance(fact: MemoryFactView, learnedOn: string): string {
   return `learned in ${fact.sourceLabel} · ${learnedOn}`;
+}
+
+export const MEMORY_CATEGORY_ORDER: ReadonlyArray<MemoryCategory> = [
+  "about_me",
+  "taste",
+  "rule",
+  "project",
+  "person",
+  "goal",
+];
+
+export function groupFactsByCategory(
+  facts: ReadonlyArray<MemoryFactView>,
+): ReadonlyArray<{ readonly category: MemoryCategory; readonly facts: MemoryFactView[] }> {
+  const buckets = new Map<MemoryCategory, MemoryFactView[]>();
+  for (const category of MEMORY_CATEGORY_ORDER) {
+    buckets.set(category, []);
+  }
+  for (const fact of facts) {
+    const bucket = buckets.get(fact.category) ?? buckets.get("about_me")!;
+    bucket.push(fact);
+  }
+  return MEMORY_CATEGORY_ORDER.map((category) => ({
+    category,
+    facts: buckets.get(category) ?? [],
+  })).filter((group) => group.facts.length > 0);
 }
 
 /** "Jan 12, 2026"-style dates; UTC so a stored instant reads the same everywhere. */

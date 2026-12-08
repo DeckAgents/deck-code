@@ -116,6 +116,7 @@ import { serverEnvironment } from "~/state/server";
 import { sourceControlEnvironment } from "~/state/sourceControl";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { gitEnvironment } from "~/state/git";
 import { vcsActionManager, vcsEnvironment, vcsStatusRevalidation } from "~/state/vcs";
 import { randomUUID } from "~/lib/utils";
 import { resolvePathLinkTarget } from "@deckcode/shared/fileLinks";
@@ -194,6 +195,8 @@ interface PendingDefaultBranchAction {
 interface RunGitActionWithToastInput {
   action: GitStackedAction;
   commitMessage?: string;
+  prTitle?: string;
+  prBody?: string;
   onConfirmed?: () => void;
   skipDefaultBranchPrompt?: boolean;
   statusOverride?: VcsStatusResult | null;
@@ -1026,7 +1029,11 @@ function CheckoutGitActionsControl({
   const threadToastData = activeThreadRef ? { threadRef: activeThreadRef } : undefined;
   const canCreateFeatureBranch = canWriteSourceControl && (branchFollower?.canFollow() ?? true);
   const [isCommitDialogOpen, setIsCommitDialogOpen] = useState(false);
+  const [dialogMode, setDialogMode] = useState<"commit" | "create_pr">("commit");
   const [dialogCommitMessage, setDialogCommitMessage] = useState("");
+  const [dialogPrTitle, setDialogPrTitle] = useState("");
+  const [dialogPrBody, setDialogPrBody] = useState("");
+  const [isDraftingDialog, setIsDraftingDialog] = useState(false);
   const [excludedFiles, setExcludedFiles] = useState<ReadonlySet<string>>(new Set());
   const [featureCommitSelection, setFeatureCommitSelection] = useState<{
     readonly createdBranch: string | null;
@@ -1136,6 +1143,48 @@ function CheckoutGitActionsControl({
   const initAction = useVcsInitAction(sourceControlScope);
   const runImmediateGitAction = useGitStackedAction(sourceControlScope);
   const pullAction = useVcsPullAction(sourceControlScope);
+  const draftChanges = useAtomCommand(gitEnvironment.draftChanges);
+
+  useEffect(() => {
+    if (!isCommitDialogOpen || activeEnvironmentId === null || gitCwd === null) return;
+    let cancelled = false;
+    setIsDraftingDialog(true);
+    void draftChanges({
+      environmentId: activeEnvironmentId,
+      input: {
+        cwd: gitCwd,
+        includePr: dialogMode === "create_pr",
+        ...(owner?.threadId ? { threadId: owner.threadId } : {}),
+        ...(owner?.projectId ? { projectId: owner.projectId } : {}),
+      },
+    }).then((result) => {
+      if (cancelled) return;
+      setIsDraftingDialog(false);
+      if (result._tag === "Success") {
+        if (dialogMode === "commit") {
+          setDialogCommitMessage((current) => current || result.value.commitMessage);
+        } else {
+          if (result.value.prTitle) {
+            setDialogPrTitle((current) => current || result.value.prTitle || "");
+          }
+          if (result.value.prBody !== undefined) {
+            setDialogPrBody((current) => current || result.value.prBody || "");
+          }
+        }
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeEnvironmentId,
+    dialogMode,
+    draftChanges,
+    gitCwd,
+    isCommitDialogOpen,
+    owner?.projectId,
+    owner?.threadId,
+  ]);
   const isGitActionRunning = useSourceControlActionRunning(
     sourceControlScope,
     RUNNING_SOURCE_CONTROL_ACTIONS,
@@ -1203,6 +1252,8 @@ function CheckoutGitActionsControl({
   async function runGitActionWithToast({
     action,
     commitMessage,
+    prTitle,
+    prBody,
     onConfirmed,
     skipDefaultBranchPrompt = false,
     statusOverride,
@@ -1260,6 +1311,8 @@ function CheckoutGitActionsControl({
       actionId,
       action,
       ...(commitMessage ? { commitMessage } : {}),
+      ...(prTitle ? { prTitle } : {}),
+      ...(prBody !== undefined ? { prBody } : {}),
       ...(featureBranch ? { featureBranch } : {}),
       ...(filePaths ? { filePaths } : {}),
       ...(owner?.threadId ? { threadId: owner.threadId } : {}),
@@ -1335,6 +1388,20 @@ function CheckoutGitActionsControl({
 
   const runDialogAction = async (featureBranch: boolean) => {
     if (!isCommitDialogOpen) return;
+    if (dialogMode === "create_pr") {
+      const prTitle = dialogPrTitle.trim();
+      const prBody = dialogPrBody;
+      setIsCommitDialogOpen(false);
+      setDialogPrTitle("");
+      setDialogPrBody("");
+      setIsEditingFiles(false);
+      await runGitActionWithToast({
+        action: "create_pr",
+        ...(prTitle ? { prTitle } : {}),
+        prBody,
+      });
+      return;
+    }
     const commitMessage = dialogCommitMessage.trim();
 
     setIsCommitDialogOpen(false);
@@ -1421,9 +1488,14 @@ function CheckoutGitActionsControl({
       return;
     }
     if (item.dialogAction === "create_pr") {
-      void runGitActionWithToast({ action: "create_pr" });
+      setDialogMode("create_pr");
+      setDialogPrTitle("");
+      setDialogPrBody("");
+      setIsEditingFiles(false);
+      setIsCommitDialogOpen(true);
       return;
     }
+    setDialogMode("commit");
     setIsEditingFiles(false);
     setIsCommitDialogOpen(true);
   };
@@ -1947,17 +2019,55 @@ function CheckoutGitActionsControl({
                 )}
               </div>
             </div>
-            <div className="space-y-1">
-              <p className="text-sm font-medium">
-                <T>Commit message (optional)</T>
-              </p>
-              <Textarea
-                value={dialogCommitMessage}
-                onChange={(event) => setDialogCommitMessage(event.target.value)}
-                placeholder={gt("Leave empty to auto-generate")}
-                size="sm"
-              />
-            </div>
+            {dialogMode === "create_pr" ? (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">
+                    <T>Pull request title</T>
+                  </p>
+                  <Input
+                    value={dialogPrTitle}
+                    onChange={(event) => setDialogPrTitle(event.target.value)}
+                    placeholder={
+                      isDraftingDialog ? gt("Drafting title from diff…") : gt("Pull request title")
+                    }
+                    size="sm"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">
+                    <T>Description</T>
+                  </p>
+                  <Textarea
+                    value={dialogPrBody}
+                    onChange={(event) => setDialogPrBody(event.target.value)}
+                    placeholder={
+                      isDraftingDialog
+                        ? gt("Drafting description from diff…")
+                        : gt("Describe your changes")
+                    }
+                    size="sm"
+                    rows={5}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  <T>Commit message (optional)</T>
+                </p>
+                <Textarea
+                  value={dialogCommitMessage}
+                  onChange={(event) => setDialogCommitMessage(event.target.value)}
+                  placeholder={
+                    isDraftingDialog
+                      ? gt("Drafting commit message from diff…")
+                      : gt("Leave empty to auto-generate")
+                  }
+                  size="sm"
+                />
+              </div>
+            )}
           </DialogPanel>
           <DialogFooter variant="bare">
             <Button
@@ -1966,27 +2076,41 @@ function CheckoutGitActionsControl({
               onClick={() => {
                 setIsCommitDialogOpen(false);
                 setDialogCommitMessage("");
+                setDialogPrTitle("");
+                setDialogPrBody("");
                 setExcludedFiles(new Set());
                 setIsEditingFiles(false);
               }}
             >
               <T>Cancel</T>
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!canCreateFeatureBranch || noneSelected}
-              onClick={() => void runDialogAction(true)}
-            >
-              <T>Commit on new branch</T>
-            </Button>
-            <Button
-              size="sm"
-              disabled={!canWriteSourceControl || noneSelected}
-              onClick={() => void runDialogAction(false)}
-            >
-              <T context="verb">Commit</T>
-            </Button>
+            {dialogMode === "create_pr" ? (
+              <Button
+                size="sm"
+                disabled={!canWriteSourceControl}
+                onClick={() => void runDialogAction(false)}
+              >
+                <T>Create PR</T>
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!canCreateFeatureBranch || noneSelected}
+                  onClick={() => void runDialogAction(true)}
+                >
+                  <T>Commit on new branch</T>
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={!canWriteSourceControl || noneSelected}
+                  onClick={() => void runDialogAction(false)}
+                >
+                  <T context="verb">Commit</T>
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogPopup>
       </Dialog>

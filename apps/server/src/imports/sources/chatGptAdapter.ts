@@ -1,7 +1,11 @@
 import type { ImportedMessage, ImportedProject } from "@deckcode/contracts";
 
 import { buildThread, normalizeText, nowIso, toIso, type ThreadBuildInput } from "../normalize.ts";
-import type { AdapterDetection, ImportSourceAdapter, SourceSnapshot } from "./ImportSourceAdapter.ts";
+import type {
+  AdapterDetection,
+  ImportSourceAdapter,
+  SourceSnapshot,
+} from "./ImportSourceAdapter.ts";
 import { isZip, readZipEntriesJson, readZipEntryJson } from "./zip.ts";
 
 const SOURCE = "chatgpt" as const;
@@ -25,9 +29,11 @@ function messageText(message: Record<string, unknown>): string {
   if (typeof content === "string") return content;
   if (typeof content === "object") {
     const obj = content as Record<string, unknown>;
-    if (Array.isArray(obj.parts)) return obj.parts.map(partToText).filter(Boolean).join("\n").trim();
+    if (Array.isArray(obj.parts))
+      return obj.parts.map(partToText).filter(Boolean).join("\n").trim();
     if (typeof obj.text === "string") return obj.text;
-    if (Array.isArray(content)) return (content as unknown[]).map(partToText).filter(Boolean).join("\n").trim();
+    if (Array.isArray(content))
+      return (content as unknown[]).map(partToText).filter(Boolean).join("\n").trim();
   }
   return "";
 }
@@ -48,7 +54,9 @@ function mapRole(role: unknown): ImportedMessage["role"] | null {
 
 /** Flatten ChatGPT's `mapping` tree along `current_node` → root (displayed branch). */
 function flattenMapping(conv: Record<string, unknown>): ImportedMessage[] {
-  const mapping = conv.mapping as Record<string, { message?: unknown; parent?: unknown }> | undefined;
+  const mapping = conv.mapping as
+    | Record<string, { message?: unknown; parent?: unknown }>
+    | undefined;
   if (mapping == null) return [];
 
   const orderedIds: string[] = [];
@@ -69,7 +77,11 @@ function flattenMapping(conv: Record<string, unknown>): ImportedMessage[] {
     const node = mapping[id];
     const msg = node?.message as Record<string, unknown> | null | undefined;
     if (msg == null) continue;
-    if ((msg.metadata as Record<string, unknown> | undefined)?.is_visually_hidden_from_conversation === true) continue;
+    if (
+      (msg.metadata as Record<string, unknown> | undefined)
+        ?.is_visually_hidden_from_conversation === true
+    )
+      continue;
     const role = mapRole((msg.author as Record<string, unknown> | undefined)?.role);
     if (role == null) continue;
     const text = normalizeText(messageText(msg));
@@ -100,7 +112,9 @@ function conversationToThread(conv: Record<string, unknown>): ThreadBuildInput |
 
 async function readConversations(location: string): Promise<Record<string, unknown>[]> {
   if (await isZip(location)) {
-    const entries = await readZipEntriesJson(location, (n) => n.toLowerCase().endsWith("conversations.json"));
+    const entries = await readZipEntriesJson(location, (n) =>
+      n.toLowerCase().endsWith("conversations.json"),
+    );
     const flat: Record<string, unknown>[] = [];
     for (const e of entries) if (Array.isArray(e)) flat.push(...(e as Record<string, unknown>[]));
     return flat;
@@ -135,16 +149,18 @@ async function readProjects(location: string): Promise<ImportedProject[]> {
     const id = String(p.id ?? p.project_id ?? p.uuid ?? "");
     if (id === "") return [];
     const name = normalizeText(p.name ?? p.title) || "Project";
-    return [{
-      source: SOURCE,
-      externalId: id,
-      name,
-      ...(typeof p.instructions === "string" ? { instructions: p.instructions } : {}),
-      ...(typeof p.description === "string" ? { instructions: p.description } : {}),
-      createdAt: toIso(p.created_at, now),
-      updatedAt: toIso(p.updated_at, now),
-      threadCount: 0,
-    }];
+    return [
+      {
+        source: SOURCE,
+        externalId: id,
+        name,
+        ...(typeof p.instructions === "string" ? { instructions: p.instructions } : {}),
+        ...(typeof p.description === "string" ? { instructions: p.description } : {}),
+        createdAt: toIso(p.created_at, now),
+        updatedAt: toIso(p.updated_at, now),
+        threadCount: 0,
+      },
+    ];
   });
 }
 
@@ -167,9 +183,13 @@ export const chatGptAdapter: ImportSourceAdapter = {
     // Fill project thread counts.
     const counts = new Map<string, number>();
     for (const t of threads) {
-      if (t.externalProjectId !== undefined) counts.set(t.externalProjectId, (counts.get(t.externalProjectId) ?? 0) + 1);
+      if (t.externalProjectId !== undefined)
+        counts.set(t.externalProjectId, (counts.get(t.externalProjectId) ?? 0) + 1);
     }
-    const finalProjects = projects.map((p) => ({ ...p, threadCount: counts.get(p.externalId) ?? 0 }));
+    const finalProjects = projects.map((p) => ({
+      ...p,
+      threadCount: counts.get(p.externalId) ?? 0,
+    }));
     return { source: SOURCE, projects: finalProjects, threads };
   },
 };

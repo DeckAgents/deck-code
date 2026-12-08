@@ -1,4 +1,5 @@
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
+import { assembleCacheFriendlyPromptContext } from "@deckcode/provider-core/server/promptContextOrder";
 import { modelSelectionsEqual } from "@deckcode/shared/model";
 import { projectComposerContextForProvider } from "@deckcode/shared/composerContextReferences";
 import { expandAssistantCitationsForProvider } from "@deckcode/shared/assistantCitations";
@@ -37,6 +38,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
+import { retryTransientEffect } from "./transientRetry.ts";
 import {
   CLAUDE_PROVIDER,
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
@@ -1362,14 +1364,10 @@ export const layer: Layer.Layer<
       const projectKind =
         projection.thread.workspaceMode === "chat"
           ? ("chat" as const)
-          : yield* projects
-              .getById(projection.thread.projectId, { includeDeleted: true })
-              .pipe(
-                Effect.map((project) =>
-                  normalizeProjectKind(Option.getOrUndefined(project)?.kind),
-                ),
-                Effect.orElseSucceed(() => "code" as const),
-              );
+          : yield* projects.getById(projection.thread.projectId, { includeDeleted: true }).pipe(
+              Effect.map((project) => normalizeProjectKind(Option.getOrUndefined(project)?.kind)),
+              Effect.orElseSucceed(() => "code" as const),
+            );
       // Chat-mode turns carry a warm, plain-language persona preamble; code turns stay empty.
       const chatPersonaContext = buildTurnPromptPreamble({
         projectKind,
@@ -2433,16 +2431,11 @@ export const layer: Layer.Layer<
             ),
             ...(sideChatContext === "" || sideChatHandoff === undefined ? [] : [sideChatHandoff]),
           ];
-          const context = [
-            compact ? "" : chatPersonaContext,
-            delivery.context,
-            compact ? "" : memoryContext,
-            compact ? "" : chatMemoryContext,
-            sideChatContext,
-            restartNote,
-          ]
-            .filter((part) => part !== "")
-            .join("\n\n");
+          const context = assembleCacheFriendlyPromptContext({
+            system: compact ? "" : chatPersonaContext,
+            memory: compact ? undefined : [memoryContext, chatMemoryContext],
+            conversation: [delivery.context, sideChatContext, restartNote],
+          });
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
           const startInput = noteContinuation ? promptedInput : turnInput;
           const { resume: _resume, ...contextInput } = startInput;
@@ -2462,7 +2455,11 @@ export const layer: Layer.Layer<
           const text = slashCommand ? userText : withInlineContext(context, requestText);
           const operation =
             turnInput.resume && !prompted
-              ? (session.resumeTurn?.({ ...resumeInput, messageId: resumeMessage.messageId }) ??
+              ? (session.resumeTurn?.({
+                  ...resumeInput,
+                  projectKind,
+                  messageId: resumeMessage.messageId,
+                }) ??
                 Effect.fail(
                   new ProviderAdapter.ProviderResumeUnsupportedError({
                     driver: session.driver,
@@ -2471,6 +2468,7 @@ export const layer: Layer.Layer<
                 ))
               : start({
                   ...(prompted ? contextInput : startInput),
+                  projectKind,
                   message: {
                     ...turnInput.message,
                     text,
@@ -2482,7 +2480,7 @@ export const layer: Layer.Layer<
                     ? {}
                     : { inlineContextLength: text.length - userText.length }),
                 });
-          yield* operation.pipe(
+          yield* retryTransientEffect(operation, { maxRetries: 3, baseDelayMs: 1_000 }).pipe(
             // Clear pending handoff markers for refused prompts so the next turn retains the native session.
             Effect.tapError((error) =>
               refusedBeforePrompt(error)

@@ -36,7 +36,9 @@ describe("ArtifactIndexer", () => {
     expect(shouldIndexArtifact({ filePath: "guide.markdown", sourceMode: "chat" })).toBe("md");
 
     expect(shouldIndexArtifact({ filePath: "README.md", sourceMode: "code" })).toBeNull();
-    expect(shouldIndexArtifact({ filePath: "docs/design.markdown", sourceMode: "code" })).toBeNull();
+    expect(
+      shouldIndexArtifact({ filePath: "docs/design.markdown", sourceMode: "code" }),
+    ).toBeNull();
   });
 
   it("indexes all non-Markdown document formats in BOTH Chat and Code modes", () => {

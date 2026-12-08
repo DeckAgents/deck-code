@@ -1,6 +1,7 @@
 import { useGT } from "gt-react";
 import {
   CpuIcon,
+  GlobeIcon,
   MessageSquareIcon,
   Minimize2Icon,
   PlugIcon,
@@ -12,7 +13,7 @@ import {
 import { ContextChipPopover } from "../contextChipParts";
 
 export function SlashCommandIcon(props: { name: string; className?: string }) {
-  switch (props.name) {
+  switch (props.name.replace(/^\//, "").toLowerCase()) {
     case "goal":
       return <TimerIcon aria-hidden="true" className={props.className} />;
     case "model":
@@ -24,6 +25,8 @@ export function SlashCommandIcon(props: { name: string; className?: string }) {
       return <MessageSquareIcon aria-hidden="true" className={props.className} />;
     case "compact":
       return <Minimize2Icon aria-hidden="true" className={props.className} />;
+    case "research":
+      return <GlobeIcon aria-hidden="true" className={props.className} />;
     default:
       return <TerminalIcon aria-hidden="true" className={props.className} />;
   }

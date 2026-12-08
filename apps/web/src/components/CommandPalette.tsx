@@ -73,6 +73,7 @@ import {
   FolderIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
+  DownloadIcon,
   LinkIcon,
   MessageSquareIcon,
   MoonIcon,
@@ -1876,6 +1877,17 @@ function OpenCommandPaletteDialog(props: {
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/settings" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:import-conversations",
+    searchTerms: ["import", "conversations", "history", "migrate", "claude", "chatgpt", "codex"],
+    title: gt("Import conversations"),
+    icon: <DownloadIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/settings/import" });
     },
   });
 

@@ -25,7 +25,7 @@ import {
   UserRoundIcon,
   type LucideIcon,
 } from "lucide-react";
-import { msg, useGT, useMessages } from "gt-react";
+import { T, msg, useGT, useMessages } from "gt-react";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
@@ -50,6 +50,7 @@ export type ComposerCommandItem =
       searchTarget: ComposerPathSearchTarget;
       label: string;
       description: string;
+      related?: boolean;
     }
   | {
       id: string;
@@ -333,6 +334,11 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
                   ? props.item.command.name
                   : props.item.label}
         </span>
+        {props.item.type === "path" && props.item.related ? (
+          <span className="shrink-0 rounded bg-muted px-1 py-0.25 text-3xs text-muted-foreground">
+            <T>related</T>
+          </span>
+        ) : null}
         <Tooltip open={descriptionTruncated && !props.descriptionDismissed}>
           <TooltipTrigger
             tabIndex={-1}

@@ -323,6 +323,7 @@ import {
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { ComposerControlsBar } from "./ComposerControlsBar";
+import { computeContextEstimate, type ContextEstimate } from "./composerContextEstimate.logic";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
 import { useFreshSessionArmed } from "./freshSessionArms";
@@ -466,6 +467,8 @@ export interface ChatComposerProps {
   reportedModelSelection?: ModelSelection | null;
   activeProjectId: ProjectId | null;
   projectName?: string | undefined;
+  contextWindow?: { readonly usedTokens: number | null; readonly maxTokens: number | null } | null;
+  memoryFactCount?: number;
 
   compactThreadUnavailable: boolean;
   compactDisabled: boolean;
@@ -1169,6 +1172,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [_isComposerFooterCompact, setIsComposerFooterCompact] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
+  const isResearchMode = /^\/research(?:\s+|$)/i.test(prompt);
+  const toggleResearchMode = () => {
+    const currentPrompt = promptRef.current;
+    const match = currentPrompt.match(/^\/research(?:\s+|$)/i);
+    if (match) {
+      applyPromptReplacementStable(0, match[0].length, "", {
+        expectedText: match[0],
+      });
+    } else {
+      applyPromptReplacementStable(0, 0, "/research ");
+    }
+  };
   const isMobileViewport = useMediaQuery("max-sm");
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const [isComposerFocused, setIsComposerFocused] = useState(false);
@@ -1308,6 +1323,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
 
   const composerDirectiveSlashCommands = [
+    {
+      name: "research",
+      description: gt("Research deeply before answering"),
+    },
     ...(props.sideChatAvailable === true
       ? [
           {
@@ -2207,6 +2226,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (applied) setComposerHighlightedItemId(null);
         return;
       }
+      if (item.command === "research") {
+        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "/research ", {
+          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+        });
+        if (applied) setComposerHighlightedItemId(null);
+        return;
+      }
       return;
     }
     if (item.type === "provider-slash-command") {
@@ -2792,6 +2818,46 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : composerControlsCollapsed
       ? 0
       : expandedControlsIconOnlyBlockCount;
+  const rawContextEstimate = computeContextEstimate({
+    reportedUsedTokens: props.contextWindow?.usedTokens ?? null,
+    reportedMaxTokens: props.contextWindow?.maxTokens ?? null,
+    promptChars: prompt.length,
+    messageCount: promptHistoryEntries.length,
+    attachedImageCount: composerImages.length,
+    attachedFilesBytes: composerFiles.map((file) => file.sizeBytes ?? 1_000),
+    mentionedCount:
+      composerThreadContexts.length +
+      composerTerminalContexts.length +
+      composerReviewComments.length +
+      composerPreviewAnnotations.length +
+      composerEnvironmentContexts.length,
+    hasProject: activeProjectId !== null,
+    memoryFactCount: props.memoryFactCount ?? 0,
+    hasTools: conversation.engineApprovals,
+  });
+  const [debouncedContextEstimate, setDebouncedContextEstimate] =
+    useState<ContextEstimate>(rawContextEstimate);
+  // oxlint-disable-next-line deckcode/no-unreasoned-state-sync -- debounces live context usage calculation as the user types or attaches files
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedContextEstimate(rawContextEstimate);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [rawContextEstimate]);
+
+  const clearAttachedFilesStable = useStableCallback(() => {
+    for (const image of composerImages) {
+      removeComposerImageFromDraft(image.id);
+    }
+    for (const file of composerFiles) {
+      removeComposerFileFromDraft(file.id);
+    }
+  });
+  const clearMentionedFilesStable = useStableCallback(() => {
+    setComposerDraftThreadContexts(composerDraftTarget, []);
+    setComposerDraftEnvironmentContexts(composerDraftTarget, []);
+  });
+
   const composerControls = (
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
       <ComposerControlsBar
@@ -2846,6 +2912,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onModelPickerOpenChange={setIsComposerModelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
         getModelDisabledReason={getModelDisabledReason}
+        contextEstimate={debouncedContextEstimate}
+        onClearAttachedFiles={clearAttachedFilesStable}
+        onClearMentionedFiles={clearMentionedFilesStable}
       />
     </RuntimeModeLimitsTargetContext>
   );
@@ -3760,7 +3829,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     ) : null;
   const composerAttachButton = showComposerAttachAction ? (
-    <ComposerAttachButton onOpenPicker={() => composerAttachInputRef.current?.click()} />
+    <ComposerAttachButton
+      onOpenPicker={() => composerAttachInputRef.current?.click()}
+      researchMode={isResearchMode}
+      onToggleResearch={toggleResearchMode}
+    />
   ) : null;
   const isFreshNewChat = props.isDraftHeroState === true;
   const isExpandedComposerLayout =

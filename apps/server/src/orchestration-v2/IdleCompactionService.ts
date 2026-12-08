@@ -4,6 +4,7 @@ import {
   MessageId,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
+  TurnItemId,
   type RunId,
   type ThreadId,
 } from "@deckcode/contracts";
@@ -11,11 +12,18 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as EventSink from "./EventSink.ts";
 import { idleCompactionWindow } from "./IdleCompaction.ts";
+import {
+  buildDeterministicThreadSummary,
+  shouldSummarizeIdleThread,
+  splitMessagesForIdleSummary,
+} from "./IdleThreadSummary.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
@@ -29,6 +37,107 @@ export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const settings = yield* ServerSettings.ServerSettingsService;
+  const eventSinkOption = yield* Effect.serviceOption(EventSink.EventSinkV2);
+
+  const summarizeLongIdleThread = Effect.fn("IdleCompactionService.summarizeLongIdleThread")(
+    function* (threadId: ThreadId, completedRunId: RunId) {
+      if (Option.isNone(eventSinkOption)) return;
+      const initial = yield* projections.getThreadProjection(threadId);
+      if (initial === null) return;
+      const isRunning = initial.runs.some(
+        (r) => r.status === "preparing" || r.status === "starting" || r.status === "running",
+      );
+      if (isRunning) return;
+
+      const lastCompactionOrdinal = initial.turnItems
+        .filter((item) => item.type === "compaction")
+        .reduce((max, item) => Math.max(max, item.ordinal), 0);
+      const completedRunsSinceSummary = initial.runs.filter((r) => r.status === "completed").length;
+      const latestTurnTokens = initial.providerTurns.reduce(
+        (max, turn) => Math.max(max, turn.usage?.totalTokens ?? 0),
+        0,
+      );
+      if (
+        !shouldSummarizeIdleThread({
+          completedRunsSinceSummary: lastCompactionOrdinal > 0 ? 0 : completedRunsSinceSummary,
+          latestContextTokens: latestTurnTokens,
+          isRunning: false,
+        })
+      ) {
+        return;
+      }
+
+      // Wait 15s while idle; re-check so we never interrupt an active turn.
+      yield* Effect.sleep(Duration.seconds(15));
+      const afterWait = yield* projections.getThreadProjection(threadId);
+      if (afterWait === null) return;
+      if (
+        afterWait.runs.some(
+          (r) => r.status === "preparing" || r.status === "starting" || r.status === "running",
+        )
+      ) {
+        return;
+      }
+      if (afterWait.turnItems.some((item) => item.type === "compaction")) return;
+
+      const { older } = splitMessagesForIdleSummary(afterWait.messages, 8);
+      const summary = buildDeterministicThreadSummary(older);
+      if (!summary) return;
+
+      const now = yield* DateTime.now;
+      const nextOrdinal =
+        afterWait.turnItems.reduce((max, item) => Math.max(max, item.ordinal), 0) + 1;
+      const itemId = TurnItemId.make(`idle-summary:${completedRunId}`);
+      const commandId = CommandId.make(`server:idle-summary:${threadId}:${completedRunId}`);
+      yield* eventSinkOption.value
+        .commitCommand({
+          commandId,
+          threadId,
+          commandType: "thread.idle-summary",
+          acceptedAt: now,
+          effects: [],
+          events: [
+            {
+              id: yield* (
+                orchestrator.allocateEventId?.({ threadId, commandId }) ??
+                Effect.succeed(
+                  CommandId.make(`evt:idle-summary:${threadId}:${completedRunId}`) as never,
+                )
+              ),
+              type: "turn-item.updated",
+              threadId,
+              runId: completedRunId,
+              occurredAt: now,
+              payload: {
+                id: itemId,
+                threadId,
+                runId: completedRunId,
+                nodeId: null,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: nextOrdinal,
+                status: "completed",
+                title: "Earlier conversation summarized",
+                startedAt: now,
+                completedAt: now,
+                updatedAt: now,
+                type: "compaction",
+                summary,
+              },
+            } as never,
+          ],
+        })
+        .pipe(Effect.ignoreCause);
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("idle thread summary skipped", { threadId, cause }),
+        ),
+      ),
+  );
 
   const compactWhenDue = Effect.fn("IdleCompactionService.compactWhenDue")(
     function* (threadId: ThreadId, completedRunId: RunId) {
@@ -134,7 +243,14 @@ export const make = Effect.gen(function* () {
     yield* forkParked(
       Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
         event.type === "run.updated" && event.payload.status === "completed"
-          ? FiberMap.run(timers, event.threadId, compactWhenDue(event.threadId, event.payload.id))
+          ? FiberMap.run(
+              timers,
+              event.threadId,
+              Effect.all([
+                compactWhenDue(event.threadId, event.payload.id),
+                summarizeLongIdleThread(event.threadId, event.payload.id),
+              ]).pipe(Effect.asVoid),
+            )
           : Effect.void,
       ),
     );

@@ -4,7 +4,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { chatDocumentsFromTimelineEntries } from "./chatDocuments";
 import type { TimelineEntry } from "~/session-logic";
 
-function document(fileName: string, documentId: string, buildId = `build-${documentId}`): GeneratedDocument {
+function document(
+  fileName: string,
+  documentId: string,
+  buildId = `build-${documentId}`,
+): GeneratedDocument {
   return {
     documentId: documentId as GeneratedDocument["documentId"],
     projectId: "project-1" as GeneratedDocument["projectId"],
@@ -50,7 +54,10 @@ describe("chat documents from the thread's timeline", () => {
     const entries = [
       workEntry({ event: "document_created", document: document("Report.docx", "doc-1") }),
       workEntry({ event: "document_created", document: document("Budget.xlsx", "doc-2") }),
-      workEntry({ event: "document_rebuilt", document: document("Report.docx", "doc-1", "build-9") }),
+      workEntry({
+        event: "document_rebuilt",
+        document: document("Report.docx", "doc-1", "build-9"),
+      }),
     ];
     const documents = chatDocumentsFromTimelineEntries(entries);
     expect(documents.map((document) => document.documentId)).toEqual(["doc-1", "doc-2"]);

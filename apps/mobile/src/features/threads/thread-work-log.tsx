@@ -139,7 +139,10 @@ function WorkLogIcon(props: {
   const colorClassName = props.highlighted ? "accent-foreground" : props.colorClassName;
   if (props.icon === "deck-code") {
     return (
-      <DeckWordmark height={10} {...(colorClassName ? { colorClassName } : { color: props.color })} />
+      <DeckWordmark
+        height={10}
+        {...(colorClassName ? { colorClassName } : { color: props.color })}
+      />
     );
   }
   if (props.icon === "computer") {
