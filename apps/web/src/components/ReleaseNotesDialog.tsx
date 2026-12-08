@@ -13,6 +13,7 @@ import { useProjects } from "~/state/entities";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "./ui/button";
 import { Dialog, DialogClose, DialogPopup } from "./ui/dialog";
+import { ScrollArea } from "./ui/scroll-area";
 import { Textarea } from "./ui/textarea";
 import { toastManager } from "./ui/toast";
 import {
@@ -92,7 +93,10 @@ export function ReleaseNotesDialog({ open, onOpenChange, entry }: ReleaseNotesDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup showCloseButton={false} className="max-w-[680px] overflow-hidden">
+      <DialogPopup
+        showCloseButton={false}
+        className="h-[560px] max-h-full max-w-[680px] overflow-hidden"
+      >
         <div className="flex items-center justify-between border-b border-foreground/8 px-6 py-4">
           <h2 className="font-display text-xl font-medium tracking-tight text-foreground">
             <T>What's new</T>
@@ -105,139 +109,141 @@ export function ReleaseNotesDialog({ open, onOpenChange, entry }: ReleaseNotesDi
           </DialogClose>
         </div>
 
-        <div className="grid min-h-[330px] grid-cols-1 sm:grid-cols-[250px_1fr]">
-          <div className="relative flex min-h-[180px] flex-col justify-between overflow-hidden border-b border-foreground/8 px-5.5 py-6 sm:border-r sm:border-b-0">
-            <img
-              src={isLight ? coverLightImageUrl : coverImageUrl}
-              alt=""
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none absolute inset-0 size-full object-cover",
-                isLight ? "object-[37%_center]" : "object-[38%_center]",
-              )}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background: isLight
-                  ? "linear-gradient(180deg, rgba(250, 249, 245, 0.78) 0%, rgba(250, 249, 245, 0.14) 50%, rgba(250, 249, 245, 0.80) 100%)"
-                  : "linear-gradient(180deg, rgba(20, 19, 17, 0.72) 0%, rgba(20, 19, 17, 0.28) 52%, rgba(20, 19, 17, 0.74) 100%)",
-              }}
-            />
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="grid min-h-full grid-cols-1 sm:grid-cols-[250px_1fr]">
+            <div className="relative flex min-h-[180px] flex-col justify-between overflow-hidden border-b border-foreground/8 px-5.5 py-6 sm:border-r sm:border-b-0">
+              <img
+                src={isLight ? coverLightImageUrl : coverImageUrl}
+                alt=""
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute inset-0 size-full object-cover",
+                  isLight ? "object-[37%_center]" : "object-[38%_center]",
+                )}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background: isLight
+                    ? "linear-gradient(180deg, rgba(250, 249, 245, 0.78) 0%, rgba(250, 249, 245, 0.14) 50%, rgba(250, 249, 245, 0.80) 100%)"
+                    : "linear-gradient(180deg, rgba(20, 19, 17, 0.72) 0%, rgba(20, 19, 17, 0.28) 52%, rgba(20, 19, 17, 0.74) 100%)",
+                }}
+              />
 
-            <p
-              className="relative z-10 font-display text-lg leading-normal tracking-tight text-foreground"
-              style={{
-                textShadow: isLight
-                  ? "0 1px 10px rgba(250,249,245,0.75)"
-                  : "0 1px 12px rgba(0,0,0,0.45)",
-              }}
-            >
-              {entry.summary}
-            </p>
-
-            <div
-              className="relative z-10 mt-5 font-mono text-2xs text-foreground/80"
-              style={{
-                textShadow: isLight
-                  ? "0 1px 8px rgba(250,249,245,0.8)"
-                  : "0 1px 8px rgba(0,0,0,0.5)",
-              }}
-            >
-              v{entry.version}
-              {entry.dateLabel ? ` · ${entry.dateLabel}` : ""}
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-between gap-5 px-6 py-5.5">
-            <div className="flex flex-col gap-4">
-              {entry.items.map((item) => (
-                <div
-                  key={item.title}
-                  className="flex flex-col gap-1 border-b border-foreground/7 pb-3.5 last:border-b-0 last:pb-0"
-                >
-                  <h3 className="font-display text-base leading-snug font-medium text-foreground">
-                    {item.title}
-                  </h3>
-                  {item.description ? (
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {item.description}
-                    </p>
-                  ) : null}
-                </div>
-              ))}
-              {!draftSkipped && draftText.trim().length > 0 ? (
-                <div className="mt-1 space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-foreground">
-                      {lastTag ? (
-                        <T>
-                          Draft from commits since <Var>{lastTag}</Var>
-                        </T>
-                      ) : (
-                        <T>Draft from recent commits</T>
-                      )}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => setDraftSkipped(true)}
-                      >
-                        <T>Skip</T>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        disabled={draftText.trim().length === 0}
-                        onClick={() => {
-                          void writeTextToClipboard(draftText, {
-                            target: "release notes draft",
-                            unavailableMessage: msg("Clipboard API is unavailable."),
-                            failureMessage: msg("Failed to copy release notes draft."),
-                          }).then(() => {
-                            toastManager.add({
-                              type: "success",
-                              title: gt("Release notes draft copied"),
-                            });
-                          });
-                        }}
-                      >
-                        <T>Use draft</T>
-                      </Button>
-                    </div>
-                  </div>
-                  <Textarea
-                    value={draftText}
-                    onChange={(event) => setDraftText(event.target.value)}
-                    placeholder={gt("Draft release notes from commits")}
-                    rows={5}
-                    size="sm"
-                  />
-                </div>
-              ) : null}
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-1">
-              <Button type="button" variant="outline" size="sm" onClick={handleOpenChangelog}>
-                <GitHubMark />
-                <span>
-                  <T>Changelog</T>
-                </span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                data-slot="dialog-action"
-                onClick={() => onOpenChange(false)}
+              <p
+                className="relative z-10 font-display text-lg leading-normal tracking-tight text-foreground"
+                style={{
+                  textShadow: isLight
+                    ? "0 1px 10px rgba(250,249,245,0.75)"
+                    : "0 1px 12px rgba(0,0,0,0.45)",
+                }}
               >
-                <T>Got it</T>
-              </Button>
+                {entry.summary}
+              </p>
+
+              <div
+                className="relative z-10 mt-5 font-mono text-2xs text-foreground/80"
+                style={{
+                  textShadow: isLight
+                    ? "0 1px 8px rgba(250,249,245,0.8)"
+                    : "0 1px 8px rgba(0,0,0,0.5)",
+                }}
+              >
+                v{entry.version}
+                {entry.dateLabel ? ` · ${entry.dateLabel}` : ""}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-5 px-6 py-5.5">
+              <div className="flex flex-col gap-4">
+                {entry.items.map((item) => (
+                  <div
+                    key={item.title}
+                    className="flex flex-col gap-1 border-b border-foreground/7 pb-3.5 last:border-b-0 last:pb-0"
+                  >
+                    <h3 className="font-display text-base leading-snug font-medium text-foreground">
+                      {item.title}
+                    </h3>
+                    {item.description ? (
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {item.description}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+                {!draftSkipped && draftText.trim().length > 0 ? (
+                  <div className="mt-1 space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-foreground">
+                        {lastTag ? (
+                          <T>
+                            Draft from commits since <Var>{lastTag}</Var>
+                          </T>
+                        ) : (
+                          <T>Draft from recent commits</T>
+                        )}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => setDraftSkipped(true)}
+                        >
+                          <T>Skip</T>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={draftText.trim().length === 0}
+                          onClick={() => {
+                            void writeTextToClipboard(draftText, {
+                              target: "release notes draft",
+                              unavailableMessage: msg("Clipboard API is unavailable."),
+                              failureMessage: msg("Failed to copy release notes draft."),
+                            }).then(() => {
+                              toastManager.add({
+                                type: "success",
+                                title: gt("Release notes draft copied"),
+                              });
+                            });
+                          }}
+                        >
+                          <T>Use draft</T>
+                        </Button>
+                      </div>
+                    </div>
+                    <Textarea
+                      value={draftText}
+                      onChange={(event) => setDraftText(event.target.value)}
+                      placeholder={gt("Draft release notes from commits")}
+                      rows={5}
+                      size="sm"
+                    />
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
+        </ScrollArea>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-foreground/8 px-6 py-3">
+          <Button type="button" variant="outline" size="sm" onClick={handleOpenChangelog}>
+            <GitHubMark />
+            <span>
+              <T>Changelog</T>
+            </span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            data-slot="dialog-action"
+            onClick={() => onOpenChange(false)}
+          >
+            <T>Got it</T>
+          </Button>
         </div>
       </DialogPopup>
     </Dialog>

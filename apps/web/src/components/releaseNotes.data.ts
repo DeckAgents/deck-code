@@ -72,6 +72,23 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.26": {
+      version: "0.2.26",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg("Fixed-size, scrollable What's New dialog with pinned header and action footer."),
+      ),
+      items: [
+        {
+          title: m(msg("Scrollable What's New dialog")),
+          description: m(
+            msg(
+              "The What's New dialog now stays a single fixed height with the entire release note (cover panel, items, and commit draft) scrolling smoothly together while the header and footer stay pinned.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.25": {
       version: "0.2.25",
       dateLabel: m(msg("December 2026")),
