@@ -60,14 +60,12 @@ export function SidebarThreadHeader({
 
   return (
     <SidebarMenu>
-      {chatMode ? (
-        <SidebarMenuItem>
-          <SidebarMenuButton type="button" onClick={onNewConversation}>
-            <SquarePenIcon />
-            <span>{gt(actionLabels.newThread)}</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ) : null}
+      <SidebarMenuItem>
+        <SidebarMenuButton type="button" onClick={onNewConversation}>
+          <SquarePenIcon />
+          <span>{gt(actionLabels.newThread)}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
       <SidebarMenuItem>
         <SidebarMenuButton
           type="button"

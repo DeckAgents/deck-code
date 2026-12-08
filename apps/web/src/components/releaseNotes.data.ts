@@ -72,6 +72,21 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.27": {
+      version: "0.2.27",
+      dateLabel: m(msg("December 2026")),
+      summary: m(msg("New conversation is back at the top of the Code mode sidebar.")),
+      items: [
+        {
+          title: m(msg("New conversation in Code mode")),
+          description: m(
+            msg(
+              "The New conversation action now sits at the top of the sidebar in Code mode again, alongside New project, so you can start a fresh thread in one click.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.26": {
       version: "0.2.26",
       dateLabel: m(msg("December 2026")),
