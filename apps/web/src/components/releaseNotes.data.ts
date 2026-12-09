@@ -72,6 +72,23 @@ export function resolveReleaseChangelogUrl(version: string): string {
 
 function getCuratedReleases(): Record<string, Omit<ReleaseNotesEntry, "changelogUrl">> {
   return {
+    "0.2.28": {
+      version: "0.2.28",
+      dateLabel: m(msg("December 2026")),
+      summary: m(
+        msg("Character-by-character streaming fade animation restored for assistant replies."),
+      ),
+      items: [
+        {
+          title: m(msg("Streaming character reveal animation")),
+          description: m(
+            msg(
+              "Assistant replies now reveal character by character with the same smooth fade animation as the onboarding survey while streaming.",
+            ),
+          ),
+        },
+      ],
+    },
     "0.2.27": {
       version: "0.2.27",
       dateLabel: m(msg("December 2026")),
